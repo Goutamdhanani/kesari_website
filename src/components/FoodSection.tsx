@@ -55,7 +55,11 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
   menuItems,
   events = [],
 }) => {
-  const activeItems = menuItems && menuItems.length > 0 ? menuItems : ALL_ITEMS;
+  const rawItems = menuItems && menuItems.length > 0 ? menuItems : ALL_ITEMS;
+  const activeItems = useMemo(
+    () => rawItems.filter((item) => item.available !== false),
+    [rawItems]
+  );
   const [filter, setFilter] = useState<MenuFilter>('all');
   const [menuSearch, setMenuSearch] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});

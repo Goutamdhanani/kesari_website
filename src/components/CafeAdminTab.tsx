@@ -110,6 +110,31 @@ export const CafeAdminTab: React.FC = () => {
     }
   };
 
+  const handleToggleAvailable = async (item: MenuItem) => {
+    const nextAvailable = item.available === false;
+    const updatedItem: MenuItem = { ...item, available: nextAvailable };
+    setItems((prev) => prev.map((it) => (it.id === item.id ? updatedItem : it)));
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/cafe-menu/${encodeURIComponent(item.id)}`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(updatedItem),
+      });
+      if (res.ok) {
+        showNotice(`"${item.name}" turned ${nextAvailable ? 'ON' : 'OFF'}`);
+      } else {
+        setItems((prev) => prev.map((it) => (it.id === item.id ? item : it)));
+        showNotice('Failed to update availability');
+      }
+    } catch {
+      setItems((prev) => prev.map((it) => (it.id === item.id ? item : it)));
+      showNotice('Network error updating availability');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDeleteItem = async (id: string) => {
     setSaving(true);
     try {
@@ -255,19 +280,47 @@ export const CafeAdminTab: React.FC = () => {
           <p className="text-xs text-white/50 py-4 text-center">Loading menu...</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[520px] overflow-y-auto pr-1">
-            {filteredItems.map((item) => (
+            {filteredItems.map((item) => {
+              const isAvailable = item.available !== false;
+              return (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-black/35 border border-white/10"
+                className={`flex items-center justify-between gap-2.5 p-3 rounded-2xl border transition-opacity ${
+                  isAvailable
+                    ? 'bg-black/35 border-white/10'
+                    : 'bg-black/20 border-white/5 opacity-60'
+                }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-semibold text-white truncate">{item.name}</div>
                   <div className="text-[10.5px] text-white/50 truncate">
                     {item.category}
                     {item.badge ? ` · ${item.badge}` : ''}
+                    {!isAvailable ? ' · Off' : ''}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isAvailable}
+                    aria-label={`Toggle ${item.name} ${isAvailable ? 'off' : 'on'}`}
+                    onClick={() => void handleToggleAvailable(item)}
+                    title={isAvailable ? 'Available (click to turn off)' : 'Unavailable (click to turn on)'}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                      isAvailable
+                        ? 'bg-[#D8FF48] border-[#D8FF48]'
+                        : 'bg-white/10 border-white/15'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full transition-transform ${
+                        isAvailable
+                          ? 'translate-x-5 bg-[#07070A]'
+                          : 'translate-x-1 bg-white/60'
+                      }`}
+                    />
+                  </button>
                   <div className="flex items-center bg-white/5 border border-white/10 rounded-lg px-2 h-8">
                     <span className="text-[11px] text-white/45 mr-1">₹</span>
                     <input
@@ -302,7 +355,8 @@ export const CafeAdminTab: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
