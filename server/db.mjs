@@ -394,7 +394,7 @@ class DatabaseService {
     };
 
     if (this.isUsingMongo) {
-      await this.mongoDb.collection('orders').insertOne(record);
+      await this.mongoDb.collection('orders').insertOne({ ...record });
     } else {
       this.localData.orders.unshift(record);
       this.saveLocalFile();
@@ -415,7 +415,9 @@ class DatabaseService {
         { $set: patch },
         { returnDocument: 'after' }
       );
-      return res;
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
     }
 
     const order = this.localData.orders.find(o => o.id === orderId);
@@ -441,7 +443,9 @@ class DatabaseService {
         { $set: patch },
         { returnDocument: 'after' }
       );
-      return res;
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
     }
 
     const order = this.localData.orders.find(o => o.id === orderId);
@@ -466,10 +470,12 @@ class DatabaseService {
     if (this.isUsingMongo) {
       const res = await this.mongoDb.collection('orders').findOneAndUpdate(
         { id: orderId },
-        { $set: patch },
-        { returnDocument: 'after' }
+        { $set: patch, $setOnInsert: { id: orderId, createdAt: new Date().toISOString() } },
+        { upsert: true, returnDocument: 'after' }
       );
-      return res;
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
     }
 
     const order = this.localData.orders.find(o => o.id === orderId);
@@ -505,7 +511,7 @@ class DatabaseService {
       createdAt: new Date().toISOString(),
     };
     if (this.isUsingMongo) {
-      await this.mongoDb.collection('bookings').insertOne(booking);
+      await this.mongoDb.collection('bookings').insertOne({ ...booking });
     } else {
       this.localData.bookings.unshift(booking);
       this.saveLocalFile();
@@ -528,7 +534,7 @@ class DatabaseService {
       createdAt: new Date().toISOString(),
     };
     if (this.isUsingMongo) {
-      await this.mongoDb.collection('enquiries').insertOne(item);
+      await this.mongoDb.collection('enquiries').insertOne({ ...item });
     } else {
       this.localData.enquiries.unshift(item);
       this.saveLocalFile();
@@ -605,7 +611,7 @@ class DatabaseService {
       createdAt: new Date().toISOString(),
     };
     if (this.isUsingMongo) {
-      await this.mongoDb.collection('artists').insertOne(artist);
+      await this.mongoDb.collection('artists').insertOne({ ...artist });
     } else {
       if (!Array.isArray(this.localData.artists)) {
         this.localData.artists = [];
@@ -618,11 +624,14 @@ class DatabaseService {
 
   async reviewArtist(artistId, status) {
     if (this.isUsingMongo) {
-      return await this.mongoDb.collection('artists').findOneAndUpdate(
+      const res = await this.mongoDb.collection('artists').findOneAndUpdate(
         { id: artistId },
         { $set: { status, reviewedAt: new Date().toISOString() } },
         { returnDocument: 'after' }
       );
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
     }
     const artist = (this.localData.artists || []).find((a) => a.id === artistId);
     if (artist) {

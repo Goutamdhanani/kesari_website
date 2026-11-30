@@ -16,7 +16,12 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3050;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'kesari2026';
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '').trim() || crypto.randomBytes(18).toString('base64url');
+if (!process.env.ADMIN_PASSWORD) {
+  console.warn('[Kesari Studio Server] WARNING: ADMIN_PASSWORD is not set in environment; generated an ephemeral session password for this run.');
+}
+const ADMIN_TOKEN_SECRET = String(process.env.ADMIN_TOKEN_SECRET || '').trim() ||
+  crypto.createHash('sha256').update(`${ADMIN_PASSWORD}:kesari-session-v1`).digest('hex');
 
 app.disable('x-powered-by');
 app.use((req, res, next) => {
@@ -58,7 +63,7 @@ function getLocalIpAddress() {
       }
     }
   } catch {}
-  return '192.168.29.181';
+  return '127.0.0.1';
 }
 
 // Health / Status endpoint
@@ -451,13 +456,38 @@ app.post('/api/artists/register', async (req, res) => {
   }
 });
 
-const activeAdminTokens = new Set();
+const revokedAdminTokens = new Set();
+const ADMIN_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 function safeComparePassword(input, expected) {
   const a = Buffer.from(String(input || ''), 'utf8');
   const b = Buffer.from(String(expected || ''), 'utf8');
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+function issueAdminToken() {
+  const payload = Buffer.from(
+    JSON.stringify({ iat: Date.now(), exp: Date.now() + ADMIN_TOKEN_TTL_MS, jti: crypto.randomBytes(8).toString('hex') }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', ADMIN_TOKEN_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyAdminToken(token) {
+  if (!token || revokedAdminTokens.has(token)) return false;
+  const parts = String(token).split('.');
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', ADMIN_TOKEN_SECRET).update(payload).digest('base64url');
+  if (!safeComparePassword(sig, expectedSig)) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Number.isFinite(parsed.exp) && parsed.exp > Date.now();
+  } catch {
+    return false;
+  }
 }
 
 // Admin Authentication Middleware
@@ -467,7 +497,7 @@ function requireAdminAuth(req, res, next) {
     return res.status(401).json({ ok: false, error: 'Unauthorized: Admin authentication token required.' });
   }
   const token = String(authHeader).replace(/^Bearer\s+/i, '').trim();
-  if (!activeAdminTokens.has(token) && !safeComparePassword(token, ADMIN_PASSWORD)) {
+  if (!verifyAdminToken(token)) {
     return res.status(403).json({ ok: false, error: 'Forbidden: Invalid or expired admin token.' });
   }
   next();
@@ -483,8 +513,7 @@ app.use('/api/admin', (req, res, next) => {
 app.post('/api/admin/login', (req, res) => {
   const { password } = req.body || {};
   if (safeComparePassword(password, ADMIN_PASSWORD)) {
-    const token = crypto.randomBytes(32).toString('hex');
-    activeAdminTokens.add(token);
+    const token = issueAdminToken();
     return res.json({ ok: true, token });
   }
   return res.status(401).json({ ok: false, error: 'Incorrect studio admin password' });
@@ -493,7 +522,7 @@ app.post('/api/admin/login', (req, res) => {
 app.post('/api/admin/logout', (req, res) => {
   const authHeader = req.headers.authorization || '';
   const token = String(authHeader).replace(/^Bearer\s+/i, '').trim();
-  if (token) activeAdminTokens.delete(token);
+  if (token) revokedAdminTokens.add(token);
   res.json({ ok: true });
 });
 
@@ -631,9 +660,20 @@ app.post('/api/admin/fydo-import', async (req, res) => {
 
     let htmlContent = input;
     if (input.startsWith('http://') || input.startsWith('https://')) {
+      let targetUrl;
       try {
-        const response = await fetch(input, {
+        targetUrl = new URL(input);
+      } catch {
+        return res.status(400).json({ ok: false, error: 'Invalid URL provided' });
+      }
+      const host = targetUrl.hostname.toLowerCase();
+      if (host !== 'fydo.in' && !host.endsWith('.fydo.in')) {
+        return res.status(400).json({ ok: false, error: 'Only fydo.in URLs are allowed for remote import.' });
+      }
+      try {
+        const response = await fetch(targetUrl.toString(), {
           headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+          signal: AbortSignal.timeout(10000),
         });
         if (response.ok) {
           htmlContent = await response.text();
@@ -1099,11 +1139,9 @@ const isPortNumber = /^\d+$/.test(String(PORT));
 const server = isPortNumber
   ? app.listen(Number(PORT), '0.0.0.0', () => {
       console.log(`[Kesari Studio Server] Listening on http://0.0.0.0:${PORT}`);
-      console.log(`[Kesari Studio Server] Admin Password: ${ADMIN_PASSWORD}`);
     })
   : app.listen(PORT, () => {
       console.log(`[Kesari Studio Server] Listening on socket ${PORT}`);
-      console.log(`[Kesari Studio Server] Admin Password: ${ADMIN_PASSWORD}`);
     });
 
 export { app, server };

@@ -429,9 +429,21 @@ export default function App() {
     return { ok: true, mintedPass: res.mintedPass };
   };
 
+  const getAdminAuthHeaders = (): Record<string, string> => {
+    const token =
+      typeof window !== 'undefined' ? window.sessionStorage.getItem('kesari_admin_token') : null;
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   const handleDeleteEvent = (eventId: string) => {
     setEvents((prev) => prev.filter((e) => e.id !== eventId));
-    fetch(`/api/admin/events/${eventId}`, { method: 'DELETE' }).catch(() => {});
+    fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
+      method: 'DELETE',
+      headers: getAdminAuthHeaders(),
+    }).catch(() => {});
   };
 
   const handleReviewOrder = (passId: string, status: 'confirmed' | 'rejected') => {
@@ -446,9 +458,9 @@ export default function App() {
           : p
       )
     );
-    fetch(`/api/admin/orders/${passId}/review`, {
+    fetch(`/api/admin/orders/${encodeURIComponent(passId)}/review`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAdminAuthHeaders(),
       body: JSON.stringify({ status }),
     }).catch(() => {});
   };
@@ -526,11 +538,33 @@ export default function App() {
   };
 
   const handleToggleEventLive = (eventId: string) => {
-    setEvents((prev) => toggleEventLiveStatus(prev, eventId));
+    setEvents((prev) => {
+      const next = toggleEventLiveStatus(prev, eventId);
+      const target = next.find((e) => e.id === eventId);
+      if (target) {
+        fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
+          method: 'PUT',
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify({ isLive: target.isLive }),
+        }).catch(() => {});
+      }
+      return next;
+    });
   };
 
   const handleDoorSale = (eventId: string) => {
-    setEvents((prev) => incrementEventCheckInOrSold(prev, eventId, 1));
+    setEvents((prev) => {
+      const next = incrementEventCheckInOrSold(prev, eventId, 1);
+      const target = next.find((e) => e.id === eventId);
+      if (target) {
+        fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
+          method: 'PUT',
+          headers: getAdminAuthHeaders(),
+          body: JSON.stringify({ sold: target.sold }),
+        }).catch(() => {});
+      }
+      return next;
+    });
   };
 
   const handleCreateEvent = (
@@ -541,6 +575,11 @@ export default function App() {
       return { ok: false, error: res.error };
     }
     setEvents(res.events);
+    fetch(`/api/admin/events/${encodeURIComponent(res.created.id)}`, {
+      method: 'PUT',
+      headers: getAdminAuthHeaders(),
+      body: JSON.stringify(res.created),
+    }).catch(() => {});
     return { ok: true, created: res.created };
   };
 
