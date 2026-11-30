@@ -53,6 +53,7 @@ import { OrganiseEventModal } from './components/OrganiseEventModal';
 import { PassesWalletView } from './components/PassesWalletView';
 import { ScheduleView } from './components/ScheduleView';
 import { SearchEventsView } from './components/SearchEventsView';
+import { EventDetailPage } from './components/EventDetailPage';
 import { ArtistsPage, StudioArtist } from './components/ArtistsPage';
 import { CheckInPage } from './components/CheckInPage';
 import { LiquidPrismNav, NavTab } from './components/LiquidPrismNav';
@@ -97,9 +98,20 @@ function loadStoredPrefs(): { gateReminders: boolean; dropAlerts: boolean } {
   }
 }
 
-function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string } {
-  const clean = pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string; eventId?: string } {
+  const rawTrimmed = pathname.replace(/^\/+|\/+$/g, '');
+  const clean = rawTrimmed.toLowerCase();
   if (!clean || clean === 'explore' || clean === 'home') return { tab: 'explore' };
+  if (clean.startsWith('event/') || clean.startsWith('events/')) {
+    const rawParts = rawTrimmed.split('/');
+    if (rawParts[1]) {
+      try {
+        return { tab: 'explore', eventId: decodeURIComponent(rawParts[1]) };
+      } catch {
+        return { tab: 'explore', eventId: rawParts[1] };
+      }
+    }
+  }
   if (clean === 'search') return { tab: 'search' };
   if (clean === 'schedule') return { tab: 'schedule' };
   if (clean === 'passes') return { tab: 'passes' };
@@ -205,6 +217,7 @@ export default function App() {
   const [selectedDateBucket, setSelectedDateBucket] = useState<DateBucket>('all');
   const [liveOnlyFilter, setLiveOnlyFilter] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(initialNav.eventId || null);
   const [checkoutEventId, setCheckoutEventId] = useState<string | null>(null);
   const [activeServiceKind, setActiveServiceKind] = useState<ServiceKind | null>(null);
   const [organiseOpen, setOrganiseOpen] = useState<boolean>(false);
@@ -236,10 +249,12 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [activeTab, isInitialLoading, isTabLoading]);
 
-  // Sync browser URL & Dynamic SEO on tab/subpage changes
+  // Sync browser URL & Dynamic SEO on tab/subpage/event changes
   useEffect(() => {
     let url = '/';
-    if (activeTab === 'about' || activeTab === 'connect' || activeTab === 'help') {
+    if (selectedEventId) {
+      url = `/event/${encodeURIComponent(selectedEventId)}`;
+    } else if (activeTab === 'about' || activeTab === 'connect' || activeTab === 'help') {
       url = `/${activeTab}/${activeStudioSubPage}`;
     } else if (activeTab === 'menu') {
       url = '/cafe';
@@ -248,7 +263,7 @@ export default function App() {
     }
 
     if (typeof window !== 'undefined' && window.location.pathname !== url) {
-      const search = activeTab === 'menu' ? window.location.search : '';
+      const search = activeTab === 'menu' && !selectedEventId ? window.location.search : '';
       window.history.pushState(null, '', `${url}${search}`);
     }
     updatePageSeo({
@@ -258,12 +273,13 @@ export default function App() {
           ? activeStudioSubPage
           : undefined,
     });
-  }, [activeTab, activeStudioSubPage]);
+  }, [activeTab, activeStudioSubPage, selectedEventId]);
 
   // Support Browser Native Back & Forward Buttons (and mobile swipe back)
   useEffect(() => {
     const handlePopState = () => {
       const parsed = parsePathToNav(window.location.pathname);
+      setSelectedEventId(parsed.eventId || null);
       setActiveTab(parsed.tab);
       if (parsed.subPage) {
         setActiveStudioSubPage(parsed.subPage);
@@ -315,6 +331,9 @@ export default function App() {
 
   // Silky smooth tab switching with skeleton transition
   const handleSelectTab = (newTab: NavTab) => {
+    if (selectedEventId) {
+      setSelectedEventId(null);
+    }
     if (newTab === activeTab) return;
     setIsTabLoading(true);
     setActiveTab(newTab);
@@ -322,6 +341,16 @@ export default function App() {
       setIsTabLoading(false);
     }, 220);
   };
+
+  const handleOpenEvent = (evt: StudioEvent) => {
+    setSelectedEventId(evt.id);
+    resetScrollPosition();
+  };
+
+  const selectedEvent = useMemo(
+    () => (selectedEventId ? events.find((e) => e.id === selectedEventId) : undefined),
+    [events, selectedEventId]
+  );
 
   useEffect(() => {
     try {
@@ -844,12 +873,23 @@ export default function App() {
               </motion.div>
             ) : (
               <motion.div
-                key={`view-${activeTab}`}
+                key={selectedEventId ? `event-${selectedEventId}` : `view-${activeTab}`}
                 initial={{ opacity: 0, y: 10, scale: 0.996 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.996 }}
                 transition={{ duration: 0.25, ease: [0.19, 1, 0.22, 1] }}
               >
+                {selectedEventId ? (
+                  <EventDetailPage
+                    event={selectedEvent}
+                    isLoading={isContentLoading}
+                    isSaved={Boolean(selectedEvent && savedIds.includes(selectedEvent.id))}
+                    onToggleSave={handleToggleSave}
+                    onBook={(evt) => setCheckoutEventId(evt.id)}
+                    onBack={() => setSelectedEventId(null)}
+                  />
+                ) : (
+                  <>
                 {activeTab === 'explore' && (
                   <div className="space-y-7 sm:space-y-8">
                     {/* Responsive Hero + Orbs + Bento Split */}
@@ -888,7 +928,7 @@ export default function App() {
                       isLoading={isContentLoading}
                       savedIds={savedIds}
                       onToggleSave={handleToggleSave}
-                      onSelectEvent={(evt) => setCheckoutEventId(evt.id)}
+                      onSelectEvent={handleOpenEvent}
                     />
                   </div>
                 </div>
@@ -921,7 +961,7 @@ export default function App() {
                   isLoading={isContentLoading}
                   savedIds={savedIds}
                   onToggleSave={handleToggleSave}
-                  onSelectEvent={(evt) => setCheckoutEventId(evt.id)}
+                  onSelectEvent={handleOpenEvent}
                   onViewAll={() => handleSelectTab('schedule')}
                   onBookUs={() => setOrganiseOpen(true)}
                 />
@@ -979,7 +1019,7 @@ export default function App() {
                 cafeMenu={cafeMenu}
                 savedIds={savedIds}
                 onToggleSave={handleToggleSave}
-                onSelectEvent={(evt) => setCheckoutEventId(evt.id)}
+                onSelectEvent={handleOpenEvent}
                 onOpenService={(kind) => setActiveServiceKind(kind)}
                 onOpenArtists={() => handleSelectTab('artists')}
                 onOpenCafe={() => handleSelectTab('menu')}
@@ -1040,7 +1080,7 @@ export default function App() {
                 onSelectLineup={setSelectedLineup}
                 savedIds={savedIds}
                 onToggleSave={handleToggleSave}
-                onSelectEvent={(evt) => setCheckoutEventId(evt.id)}
+                onSelectEvent={handleOpenEvent}
               />
             )}
 
@@ -1061,6 +1101,8 @@ export default function App() {
                 onBackToHome={() => handleSelectTab('explore')}
               />
             )}
+                  </>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
