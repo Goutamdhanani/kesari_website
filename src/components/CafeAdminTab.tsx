@@ -156,6 +156,12 @@ export const CafeAdminTab: React.FC = () => {
   };
 
   const handleResetDefault = async () => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Reset Café menu to the default 61 items? This will overwrite your custom prices, added/removed items, and On/Off toggles.')
+    ) {
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch('/api/admin/cafe-menu/reset', {
