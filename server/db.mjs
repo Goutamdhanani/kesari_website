@@ -323,17 +323,26 @@ class DatabaseService {
   }
 
   // --- EVENTS ---
+  normalizeEventImage(evt) {
+    if (!evt || typeof evt.image !== 'string') return evt;
+    const normalized = evt.image.replace(
+      /^https?:\/\/fydoprod\.s3\.ap-south-1\.amazonaws\.com\//i,
+      'https://dpak4w7tblqv8.cloudfront.net/'
+    );
+    return normalized === evt.image ? evt : { ...evt, image: normalized };
+  }
+
   async getEvents() {
     if (this.isUsingMongo) {
       const items = await this.mongoDb.collection('events').find({}).toArray();
-      return items.map(({ _id, ...rest }) => ({ id: _id.toString(), ...rest }));
+      return items.map(({ _id, ...rest }) => this.normalizeEventImage({ id: _id.toString(), ...rest }));
     }
-    return this.localData.events || [];
+    return (this.localData.events || []).map((e) => this.normalizeEventImage(e));
   }
 
   async saveEvent(eventData, eventId) {
     const id = eventId || eventData.id || `evt-${Date.now()}`;
-    const payload = { ...eventData, id, updatedAt: new Date().toISOString() };
+    const payload = this.normalizeEventImage({ ...eventData, id, updatedAt: new Date().toISOString() });
 
     if (this.isUsingMongo) {
       await this.mongoDb.collection('events').updateOne(

@@ -650,6 +650,55 @@ app.post('/api/admin/fydo-import', async (req, res) => {
   }
 });
 
+function decodeHtmlEntities(str = '') {
+  return String(str)
+    .replace(/&#x27;/gi, "'")
+    .replace(/&#39;/gi, "'")
+    .replace(/&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .trim();
+}
+
+function normalizeFydoImageUrl(url = '') {
+  const clean = decodeHtmlEntities(url).trim();
+  if (!clean) return '';
+  return clean.replace(
+    /^https?:\/\/fydoprod\.s3\.ap-south-1\.amazonaws\.com\//i,
+    'https://dpak4w7tblqv8.cloudfront.net/'
+  );
+}
+
+function to24HourTime(timeStr = '') {
+  const m = String(timeStr).trim().match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!m) return '';
+  let hours = parseInt(m[1], 10);
+  const mins = m[2];
+  const meridiem = (m[3] || '').toUpperCase();
+  if (meridiem === 'PM' && hours < 12) hours += 12;
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, '0')}:${mins}`;
+}
+
+function formatEpochDateIST(epochMs) {
+  const ms = Number(epochMs);
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).formatToParts(d);
+  const weekday = parts.find((p) => p.type === 'weekday')?.value || '';
+  const day = parts.find((p) => p.type === 'day')?.value || '';
+  const month = parts.find((p) => p.type === 'month')?.value || '';
+  return weekday && day && month ? `${weekday} ${day} ${month}` : '';
+}
+
 function parseFydoHTML(html, originalInput = '') {
   const result = {
     title: '',
@@ -659,6 +708,7 @@ function parseFydoHTML(html, originalInput = '') {
     date: 'Sun 1 Nov',
     time: '12:30',
     venue: 'Kesari - The Memory Studio, Koramangala, Bangalore',
+    city: 'Bangalore',
     category: 'nightlife',
     theme: 'plum',
     lineup: 'live-gigs',
@@ -681,44 +731,145 @@ function parseFydoHTML(html, originalInput = '') {
     };
   }
 
-  // Parse JSON-LD if present
-  const jsonLdMatch = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i);
-  if (jsonLdMatch && jsonLdMatch[1]) {
+  // Unescape Next.js RSC payload so embedded JSON fields are easy to match
+  const unescapedHtml = html.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+
+  // 1. Parse JSON-LD if present (skip Organization/WebSite entries)
+  const jsonLdMatches = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  for (const match of jsonLdMatches) {
     try {
-      const data = JSON.parse(jsonLdMatch[1].trim());
-      if (data.name) result.title = data.name;
-      if (data.description) result.description = data.description;
-      if (data.image) result.image = Array.isArray(data.image) ? data.image[0] : (typeof data.image === 'string' ? data.image : data.image.url || '');
-      if (data.location && (data.location.name || data.location.address)) {
-        result.venue = data.location.name || result.venue;
-      }
-      if (data.offers) {
-        const offer = Array.isArray(data.offers) ? data.offers[0] : data.offers;
-        if (offer && offer.price) result.price = Number(offer.price) || result.price;
+      const parsedLd = JSON.parse(match[1].trim());
+      const entries = Array.isArray(parsedLd) ? parsedLd : [parsedLd];
+      const evt = entries.find((item) => item && (item['@type'] === 'Event' || item.startDate));
+      if (evt) {
+        if (evt.name) result.title = decodeHtmlEntities(evt.name);
+        if (evt.description) result.description = decodeHtmlEntities(evt.description);
+        if (evt.image) {
+          const rawImg = Array.isArray(evt.image) ? evt.image[0] : (typeof evt.image === 'string' ? evt.image : evt.image.url || '');
+          result.image = normalizeFydoImageUrl(rawImg);
+        }
+        if (evt.location && (evt.location.name || evt.location.address)) {
+          result.venue = decodeHtmlEntities(evt.location.name || evt.location.address);
+        }
+        if (evt.offers) {
+          const offer = Array.isArray(evt.offers) ? evt.offers[0] : evt.offers;
+          if (offer && offer.price) result.price = Number(offer.price) || result.price;
+        }
       }
     } catch {}
   }
 
-  // Fallback regex OpenGraph
-  const ogTitle = html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i) || html.match(/<title>([^<]+)<\/title>/i);
+  // 2. Parse Next.js Greet RSC event payload (used by greet.fydo.in)
+  const rscEventName = unescapedHtml.match(/"eventId":"[^"]+","data":\{[^}]*"name":"([^"]+)"/);
+  if (rscEventName && rscEventName[1] && !result.title) {
+    result.title = decodeHtmlEntities(rscEventName[1]);
+  }
+
+  const rscPoster =
+    unescapedHtml.match(/"posters":\[\{"url":"([^"]+)"/) ||
+    unescapedHtml.match(/"seo":\{[^}]*"preview":"([^"]+)"/);
+  if (rscPoster && rscPoster[1] && !result.image) {
+    result.image = normalizeFydoImageUrl(rscPoster[1]);
+  }
+
+  const rscAddress = unescapedHtml.match(/"eventAddress":"([^"]+)"/);
+  if (rscAddress && rscAddress[1]) {
+    result.venue = decodeHtmlEntities(rscAddress[1]);
+    if (/bengaluru|bangalore/i.test(result.venue)) result.city = 'Bangalore';
+    else if (/mumbai/i.test(result.venue)) result.city = 'Mumbai';
+    else if (/delhi|ncr|gurgaon|noida/i.test(result.venue)) result.city = 'Delhi';
+    else if (/bhubaneswar/i.test(result.venue)) result.city = 'Bhubaneswar';
+  }
+
+  const rscEventDate =
+    unescapedHtml.match(/"eventDate":"(\d{10,13})"/) ||
+    unescapedHtml.match(/"startDate":(\d{10,13})/);
+  if (rscEventDate && rscEventDate[1]) {
+    const formattedDate = formatEpochDateIST(rscEventDate[1]);
+    if (formattedDate) result.date = formattedDate;
+  }
+
+  const rscEventTime = unescapedHtml.match(/"eventTime":"([^"]+)"/);
+  if (rscEventTime && rscEventTime[1]) {
+    const convertedTime = to24HourTime(rscEventTime[1]);
+    if (convertedTime) result.time = convertedTime;
+  }
+
+  const rscTicketPrices = [...unescapedHtml.matchAll(/"code":"[^"]+","price":(\d+)/g)]
+    .map((m) => Number(m[1]))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (rscTicketPrices.length > 0) {
+    result.price = Math.min(...rscTicketPrices);
+  }
+
+  const rscMaxSeats = unescapedHtml.match(/"maxSeats":(\d+)/);
+  if (rscMaxSeats && rscMaxSeats[1]) {
+    const seats = Number(rscMaxSeats[1]);
+    if (Number.isFinite(seats) && seats > 0) result.capacity = seats;
+  }
+
+  // 3. Fallback regex OpenGraph & preload image
+  const ogTitle =
+    html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i) ||
+    html.match(/<title>([^<]+)<\/title>/i);
   if (ogTitle && ogTitle[1] && !result.title) {
-    result.title = ogTitle[1].replace(/ \| Fydo.*$/i, '').trim();
+    result.title = decodeHtmlEntities(
+      ogTitle[1]
+        .replace(/\s*-\s*Book Tickets\s*\|\s*Greet.*$/i, '')
+        .replace(/\s*\|\s*(?:Fydo|Greet).*$/i, '')
+    );
   }
 
-  const ogImage = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ||
-                  html.match(/https:\/\/[a-z0-9.-]+\.cloudfront\.net\/EVENTS\/[a-zA-Z0-9-]+\.(?:jpeg|jpg|png)/i);
-  if (ogImage && (ogImage[1] || ogImage[0]) && !result.image) {
-    result.image = ogImage[1] || ogImage[0];
+  if (!result.image) {
+    const preloadNextImg = html.match(/\/_next\/image\?url=([^&"'\s>]+)/i);
+    const ogImage =
+      html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ||
+      html.match(/https:\/\/[a-z0-9.-]+\.cloudfront\.net\/EVENTS\/[a-zA-Z0-9-]+\.(?:jpeg|jpg|png|webp)/i);
+    if (preloadNextImg && preloadNextImg[1]) {
+      try {
+        const decodedUrl = decodeURIComponent(preloadNextImg[1]);
+        if (decodedUrl.startsWith('http')) {
+          result.image = normalizeFydoImageUrl(decodedUrl);
+        }
+      } catch {}
+    }
+    if (!result.image && ogImage && (ogImage[1] || ogImage[0])) {
+      result.image = normalizeFydoImageUrl(ogImage[1] || ogImage[0]);
+    }
   }
 
-  const ogDesc = html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']+)["']/i);
+  const ogDesc =
+    html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']+)["']/i) ||
+    html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i);
   if (ogDesc && ogDesc[1] && !result.description) {
-    result.description = ogDesc[1].trim();
+    result.description = decodeHtmlEntities(ogDesc[1]);
   }
 
-  const priceMatch = html.match(/₹\s*([0-9,]+)/) || html.match(/INR\s*([0-9,]+)/i);
-  if (priceMatch && priceMatch[1]) {
-    result.price = parseInt(priceMatch[1].replace(/,/g, ''), 10);
+  // Fallback date/time extraction from description text (e.g. "6th December 2026", "6:30 PM")
+  if (result.date === 'Sun 1 Nov' && result.description) {
+    const descDate = result.description.match(/(\d{1,2})(?:st|nd|rd|th)?\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{4})/i);
+    if (descDate) {
+      const parsedDescDate = new Date(`${descDate[2]} ${descDate[1]}, ${descDate[3]} 12:00:00 GMT+0530`);
+      const formatted = formatEpochDateIST(parsedDescDate.getTime());
+      if (formatted) result.date = formatted;
+    }
+  }
+  if (result.time === '12:30' && result.description) {
+    const descTime = result.description.match(/(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
+    if (descTime) {
+      const converted = to24HourTime(descTime[1]);
+      if (converted) result.time = converted;
+    }
+  }
+
+  if (rscTicketPrices.length === 0) {
+    const priceMatch =
+      unescapedHtml.match(/"ticketPriceDisplay":"[^"]*?([0-9,]+)/i) ||
+      html.match(/₹\s*([0-9,]+)/) ||
+      html.match(/INR\s*([0-9,]+)/i);
+    if (priceMatch && priceMatch[1]) {
+      result.price = parseInt(priceMatch[1].replace(/,/g, ''), 10);
+    }
   }
 
   return result;

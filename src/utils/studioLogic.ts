@@ -1089,13 +1089,19 @@ export function parseFydoHTMLOrUrl(input: string) {
   // Fallback OpenGraph
   const ogTitle = input.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i) || input.match(/<title>([^<]+)<\/title>/i);
   if (ogTitle && ogTitle[1] && !result.title) {
-    result.title = ogTitle[1].replace(/ \| Fydo.*$/i, '').trim();
+    result.title = ogTitle[1]
+      .replace(/\s*-\s*Book Tickets\s*\|\s*Greet.*$/i, '')
+      .replace(/\s*\|\s*(?:Fydo|Greet).*$/i, '')
+      .trim();
   }
 
   const ogImage = input.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ||
-                  input.match(/https:\/\/[a-z0-9.-]+\.cloudfront\.net\/EVENTS\/[a-zA-Z0-9-]+\.(?:jpeg|jpg|png)/i);
+                  input.match(/https:\/\/[a-z0-9.-]+\.cloudfront\.net\/EVENTS\/[a-zA-Z0-9-]+\.(?:jpeg|jpg|png|webp)/i);
   if (ogImage && (ogImage[1] || ogImage[0]) && !result.image) {
-    result.image = ogImage[1] || ogImage[0];
+    result.image = (ogImage[1] || ogImage[0]).replace(
+      /^https?:\/\/fydoprod\.s3\.ap-south-1\.amazonaws\.com\//i,
+      'https://dpak4w7tblqv8.cloudfront.net/'
+    );
   }
 
   const ogDesc = input.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']+)["']/i);
