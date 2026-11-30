@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ChevronRight, Crown, Mic2 } from 'lucide-react';
+import { ChevronRight, Coffee, Crown, Mic2 } from 'lucide-react';
 import {
   SERVICE_CATALOG,
   StudioBooking,
@@ -10,6 +10,7 @@ interface BentoMetricsRowProps {
   artistsCount?: number;
   onOpenMembership: () => void;
   onOpenArtistRegister: () => void;
+  onOpenCafe?: () => void;
 }
 
 export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
@@ -17,6 +18,7 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
   artistsCount = 0,
   onOpenMembership,
   onOpenArtistRegister,
+  onOpenCafe,
 }) => {
   // Derive starting membership plan & benefits dynamically from SERVICE_CATALOG
   const membershipCatalog = SERVICE_CATALOG.membership;
@@ -157,6 +159,32 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
           <ChevronRight className="w-3.5 h-3.5 text-[#D8FF48]/80 group-hover:translate-x-0.5 group-hover:text-white transition-all shrink-0" />
         </div>
       </button>
+
+      {onOpenCafe && (
+        <button
+          type="button"
+          onClick={onOpenCafe}
+          className="col-span-2 group rounded-[20px] px-4 py-3 bg-[#101218]/90 hover:bg-[#161922] border border-white/10 hover:border-[#D8FF48]/40 flex items-center justify-between gap-3 transition-all"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/25 flex items-center justify-center shrink-0 text-amber-300">
+              <Coffee className="w-4 h-4" />
+            </span>
+            <div className="text-left min-w-0">
+              <span className="text-xs sm:text-sm font-semibold text-white block truncate">
+                Kesari Café &amp; Bites
+              </span>
+              <span className="text-[10.5px] text-white/50 block truncate">
+                Order snacks, coffee &amp; drinks to your slot
+              </span>
+            </div>
+          </div>
+          <span className="shrink-0 text-xs font-semibold text-[#D8FF48] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+            <span>Open Café</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </span>
+        </button>
+      )}
     </section>
   );
 };

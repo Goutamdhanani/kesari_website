@@ -236,7 +236,24 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
         </div>
 
         <div className="flex items-stretch gap-3 sm:gap-3.5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {events.map((evt, index) => {
+          {events.length === 0 ? (
+            <div className="w-full rounded-[24px] border border-white/10 bg-[#0A0B10]/80 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-white">No live shows in this filter right now</p>
+                <p className="text-xs text-white/55 mt-0.5">
+                  Explore our Past Events archive or book the studio for a private session.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onViewAll}
+                className="shrink-0 h-9 px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors"
+              >
+                View Schedule &amp; Past Events &rsaquo;
+              </button>
+            </div>
+          ) : (
+            events.map((evt, index) => {
             const remaining = getRemainingSeats(evt);
             const isSaved = savedIds.includes(evt.id);
 
@@ -248,7 +265,7 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                 transition={{ duration: 0.28, delay: Math.min(index * 0.05, 0.2) }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => onSelectEvent(evt)}
-                className={`group cursor-pointer relative w-[210px] sm:w-[258px] h-[245px] sm:h-[285px] shrink-0 snap-start rounded-[24px] sm:rounded-[28px] overflow-hidden border bg-[#0A0B10] transition-all flex flex-col justify-between p-3.5 sm:p-4 ${CARD_BORDER[evt.theme]}`}
+                className={`group cursor-pointer relative w-[210px] sm:w-[258px] h-[245px] sm:h-[285px] shrink-0 snap-start rounded-[24px] sm:rounded-[28px] overflow-hidden border bg-[#0A0B10] transition-all flex flex-col justify-between p-3.5 sm:p-4 ${CARD_BORDER[evt.theme] || CARD_BORDER.plum}`}
               >
                 {/* Event Photography Backdrop */}
                 <img
@@ -263,7 +280,7 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                 />
                 <div
                   className="pointer-events-none absolute inset-0"
-                  style={{ background: CARD_SCRIM[evt.theme] }}
+                  style={{ background: CARD_SCRIM[evt.theme] || CARD_SCRIM.plum }}
                 />
 
                 {/* Top Quick Actions (Bookmark + Play Button matching Reference Image 2) */}
@@ -331,7 +348,8 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                 </div>
               </motion.article>
             );
-          })}
+          })
+          )}
         </div>
       </section>
 

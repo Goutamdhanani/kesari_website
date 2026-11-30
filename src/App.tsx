@@ -836,6 +836,7 @@ export default function App() {
                               setArtistInitialMode('register');
                               handleSelectTab('artists');
                             }}
+                            onOpenCafe={() => handleSelectTab('menu')}
                           />
                         </div>
                       </div>
@@ -860,6 +861,7 @@ export default function App() {
                       setArtistInitialMode('register');
                       handleSelectTab('artists');
                     }}
+                    onOpenCafe={() => handleSelectTab('menu')}
                   />
                 </div>
 

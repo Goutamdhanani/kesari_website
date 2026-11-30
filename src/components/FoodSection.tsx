@@ -1,4 +1,5 @@
 import React, { useState, useId, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   UtensilsCrossed,
@@ -437,14 +438,17 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
         })
       )}
 
-      {/* Clean Checkout & Pickup Popup Modal */}
-      <AnimatePresence>
-        {checkoutOpen && totalItemsCount > 0 && (
-          <div
-            data-lenis-prevent
-            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
-            onClick={() => setCheckoutOpen(false)}
-          >
+      {/* Clean Checkout & Pickup Popup Modal + Minimal Cart Bar (portaled to body so fixed is viewport-relative) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <AnimatePresence>
+              {checkoutOpen && totalItemsCount > 0 && (
+                <div
+                  data-lenis-prevent
+                  className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
+                  onClick={() => setCheckoutOpen(false)}
+                >
             <motion.div
               id={orderSectionId}
               initial={{ opacity: 0, y: 24, scale: 0.98 }}
@@ -811,6 +815,9 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+          </>,
+          document.body
+        )}
     </section>
   );
 };

@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { Mic2, Music2, Sparkles, Wrench, Zap } from 'lucide-react';
 import { LineupType } from '../utils/studioLogic';
 
@@ -44,17 +43,12 @@ export const StudioLineupBar: React.FC<StudioLineupBarProps> = ({
               type="button"
               aria-pressed={active}
               onClick={() => onSelectLineup(id)}
-              className="relative min-h-[44px] px-4 rounded-full flex items-center gap-2 text-xs font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className={`relative min-h-[44px] px-4 rounded-full flex items-center gap-2 text-xs font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                active
+                  ? 'bg-[#D8FF48] shadow-[0_6px_20px_rgba(216,255,72,0.28)]'
+                  : 'bg-[#121319] border border-white/10 hover:border-white/25'
+              }`}
             >
-              {active ? (
-                <motion.span
-                  layoutId="studio-lineup-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-full bg-[#D8FF48] shadow-[0_6px_20px_rgba(216,255,72,0.28)]"
-                />
-              ) : (
-                <span className="absolute inset-0 rounded-full bg-[#121319] border border-white/10 hover:border-white/25 transition-colors" />
-              )}
               <Icon
                 className={`relative z-10 w-3.5 h-3.5 ${
                   active ? 'text-[#07070A]' : 'text-white/65'

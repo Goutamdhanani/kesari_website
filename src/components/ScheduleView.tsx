@@ -3,9 +3,11 @@ import { motion } from 'motion/react';
 import { Calendar } from 'lucide-react';
 import {
   DateBucket,
+  INITIAL_EVENTS,
   LineupType,
   StudioEvent,
   filterEvents,
+  isPastEvent,
 } from '../utils/studioLogic';
 import { StudioLineupBar } from './StudioLineupBar';
 import { EventFeedList } from './EventFeedList';
@@ -38,8 +40,13 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   onToggleSave,
   onSelectEvent,
 }) => {
+  const baseEvents =
+    selectedDateBucket === 'past' && !events.some((e) => isPastEvent(e))
+      ? [...events, ...INITIAL_EVENTS.filter((e) => isPastEvent(e))]
+      : events;
+
   const scheduledEvents = filterEvents(
-    events,
+    baseEvents,
     'all',
     '',
     selectedLineup,
