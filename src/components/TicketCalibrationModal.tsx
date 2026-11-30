@@ -718,9 +718,11 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
               <div className="flex items-start justify-between gap-2 text-center">
                 <div className="text-left">
                   <div className="text-base font-semibold text-white tabular-nums">
-                    {remaining}
+                    {quantity}
                   </div>
-                  <div className="text-[11px] text-white/55">Left</div>
+                  <div className="text-[11px] text-white/55">
+                    {quantity === 1 ? 'Pass' : 'Passes'}
+                  </div>
                 </div>
 
                 <div className="flex flex-col items-center">

@@ -356,7 +356,7 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                       ₹{Math.round(evt.basePrice).toLocaleString('en-IN')}
                     </span>
                     <span className="text-[11px] font-medium text-[#D8FF48] tabular-nums">
-                      {evt.isLive ? `${remaining} left` : 'Paused'}
+                      {evt.isLive ? 'View Details' : 'Paused'}
                     </span>
                   </div>
                 </div>

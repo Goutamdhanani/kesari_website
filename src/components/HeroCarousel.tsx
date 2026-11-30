@@ -151,14 +151,14 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 <div className="flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#11172A]/85 backdrop-blur-md border border-[#3B82F6]/25 shadow-sm max-w-[145px] sm:max-w-none min-w-0">
                   <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F59E0B] shrink-0" />
                   <span className="text-[11px] sm:text-[13px] font-medium text-white/95 truncate">
-                    {activeEvent.room || activeEvent.badge || 'Acoustic Hall (60 Pax)'}
+                    {activeEvent.room || activeEvent.badge || 'Acoustic Hall'}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                   <div className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#182012]/80 backdrop-blur-md border border-[#84CC16]/30 text-[11px] sm:text-[13px] font-medium text-[#BEF264]">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#84CC16]" />
-                    <span>{remaining} left</span>
+                    <span>{activeEvent.isLive ? 'Live' : 'Paused'}</span>
                   </div>
 
                   <button

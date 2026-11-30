@@ -9,7 +9,6 @@ import {
   MapPin,
   Share2,
   Ticket,
-  Users,
 } from 'lucide-react';
 import {
   StudioEvent,
@@ -106,7 +105,7 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
   };
 
   return (
-    <article className="max-w-5xl mx-auto py-2 sm:py-6 space-y-6 sm:space-y-8">
+    <article className="max-w-5xl mx-auto px-1 sm:px-0 py-1 sm:py-6 space-y-5 sm:space-y-8">
       {/* Minimal Top Navigation Row */}
       <div className="flex items-center justify-between gap-3">
         <button
@@ -145,23 +144,23 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
       </div>
 
       {/* Apple-Minimal 2-Column Hero */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-12 items-start">
-        {/* Clean Poster Column */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-start">
+        {/* Natural-Size Poster Column (no cropping) */}
         <div className="lg:col-span-5">
-          <div className="relative aspect-[4/5] w-full rounded-[28px] overflow-hidden border border-white/10 bg-[#0B0C10] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+          <div className="w-full rounded-[24px] sm:rounded-[28px] overflow-hidden border border-white/10 bg-[#0B0C10] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
             <img
               src={posterUrl}
               alt={event.title}
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = '/assets/events/kesari_stage_inside.jpg';
               }}
-              className="w-full h-full object-cover"
+              className="w-full h-auto block"
             />
           </div>
         </div>
 
         {/* Details & Booking Column */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-5 sm:space-y-6">
           {/* Status + Category */}
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -187,8 +186,8 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
           </div>
 
           {/* Title & Host */}
-          <div className="space-y-2">
-            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-[1.15]">
+          <div className="space-y-1.5 sm:space-y-2">
+            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-[1.16]">
               {event.title}
             </h1>
             {event.artistOrHost && (
@@ -198,11 +197,11 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
             )}
           </div>
 
-          {/* Clean Info Card */}
+          {/* Clean Info Card (Date/Time & Venue only — no capacity) */}
           <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5 space-y-3.5">
             <div className="flex items-start gap-3">
               <Calendar className="w-4 h-4 text-[#D8FF48] mt-0.5 shrink-0" />
-              <div>
+              <div className="min-w-0">
                 <div className="text-xs text-white/45">Date &amp; Time</div>
                 <div className="text-sm font-medium text-white mt-0.5 flex items-center gap-2 flex-wrap">
                   <span>{event.dateLabel}</span>
@@ -219,29 +218,13 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
 
             <div className="flex items-start gap-3">
               <MapPin className="w-4 h-4 text-[#D8FF48] mt-0.5 shrink-0" />
-              <div>
+              <div className="min-w-0">
                 <div className="text-xs text-white/45">Venue</div>
-                <div className="text-sm font-medium text-white mt-0.5">
+                <div className="text-sm font-medium text-white mt-0.5 break-words">
                   {event.venue}
                   {event.city && !event.venue.toLowerCase().includes(event.city.toLowerCase())
                     ? `, ${event.city}`
                     : ''}
-                </div>
-              </div>
-            </div>
-
-            <div className="h-px bg-white/8" />
-
-            <div className="flex items-start gap-3">
-              <Users className="w-4 h-4 text-[#D8FF48] mt-0.5 shrink-0" />
-              <div>
-                <div className="text-xs text-white/45">Capacity</div>
-                <div className="text-sm font-medium text-white mt-0.5 tabular-nums">
-                  {past
-                    ? 'Session completed'
-                    : remaining > 0
-                    ? `${remaining} of ${event.capacity} passes available`
-                    : 'Sold out'}
                 </div>
               </div>
             </div>
@@ -253,7 +236,7 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
               <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
                 About This Experience
               </h2>
-              <p className="text-sm sm:text-[15px] leading-relaxed text-white/75 whitespace-pre-line">
+              <p className="text-sm sm:text-[15px] leading-relaxed text-white/75 whitespace-pre-line break-words">
                 {event.description}
               </p>
             </div>
@@ -289,9 +272,9 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
             </div>
           )}
 
-          {/* Sticky / Prominent Book CTA */}
-          <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-white/10">
-            <div>
+          {/* Book CTA (mobile-optimized full width on small screens) */}
+          <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-white/10">
+            <div className="flex items-baseline sm:block justify-between">
               <div className="text-[11px] text-white/45 uppercase tracking-wider">Starting From</div>
               <div className="text-2xl font-bold text-white tabular-nums">
                 {formatCurrencyINR(event.basePrice)}
@@ -302,7 +285,7 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
               type="button"
               disabled={!canBook}
               onClick={() => canBook && onBook(event)}
-              className="h-12 px-7 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] disabled:bg-white/10 disabled:text-white/40 text-[#07070A] text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-[0_8px_28px_rgba(216,255,72,0.25)]"
+              className="w-full sm:w-auto justify-center h-12 px-7 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] disabled:bg-white/10 disabled:text-white/40 text-[#07070A] text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-[0_8px_28px_rgba(216,255,72,0.25)]"
             >
               <Ticket className="w-4 h-4" />
               <span>
@@ -310,8 +293,6 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
                   ? 'Event Ended'
                   : !event.isLive
                   ? 'Booking Paused'
-                  : remaining === 0
-                  ? 'Sold Out'
                   : 'Book Pass'}
               </span>
               {canBook && <ArrowUpRight className="w-4 h-4" />}

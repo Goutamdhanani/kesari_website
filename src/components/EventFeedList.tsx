@@ -107,7 +107,7 @@ export const EventFeedList: React.FC<EventFeedListProps> = ({
                     {formatCurrencyINR(evt.basePrice)}
                   </span>
                   <span className="text-[11px] text-white/50 tabular-nums truncate">
-                    {past ? 'Past Event' : evt.isLive ? `${remaining} left` : 'Paused'}
+                    {past ? 'Past Event' : evt.isLive ? 'Live' : 'Paused'}
                   </span>
                 </div>
 
