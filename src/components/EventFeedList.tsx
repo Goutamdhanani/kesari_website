@@ -10,6 +10,7 @@ import {
 
 interface EventFeedListProps {
   events: StudioEvent[];
+  isLoading?: boolean;
   savedIds?: string[];
   onToggleSave?: (eventId: string) => void;
   onSelectEvent: (event: StudioEvent) => void;
@@ -24,11 +25,30 @@ const THEME_GLOW: Record<GradientTheme, string> = {
 
 export const EventFeedList: React.FC<EventFeedListProps> = ({
   events,
+  isLoading = false,
   savedIds = [],
   onToggleSave,
   onSelectEvent,
 }) => {
   if (events.length === 0) {
+    if (isLoading) {
+      return (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5" aria-busy="true">
+          {[0, 1].map((idx) => (
+            <div
+              key={idx}
+              className="surface-charcoal rounded-[26px] h-[160px] p-5 flex flex-col justify-between animate-pulse border border-white/10"
+            >
+              <div className="h-4 w-28 rounded-full bg-white/10" />
+              <div className="space-y-2">
+                <div className="h-5 w-3/4 rounded bg-white/10" />
+                <div className="h-3.5 w-1/2 rounded bg-white/8" />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
     return (
       <div className="surface-charcoal rounded-[26px] p-8 text-center">
         <p className="text-sm font-medium text-white/80">No events match your current selection.</p>

@@ -9,6 +9,7 @@ import {
 
 interface PassesAndShowsRowProps {
   events: StudioEvent[];
+  isLoading?: boolean;
   savedIds: string[];
   onToggleSave: (eventId: string) => void;
   onSelectEvent: (event: StudioEvent) => void;
@@ -213,6 +214,7 @@ const EmptyPlaceholderCard: React.FC<{ index: number }> = ({ index }) => (
 
 export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
   events,
+  isLoading = false,
   savedIds,
   onToggleSave,
   onSelectEvent,
@@ -236,7 +238,19 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
         </div>
 
         <div className="flex items-stretch gap-3 sm:gap-3.5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {events.length === 0 ? (
+          {events.length === 0 && isLoading ? (
+            [0, 1, 2].map((skeletonIdx) => (
+              <div
+                key={skeletonIdx}
+                aria-busy="true"
+                className="w-[220px] sm:w-[240px] h-[300px] shrink-0 rounded-[24px] border border-white/10 bg-white/[0.04] p-4 flex flex-col justify-end gap-2 animate-pulse"
+              >
+                <div className="h-3 w-20 rounded-full bg-white/10" />
+                <div className="h-4 w-4/5 rounded bg-white/10" />
+                <div className="h-3 w-1/2 rounded bg-white/8" />
+              </div>
+            ))
+          ) : events.length === 0 ? (
             <div className="w-full rounded-[24px] border border-white/10 bg-[#0A0B10]/80 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-white">No live shows in this filter right now</p>

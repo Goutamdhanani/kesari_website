@@ -5,6 +5,7 @@ import { StudioEvent, getRemainingSeats } from '../utils/studioLogic';
 
 interface HeroCarouselProps {
   events: StudioEvent[];
+  isLoading?: boolean;
   savedIds: string[];
   onToggleSave: (eventId: string) => void;
   onSelectEvent: (event: StudioEvent) => void;
@@ -12,6 +13,7 @@ interface HeroCarouselProps {
 
 export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   events,
+  isLoading = false,
   savedIds,
   onToggleSave,
   onSelectEvent,
@@ -22,6 +24,20 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   const touchStartX = useRef<number | null>(null);
 
   if (events.length === 0) {
+    if (isLoading) {
+      return (
+        <div
+          aria-busy="true"
+          className="surface-charcoal rounded-[32px] h-[340px] sm:h-[400px] p-8 flex items-end animate-pulse border border-white/10"
+        >
+          <div className="space-y-2.5 w-2/3">
+            <div className="h-3 w-24 rounded-full bg-white/10" />
+            <div className="h-6 w-3/4 rounded-lg bg-white/10" />
+            <div className="h-3.5 w-1/2 rounded-lg bg-white/8" />
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="surface-charcoal rounded-[32px] p-8 text-center">
         <p className="text-sm text-white/70">No live drops match this filter.</p>

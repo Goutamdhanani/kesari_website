@@ -177,6 +177,7 @@ export default function App() {
   );
   const [notifications, setNotifications] = useState<StudioNotification[]>([]);
   const [cafeMenu, setCafeMenu] = useState<MenuItem[] | undefined>(undefined);
+  const [isContentLoading, setIsContentLoading] = useState<boolean>(true);
 
   useEffect(() => {
     // Sync with backend API if running
@@ -192,7 +193,8 @@ export default function App() {
           setCafeMenu(data.settings.cafeMenu);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setIsContentLoading(false));
   }, []);
 
   const [activeTab, setActiveTab] = useState<NavTab>(initialNav.tab);
@@ -883,6 +885,7 @@ export default function App() {
                       <div className="lg:col-span-7 w-full min-w-0">
                     <HeroCarousel
                       events={exploreEvents}
+                      isLoading={isContentLoading}
                       savedIds={savedIds}
                       onToggleSave={handleToggleSave}
                       onSelectEvent={(evt) => setCheckoutEventId(evt.id)}
@@ -915,6 +918,7 @@ export default function App() {
                 {/* Passes & Shows Horizontal Photo-Gradient Gallery */}
                 <PassesAndShowsRow
                   events={exploreEvents}
+                  isLoading={isContentLoading}
                   savedIds={savedIds}
                   onToggleSave={handleToggleSave}
                   onSelectEvent={(evt) => setCheckoutEventId(evt.id)}
@@ -1029,6 +1033,7 @@ export default function App() {
             {activeTab === 'schedule' && (
               <ScheduleView
                 events={events}
+                isLoading={isContentLoading}
                 selectedDateBucket={selectedDateBucket}
                 onSelectDateBucket={setSelectedDateBucket}
                 selectedLineup={selectedLineup}

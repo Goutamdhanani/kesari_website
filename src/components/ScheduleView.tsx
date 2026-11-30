@@ -14,6 +14,7 @@ import { EventFeedList } from './EventFeedList';
 
 interface ScheduleViewProps {
   events: StudioEvent[];
+  isLoading?: boolean;
   selectedDateBucket: DateBucket;
   onSelectDateBucket: (bucket: DateBucket) => void;
   selectedLineup: LineupType;
@@ -32,6 +33,7 @@ const DATE_TABS: Array<{ id: DateBucket; label: string }> = [
 
 export const ScheduleView: React.FC<ScheduleViewProps> = ({
   events,
+  isLoading = false,
   selectedDateBucket,
   onSelectDateBucket,
   selectedLineup,
@@ -126,6 +128,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
         <EventFeedList
           events={scheduledEvents}
+          isLoading={isLoading}
           savedIds={savedIds}
           onToggleSave={onToggleSave}
           onSelectEvent={onSelectEvent}
