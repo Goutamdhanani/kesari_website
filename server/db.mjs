@@ -282,15 +282,20 @@ class DatabaseService {
   async init() {
     this.localData = this.loadLocalFile();
     const uri = process.env.MONGODB_URI;
+    this.lastMongoError = null;
 
     if (uri && uri.trim() !== '') {
       try {
         console.log('[DB] Connecting to MongoDB Atlas...');
-        this.mongoClient = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
+        this.mongoClient = new MongoClient(uri.trim(), {
+          serverSelectionTimeoutMS: 12000,
+          family: 4,
+        });
         await this.mongoClient.connect();
-        const dbName = process.env.MONGODB_DB_NAME || 'kesari_studio';
+        const dbName = (process.env.MONGODB_DB_NAME || 'kesari_studio').trim();
         this.mongoDb = this.mongoClient.db(dbName);
         this.isUsingMongo = true;
+        this.lastMongoError = null;
         console.log(`[DB] Connected successfully to MongoDB Atlas (${dbName})!`);
 
         const existingSettings = await this.mongoDb.collection('settings').findOne({ _id: 'main' });
@@ -302,7 +307,8 @@ class DatabaseService {
           await this.mongoDb.collection('cafe_menu').insertMany(DEFAULT_CAFE_MENU);
         }
       } catch (err) {
-        console.warn('[DB] MongoDB Atlas connection warning:', err.message);
+        this.lastMongoError = String(err.message || 'Unknown MongoDB connection error');
+        console.warn('[DB] MongoDB Atlas connection warning:', this.lastMongoError);
         console.warn('[DB] Running on resilient local persistence engine until Atlas URI connects.');
         this.isUsingMongo = false;
       }
@@ -318,7 +324,8 @@ class DatabaseService {
       engine: this.isUsingMongo ? 'MongoDB Atlas' : 'Local Persistent Engine',
       uriConfigured: Boolean(process.env.MONGODB_URI && process.env.MONGODB_URI.trim()),
       connected: this.isUsingMongo,
-      database: this.isUsingMongo ? (process.env.MONGODB_DB_NAME || 'kesari_studio') : 'kesari_local.json',
+      database: this.isUsingMongo ? (process.env.MONGODB_DB_NAME || 'kesari_studio').trim() : 'kesari_local.json',
+      ...(this.lastMongoError ? { lastError: this.lastMongoError } : {}),
     };
   }
 
