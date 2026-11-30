@@ -1199,13 +1199,18 @@ export function parseEventStartTimestamp(evt: StudioEvent, nowMs: number = Date.
     day = tmr.day;
   } else {
     const isoMatch = dateRaw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const dmyMatch = dateRaw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})$/);
     if (isoMatch) {
       year = parseInt(isoMatch[1], 10);
       month = parseInt(isoMatch[2], 10) - 1;
       day = parseInt(isoMatch[3], 10);
+    } else if (dmyMatch) {
+      day = parseInt(dmyMatch[1], 10);
+      month = parseInt(dmyMatch[2], 10) - 1;
+      year = parseInt(dmyMatch[3], 10);
     } else {
       const monthMatch = lower.match(/\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\b/);
-      const dayMatch = lower.match(/\b(\d{1,2})\b/);
+      const dayMatch = lower.match(/\b(\d{1,2})(?:st|nd|rd|th)?\b/);
       const yearMatch = lower.match(/\b(20\d{2})\b/);
       if (!monthMatch || !dayMatch) return null;
       month = MONTH_INDEX[monthMatch[1]];

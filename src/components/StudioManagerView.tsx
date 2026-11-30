@@ -188,6 +188,8 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     try {
       // 1. Try server-side parser
       let parsed = null;
+      const trimmed = fydoInput.trim();
+      const isUrl = /^https?:\/\//i.test(trimmed);
       try {
         const token = window.sessionStorage.getItem('kesari_admin_token');
         const res = await fetch('/api/admin/fydo-import', {
@@ -196,23 +198,44 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             'Content-Type': 'application/json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-          body: JSON.stringify({ input: fydoInput.trim() }),
+          body: JSON.stringify({ input: trimmed }),
         });
+        if (res.status === 401 || res.status === 403) {
+          window.sessionStorage.removeItem('kesari_admin_token');
+          setImportNotice('Admin session expired — please refresh and log in again to import Fydo URLs.');
+          return;
+        }
         if (res.ok) {
           const body = await res.json();
           if (body.parsed) parsed = body.parsed;
+        } else if (isUrl) {
+          const errBody = await res.json().catch(() => ({}));
+          setImportNotice(errBody?.error || 'Could not fetch Fydo URL from server.');
+          return;
         }
-      } catch {}
+      } catch {
+        if (isUrl) {
+          setImportNotice('Network error fetching Fydo URL from server.');
+          return;
+        }
+      }
 
-      // 2. Fallback to client-side parser
+      // 2. Fallback to client-side parser (for raw HTML pasted directly)
       if (!parsed || !parsed.title) {
-        parsed = parseFydoHTMLOrUrl(fydoInput.trim());
+        parsed = parseFydoHTMLOrUrl(trimmed);
       }
 
       if (parsed.title) {
         setTitle(parsed.title);
         if (parsed.description) setDescription(parsed.description);
-        if (parsed.image) setImageUrl(parsed.image);
+        if (parsed.image) {
+          setImageUrl(
+            parsed.image.replace(
+              /^https?:\/\/fydoprod\.s3\.ap-south-1\.amazonaws\.com\//i,
+              'https://dpak4w7tblqv8.cloudfront.net/'
+            )
+          );
+        }
         if (parsed.price) setBasePrice(String(parsed.price));
         if (parsed.date) setDateLabel(parsed.date);
         if (parsed.time) setTimeLabel(parsed.time);
