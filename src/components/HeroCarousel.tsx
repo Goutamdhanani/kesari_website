@@ -123,25 +123,13 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-100 transition-transform duration-700 ease-out"
               />
 
-              {/* Subtle Blue & Warm Coral Atmospheric Lighting */}
+              {/* Light Neutral Scrim (max 50% opacity) so poster artwork stays bright & readable */}
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background: `
-                    radial-gradient(circle at 18% 22%, rgba(37, 99, 235, 0.32) 0%, transparent 55%),
-                    radial-gradient(circle at 86% 28%, rgba(234, 88, 12, 0.28) 0%, transparent 50%)
-                  `,
-                }}
-              />
-
-              {/* Soft Black Gradient Behind Text for 100% Crisp Legibility */}
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background: `
-                    radial-gradient(ellipse at 28% 62%, rgba(6, 8, 20, 0.90) 0%, rgba(6, 8, 20, 0.55) 50%, transparent 80%),
-                    linear-gradient(90deg, rgba(6, 8, 20, 0.88) 0%, rgba(6, 8, 20, 0.65) 48%, rgba(6, 8, 20, 0.20) 78%, transparent 100%),
-                    linear-gradient(180deg, rgba(6, 8, 20, 0.20) 0%, rgba(6, 8, 20, 0.38) 35%, rgba(6, 8, 20, 0.86) 80%, rgba(6, 8, 20, 0.96) 100%)
+                    linear-gradient(90deg, rgba(6, 7, 10, 0.50) 0%, rgba(6, 7, 10, 0.28) 48%, transparent 80%),
+                    linear-gradient(180deg, rgba(6, 7, 10, 0.12) 0%, transparent 35%, rgba(6, 7, 10, 0.45) 78%, rgba(6, 7, 10, 0.50) 100%)
                   `,
                 }}
               />
