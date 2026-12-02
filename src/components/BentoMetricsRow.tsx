@@ -126,24 +126,24 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
         </div>
       </button>
 
-      {/* Card 2: Customised Gifts & Hampers (clean photo top + solid dark bottom fade) */}
+      {/* Card 2: Customised Gifts & Hampers (taller top photo + minimal footer) */}
       <button
         type="button"
         onClick={onOpenGifts || onOpenArtistRegister}
-        className="group relative rounded-[24px] sm:rounded-[26px] flex flex-col justify-between text-left min-h-[168px] sm:min-h-[184px] border border-white/12 hover:border-[#D8FF48]/45 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8FF48]/60 min-w-0 overflow-hidden bg-[#0B0C10]"
+        className="group relative rounded-[24px] sm:rounded-[26px] flex flex-col justify-between text-left min-h-[184px] sm:min-h-[204px] border border-white/12 hover:border-[#D8FF48]/45 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8FF48]/60 min-w-0 overflow-hidden bg-[#0B0C10]"
       >
         {/* Top Clear Photo Area */}
-        <div className="relative w-full h-[88px] sm:h-[96px] overflow-hidden shrink-0">
+        <div className="relative w-full flex-1 min-h-[116px] sm:min-h-[132px] overflow-hidden">
           <AnimatePresence mode="wait">
             <motion.img
               key={currentGift.id}
               src={currentGift.image}
               alt={currentGift.title}
-              initial={{ opacity: 0, scale: 1.04 }}
+              initial={{ opacity: 0, scale: 1.03 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.45 }}
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-top"
             />
           </AnimatePresence>
           {/* Smooth bottom fade into #0B0C10 */}
@@ -155,7 +155,7 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
             }}
           />
           {/* Floating Custom Gifts Pill */}
-          <div className="relative z-10 p-2.5 sm:p-3 flex items-center">
+          <div className="relative z-10 p-2.5 flex items-center">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10.5px] sm:text-xs font-medium text-white">
               <Gift className="w-3.5 h-3.5 text-[#D8FF48] shrink-0" />
               <span className="truncate">Custom Gifts</span>
@@ -163,21 +163,13 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
           </div>
         </div>
 
-        {/* Bottom Solid Dark Content */}
-        <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-1 flex flex-col justify-between flex-1 w-full min-w-0">
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-[11px] text-[#D8FF48] font-semibold block truncate">
-              {currentGift.category}
-            </span>
-            <h3 className="mt-0.5 text-[16px] sm:text-[18px] font-bold text-white leading-tight tracking-tight truncate">
-              Gifts &amp; Hampers
-            </h3>
-            <p className="mt-0.5 text-[10px] sm:text-[11px] text-white/55 truncate">
-              Corporate kits, mugs &amp; apparel
-            </p>
-          </div>
+        {/* Minimal Bottom Content */}
+        <div className="px-3.5 sm:px-4 pb-3 sm:pb-3.5 pt-1 flex flex-col gap-2 w-full min-w-0 shrink-0">
+          <h3 className="text-[15px] sm:text-[17px] font-bold text-white leading-tight tracking-tight truncate">
+            Gifts &amp; Hampers
+          </h3>
 
-          <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-white/[0.1]">
+          <div className="flex items-center justify-between pt-2 border-t border-white/[0.1]">
             <span className="text-[11px] sm:text-xs font-semibold text-[#D8FF48] group-hover:text-white transition-colors truncate">
               Explore &amp; Book
             </span>
