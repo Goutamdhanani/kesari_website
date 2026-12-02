@@ -113,40 +113,50 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 x: { type: 'spring', stiffness: 300, damping: 30 },
                 opacity: { duration: 0.28 },
               }}
-              className="relative w-full h-[300px] sm:h-[372px] lg:h-[388px] overflow-hidden bg-[#090A0F] flex flex-col justify-between"
+              className="relative w-full p-4 sm:p-8 min-h-[340px] sm:min-h-[400px] flex flex-col justify-between"
             >
-              {/* Full-Bleed Poster */}
+              {/* Immersive Event Photography Layer (Hero) */}
               <img
                 src={activeEvent.imageUrl}
                 alt={activeEvent.title}
                 referrerPolicy="no-referrer"
-                onClick={() => onSelectEvent(activeEvent)}
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
-                }}
-                className="absolute inset-0 w-full h-full object-cover object-center cursor-pointer transition-transform duration-700 ease-out"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-100 transition-transform duration-700 ease-out"
               />
-              {/* Light top + compact bottom scrim only (keeps poster center unobstructed) */}
+
+              {/* Subtle Blue & Warm Coral Atmospheric Lighting */}
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
-                  background:
-                    'linear-gradient(180deg, rgba(7, 8, 12, 0.45) 0%, rgba(7, 8, 12, 0) 28%, rgba(7, 8, 12, 0) 58%, rgba(7, 8, 12, 0.92) 100%)',
+                  background: `
+                    radial-gradient(circle at 18% 22%, rgba(37, 99, 235, 0.32) 0%, transparent 55%),
+                    radial-gradient(circle at 86% 28%, rgba(234, 88, 12, 0.28) 0%, transparent 50%)
+                  `,
                 }}
               />
 
-              {/* TOP ROW: Room/Badge Pill (Left) + Live Pill & Heart (Right) */}
-              <div className="relative z-10 p-3 sm:p-4 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-[#11172A]/80 backdrop-blur-md border border-white/15 shadow-sm max-w-[155px] sm:max-w-none min-w-0">
-                  <Layers className="w-3 h-3 text-[#F59E0B] shrink-0" />
-                  <span className="text-[11px] font-medium text-white/95 truncate">
-                    {activeEvent.room || activeEvent.badge || 'Live Gig'}
+              {/* Soft Black Gradient Behind Text for 100% Crisp Legibility */}
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background: `
+                    radial-gradient(ellipse at 28% 62%, rgba(6, 8, 20, 0.90) 0%, rgba(6, 8, 20, 0.55) 50%, transparent 80%),
+                    linear-gradient(90deg, rgba(6, 8, 20, 0.88) 0%, rgba(6, 8, 20, 0.65) 48%, rgba(6, 8, 20, 0.20) 78%, transparent 100%),
+                    linear-gradient(180deg, rgba(6, 8, 20, 0.20) 0%, rgba(6, 8, 20, 0.38) 35%, rgba(6, 8, 20, 0.86) 80%, rgba(6, 8, 20, 0.96) 100%)
+                  `,
+                }}
+              />
+
+              {/* TOP ROW: Venue/Room Pill (Left) + Seats Pill & Heart (Right) */}
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#11172A]/85 backdrop-blur-md border border-[#3B82F6]/25 shadow-sm max-w-[145px] sm:max-w-none min-w-0">
+                  <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F59E0B] shrink-0" />
+                  <span className="text-[11px] sm:text-[13px] font-medium text-white/95 truncate">
+                    {activeEvent.room || activeEvent.badge || 'Acoustic Hall'}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#182012]/80 backdrop-blur-md border border-[#84CC16]/35 text-[11px] font-medium text-[#BEF264]">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                  <div className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#182012]/80 backdrop-blur-md border border-[#84CC16]/30 text-[11px] sm:text-[13px] font-medium text-[#BEF264]">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#84CC16]" />
                     <span>{activeEvent.isLive ? 'Live' : 'Paused'}</span>
                   </div>
@@ -159,56 +169,74 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                     }}
                     aria-label={isSaved ? `Unsave ${activeEvent.title}` : `Save ${activeEvent.title}`}
                     aria-pressed={isSaved}
-                    className={`w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${
+                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${
                       isSaved
                         ? 'bg-white text-black border-white shadow-sm'
-                        : 'bg-black/50 hover:bg-black/75 border-white/20 text-white/90 hover:text-white'
+                        : 'bg-[#141624]/80 hover:bg-[#1E2238] border-white/15 text-white/90 hover:text-white'
                     }`}
                   >
-                    <Heart className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                    <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isSaved ? 'fill-current' : ''}`} />
                   </button>
                 </div>
               </div>
 
-              {/* BOTTOM MINIMAL OVERLAY BAR (flush at bottom of image) */}
-              <div className="relative z-10 p-3 sm:p-4 flex items-end justify-between gap-3">
-                <div
-                  onClick={() => onSelectEvent(activeEvent)}
-                  className="min-w-0 flex-1 cursor-pointer"
-                >
-                  <p className="text-[10px] sm:text-[11px] font-semibold text-white/70 uppercase tracking-wider truncate">
-                    {activeEvent.dateLabel} · {activeEvent.timeLabel} · ₹
-                    {Math.round(activeEvent.basePrice).toLocaleString('en-IN')}
-                  </p>
-                  <h2 className="mt-0.5 text-sm sm:text-lg font-bold tracking-tight text-white leading-snug truncate">
-                    {activeEvent.title}
-                  </h2>
+              {/* MIDDLE-LEFT: Date/Time + Confident Sans Headline + Artist Subtitle */}
+              <div className="relative z-10 my-auto py-4 sm:py-8 max-w-2xl">
+                <p className="text-[11px] sm:text-[13px] font-semibold text-white/70 uppercase tracking-wider">
+                  {activeEvent.dateLabel} · {activeEvent.timeLabel}
+                </p>
+
+                <h2 className="mt-1.5 sm:mt-2 text-xl sm:text-3xl lg:text-[34px] font-bold tracking-tight text-white leading-tight">
+                  {activeEvent.title}
+                </h2>
+
+                <p className="mt-1 sm:mt-1.5 text-xs sm:text-base font-normal text-white/65">
+                  {activeEvent.artistOrHost}
+                </p>
+              </div>
+
+              {/* BOTTOM ROW: Pricing (Left) + Nav Controls & White Ticket CTA (Right) */}
+              <div className="relative z-10 pt-3 sm:pt-4 border-t border-white/8 flex items-center justify-between gap-2">
+                {/* Price Display */}
+                <div className="flex flex-col shrink-0">
+                  <span className="text-[9px] sm:text-[10px] uppercase tracking-wider text-white/50 font-semibold leading-none">
+                    FROM
+                  </span>
+                  <div className="flex items-baseline gap-1 text-white font-bold text-lg sm:text-2xl mt-0.5">
+                    <span>₹{Math.round(activeEvent.basePrice).toLocaleString('en-IN')}</span>
+                    <span className="text-[10px] sm:text-xs text-white/50 font-normal">/ pass</span>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handlePrev}
-                    aria-label="Previous featured event"
-                    className="w-8 h-8 rounded-full bg-black/55 backdrop-blur-md hover:bg-white/20 border border-white/15 flex items-center justify-center text-white/85 hover:text-white transition-all active:scale-95"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    aria-label="Next featured event"
-                    className="w-8 h-8 rounded-full bg-black/55 backdrop-blur-md hover:bg-white/20 border border-white/15 flex items-center justify-center text-white/85 hover:text-white transition-all active:scale-95"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+                {/* Navigation Arrows + White Ticket Button */}
+                <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={handlePrev}
+                      aria-label="Previous featured event"
+                      className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#121422]/85 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white/80 hover:text-white transition-all active:scale-95"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      aria-label="Next featured event"
+                      className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#121422]/85 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white/80 hover:text-white transition-all active:scale-95"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    </button>
+                  </div>
+
+                  {/* Clean Solid White Ticket Action Button */}
                   <button
                     type="button"
                     onClick={() => onSelectEvent(activeEvent)}
                     disabled={!activeEvent.isLive || remaining === 0}
-                    className="h-8 sm:h-9 px-3.5 sm:px-4 rounded-full bg-white hover:bg-white/90 text-black font-semibold text-xs shadow-[0_2px_14px_rgba(255,255,255,0.2)] transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="h-9 sm:h-12 px-3 sm:px-7 rounded-full bg-white hover:bg-white/90 text-black font-semibold text-xs sm:text-[14px] shadow-[0_2px_14px_rgba(255,255,255,0.18)] transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"
                   >
-                    <Ticket className="w-3.5 h-3.5 text-black rotate-[-15deg] stroke-[2.2]" />
+                    <Ticket className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-black rotate-[-15deg] stroke-[2.2]" />
                     <span>
                       {!activeEvent.isLive
                         ? 'Paused'
