@@ -17,6 +17,8 @@ const EVENT_PHOTOS: EventPhoto[] = [
   { id: 'ev-m05', category: 'music',    title: 'Acoustic Trio & Tabla Jam',        image: '/assets/gallery/kesari_moment_05.jpg' },
   { id: 'ev-open1', category: 'openmic', title: 'Stand-Up & Open Mic Night',       image: '/assets/gallery/kesari_ev_openmic_new1.jpg' },
   { id: 'ev-open2', category: 'openmic', title: 'Live Stage & Audience Evening',   image: '/assets/gallery/kesari_ev_openmic_new2.jpg' },
+  { id: 'ev-stage-live', category: 'concert', title: 'Live Band & Full House Audience', image: '/assets/venue/kesari_main_stage_live.png' },
+  { id: 'ev-floor-mehfil', category: 'music', title: 'Floor-Seated Acoustic & Bhajan Mehfil', image: '/assets/venue/IMG20260718173645.jpg' },
   { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',         image: '/assets/gallery/kesari_slow_hour.jpg' },
   { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',       image: '/assets/gallery/kesari_dowithlit.jpg' },
   { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',       image: '/assets/gallery/kesari_live_vibe.jpg' },
