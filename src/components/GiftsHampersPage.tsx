@@ -129,6 +129,186 @@ export const GIFT_HAMPERS: GiftHamperItem[] = [
     includes: ['12 Custom Photo Pages', 'Heavy Matte Cardstock', 'Sturdy Tabletop Easel'],
     moqLabel: '1+ or Bulk · Full Colour',
   },
+  {
+    id: 'gift-kenneth-cole-combo',
+    title: 'Kenneth Cole 3-Bag Leather Combo',
+    category: 'Corporate Kits',
+    image: '/assets/gifts/gift_11.jpg',
+    tagline: 'Executive brown leatherette duffel, laptop briefcase, and crossbody bag in a signature gift box.',
+    includes: ['Weekender Duffel', 'Laptop Briefcase', 'Crossbody Sling & Gift Box'],
+    moqLabel: '5+ pcs · Leadership Gifting',
+  },
+  {
+    id: 'gift-gilmore-oak-herron',
+    title: 'Gilmore Oak Herron 4-Pc Bag Set',
+    category: 'Corporate Kits',
+    image: '/assets/gifts/gift_12.jpg',
+    tagline: 'Textured PU travel & work 4-piece combo available in Tan, Black, and Navy Blue gift boxes.',
+    includes: ['Duffel + Laptop Bag', 'Sling & Utility Pouch', 'Branded Rigid Box'],
+    moqLabel: '10+ pcs · Logo Embossed',
+  },
+  {
+    id: 'gift-pashtush-jamawar-duo',
+    title: 'Pashtush Jamawar Stole & Shawl Duo',
+    category: 'Festive & Events',
+    image: '/assets/gifts/gift_13.jpg',
+    tagline: 'Woven Jamawar stole and shawl pairing in Navy Blue & Maroon inside a festive gift box.',
+    includes: ['Jamawar Stole (Maroon)', 'Jamawar Shawl (Navy)', 'Ribboned Gift Box'],
+    moqLabel: '5+ pcs · VIP & Festive',
+  },
+  {
+    id: 'gift-giordano-messenger-bag',
+    title: 'Navy & Tan Leather Laptop Sleeve',
+    category: 'Corporate Kits',
+    image: '/assets/gifts/gift_14.jpg',
+    tagline: 'Structured slate-navy laptop messenger bag with tan leatherette handles and front zip pocket.',
+    includes: ['Padded Laptop Sleeve', 'Tan Accent Handles', 'Custom Metal Tag'],
+    moqLabel: '10+ pcs · Custom Branded',
+  },
+  {
+    id: 'gift-personalised-travel-hamper',
+    title: 'Personalised Black Travel Hamper',
+    category: 'Festive & Events',
+    image: '/assets/gifts/gift_15.jpg',
+    tagline: 'Quilted black travel organiser set with custom nameplates, charms, and Best Wishes box.',
+    includes: ['Quilted Travel Pouch', 'Personalised Luggage Tag', 'Custom Passport Cover'],
+    moqLabel: '1+ or Bulk · Name Customised',
+  },
+  {
+    id: 'gift-cobalt-engraved-bottles',
+    title: 'Engraved Cobalt Sipper Bottles',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_16.jpg',
+    tagline: 'Glossy cobalt-blue stainless steel sipper bottles laser-engraved with individual names.',
+    includes: ['Cobalt Steel Bottle', 'Leak-Proof Cap', 'Individual Name Engraving'],
+    moqLabel: '1+ or Bulk · Name Engraved',
+  },
+  {
+    id: 'gift-insulated-tumbler-fleet',
+    title: 'Matte Black Insulated Tumbler Fleet',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_17.jpg',
+    tagline: 'Double-wall matte black coffee tumblers custom-printed in bulk for teams and conferences.',
+    includes: ['Insulated Steel Tumbler', 'Flip-Top Sip Lid', 'Custom Team Logo Print'],
+    moqLabel: '25+ pcs · Bulk Event Order',
+  },
+  {
+    id: 'gift-engraved-vacuum-flask',
+    title: 'Engraved Black Vacuum Flask',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_18.jpg',
+    tagline: 'Sleek matte-black vacuum flask with carry-loop lid and custom calligraphy name engraving.',
+    includes: ['500ml Vacuum Flask', 'Carry-Handle Lid', 'Laser Name Engraving'],
+    moqLabel: '1+ or Bulk · Laser Engraved',
+  },
+  {
+    id: 'gift-branded-travel-mug',
+    title: 'Branded Matte Black Travel Mug',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_19.jpg',
+    tagline: 'Full-colour UV-printed matte black travel mug built for company swag and onboarding kits.',
+    includes: ['Matte Black Mug', 'Full-Colour UV Logo', 'Spill-Guard Lid'],
+    moqLabel: '20+ pcs · Full Colour Logo',
+  },
+  {
+    id: 'gift-venture-tech-backpack',
+    title: 'Venture Multi-Pocket Tech Backpack',
+    category: 'Corporate Kits',
+    image: '/assets/gifts/gift_20.jpg',
+    tagline: 'High-function 15" laptop backpack with side utility pockets, luggage strap, and colour accents.',
+    includes: ['15" Padded Laptop Bay', 'Quick-Access Organiser', 'Trolley Pass-Through Strap'],
+    moqLabel: '15+ pcs · Logo Printed',
+  },
+  {
+    id: 'gift-rose-gold-metal-pens',
+    title: 'Rose Gold Twist-Action Metal Pens',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_21.jpg',
+    tagline: 'Matte black & pearl white metal pens with rose-gold clip and precision laser engraving.',
+    includes: ['Twist-Open Metal Body', 'Rose Gold Accents', 'Custom Laser Engraving'],
+    moqLabel: '25+ pcs · Corporate Stationery',
+  },
+  {
+    id: 'gift-gleam-night-lamp',
+    title: 'Gleam Soft-Touch LED Night Lamp',
+    category: 'Festive & Events',
+    image: '/assets/gifts/gift_22.jpg',
+    tagline: 'Rechargeable Type-C touch lamp with 3 warm/cool light modes for bedside or desk gifting.',
+    includes: ['3-Color Touch Control', '1200mAh Type-C Battery', 'Custom Base Branding'],
+    moqLabel: '15+ pcs · Logo Printed',
+  },
+  {
+    id: 'gift-custom-pin-badges',
+    title: 'Custom Branded Pin-Back Badges',
+    category: 'Festive & Events',
+    image: '/assets/gifts/gift_23.jpg',
+    tagline: 'High-gloss printed event and campaign pin-back badges for conferences, launches, and teams.',
+    includes: ['Full-Colour Gloss Print', 'Steel Pin Backing', 'Custom Event Artwork'],
+    moqLabel: '50+ pcs · Fast Dispatch',
+  },
+  {
+    id: 'gift-custom-phone-grip',
+    title: 'Custom Printed Phone Grip',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_24.jpg',
+    tagline: 'Collapsible phone grip & stand printed with your brand mark, tagline, or event emblem.',
+    includes: ['3M Adhesive Base', 'Full-Colour Dome Print', 'Collapsible Stand'],
+    moqLabel: '50+ pcs · Event Swag',
+  },
+  {
+    id: 'gift-custom-desk-mousepad',
+    title: 'Custom Branded Desk Mousepad',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_25.jpg',
+    tagline: 'Smooth micro-weave mousepad with anti-slip rubber base and edge-to-edge brand printing.',
+    includes: ['Sublimation Logo Print', 'Anti-Slip Rubber Base', 'Smooth Glide Surface'],
+    moqLabel: '25+ pcs · Custom Artwork',
+  },
+  {
+    id: 'gift-wooden-block-calendar',
+    title: 'Solid Wood Perpetual Block Calendar',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_26.jpg',
+    tagline: 'Warm natural-wood perpetual date, month, and day blocks in a handcrafted desk tray.',
+    includes: ['Solid Wood Date Blocks', 'Month & Day Slats', 'Engraved Tray Front'],
+    moqLabel: '10+ pcs · Laser Engraved',
+  },
+  {
+    id: 'gift-custom-coffee-mug',
+    title: 'Custom Logo Ceramic Coffee Mug',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_27.jpg',
+    tagline: 'Classic 325ml white ceramic mug with crisp full-colour brand logo or personalised artwork.',
+    includes: ['325ml Ceramic Mug', 'Dishwasher-Safe Print', 'Individual Gift Box'],
+    moqLabel: '1+ or Bulk · Full Colour',
+  },
+  {
+    id: 'gift-portronics-powerbank',
+    title: 'Portronics Luxcell 10000mAh Power Bank',
+    category: 'Corporate Kits',
+    image: '/assets/gifts/gift_28.jpg',
+    tagline: '12W fast-charging slim 10000mAh power bank in Yellow, Dark Blue, and Black with branding.',
+    includes: ['10000mAh Slim Cell', 'Dual Output + Type-C', 'Custom Brand Print'],
+    moqLabel: '10+ pcs · Tech Gifting',
+  },
+  {
+    id: 'gift-mini-desk-succulents',
+    title: 'Mini Potted Desk Succulents',
+    category: 'Festive & Events',
+    image: '/assets/gifts/gift_29.jpg',
+    tagline: 'Live indoor green desk plants in pastel ceramic planters with optional custom tag branding.',
+    includes: ['Live Indoor Plant', 'Pastel Ceramic Pot', 'Custom Brand Sleeve'],
+    moqLabel: '20+ pcs · Eco Gifting',
+  },
+  {
+    id: 'gift-corporate-carabiner-bottle',
+    title: 'Corporate Carabiner Sipper Bottle',
+    category: 'Desk & Drinkware',
+    image: '/assets/gifts/gift_30.jpg',
+    tagline: 'Matte black aluminium sports bottle with carabiner clip and 4-inch vertical logo print.',
+    includes: ['Matte Black Bottle', 'Carabiner Clip Cap', '4-Inch Vertical Print'],
+    moqLabel: '25+ pcs · Custom Logo',
+  },
 ];
 
 const CATEGORIES: GiftCategory[] = [
@@ -288,17 +468,17 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
         onMouseLeave={() => setHeroPaused(false)}
         className="relative rounded-[28px] border border-white/12 bg-[#0B0C10] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
       >
-        <div className="lg:col-span-7 relative aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[340px] bg-white/[0.03] overflow-hidden">
+        <div className="lg:col-span-7 relative aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[340px] bg-[#14161D] overflow-hidden flex items-center justify-center">
           <AnimatePresence mode="wait">
             <motion.img
               key={activeHero.id}
               src={activeHero.image}
               alt={activeHero.title}
-              initial={{ opacity: 0, scale: 1.03 }}
+              initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.4 }}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain p-3 sm:p-5"
             />
           </AnimatePresence>
 
@@ -412,12 +592,12 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
             className="group rounded-[24px] border border-white/10 hover:border-white/25 bg-[#0B0C10] overflow-hidden flex flex-col justify-between transition-all"
           >
             <div>
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-white/[0.04]">
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#14161D] flex items-center justify-center">
                 <img
                   src={item.image}
                   alt={item.title}
                   loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                  className="w-full h-full object-contain p-2.5 group-hover:scale-[1.03] transition-transform duration-500"
                 />
                 <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-black/65 backdrop-blur-md text-white/90 border border-white/15">
                   {item.category}

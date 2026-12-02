@@ -141,24 +141,24 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
         className="group relative rounded-[24px] sm:rounded-[26px] flex flex-col justify-between text-left min-h-[168px] sm:min-h-[184px] border border-white/12 hover:border-[#D8FF48]/45 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8FF48]/60 min-w-0 overflow-hidden bg-[#0B0C10]"
       >
         {/* Top Clear Photo Area */}
-        <div className="relative w-full h-[96px] sm:h-[112px] overflow-hidden shrink-0 bg-[#14161D]">
+        <div className="relative w-full h-[104px] sm:h-[118px] overflow-hidden shrink-0 bg-[#14161D] flex items-center justify-center">
           <img
             key={currentGift.id}
             src={currentGift.image}
             alt={currentGift.title}
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
+            className="pointer-events-none w-full h-full object-contain object-center p-2 transition-opacity duration-500"
           />
-          {/* Smooth bottom fade into #0B0C10 */}
+          {/* Subtle bottom transition into #0B0C10 */}
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-10"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-4"
             style={{
               background:
-                'linear-gradient(to bottom, rgba(11, 12, 16, 0) 0%, rgba(11, 12, 16, 1) 100%)',
+                'linear-gradient(to bottom, rgba(11, 12, 16, 0) 0%, rgba(11, 12, 16, 0.9) 100%)',
             }}
           />
           {/* Floating Custom Gifts Pill */}
-          <div className="relative z-10 p-2.5 flex items-center">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[10.5px] sm:text-xs font-medium text-white">
+          <div className="absolute top-0 left-0 z-10 p-2.5 flex items-center">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10.5px] sm:text-xs font-medium text-white">
               <Gift className="w-3.5 h-3.5 text-[#D8FF48] shrink-0" />
               <span className="truncate">Custom Gifts</span>
             </span>
