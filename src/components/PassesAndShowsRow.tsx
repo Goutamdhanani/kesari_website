@@ -284,8 +284,8 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                 onClick={() => onSelectEvent(evt)}
                 className={`group cursor-pointer relative w-[280px] sm:w-[310px] shrink-0 snap-start rounded-[22px] sm:rounded-[26px] overflow-hidden border bg-[#0B0C10] transition-all flex flex-col ${CARD_BORDER[evt.theme] || CARD_BORDER.plum}`}
               >
-                {/* Top 16:9 Full Poster (no left/right cropping, no stretching, no empty bars) */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#121319]">
+                {/* Top 16:9 Full Poster (contained cleanly without top/bottom cropping) */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0B0C10] flex items-center justify-center">
                   <img
                     src={evt.imageUrl}
                     alt={evt.title}
@@ -294,7 +294,7 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                       e.currentTarget.onerror = null;
                       e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
                     }}
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                    className="w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-500"
                   />
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/55 to-transparent" />
 
@@ -422,7 +422,7 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                       alt={item.title}
                       loading="lazy"
                       decoding="async"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-[24px] sm:rounded-[28px]"
+                      className="w-full h-full object-contain bg-[#0A0B10] group-hover:scale-105 transition-transform duration-500 rounded-[24px] sm:rounded-[28px]"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-4 pointer-events-none">
                       <span className="text-[10px] text-white/70 uppercase tracking-wider font-semibold">

@@ -115,7 +115,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               }}
               className="relative w-full p-5 sm:p-7 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between"
             >
-              {/* Right-Weighted Event Photography Layer so left text stays on pure dark */}
+              {/* Right-Weighted Event Photography Layer: full poster fits cleanly without top/bottom cropping */}
               <img
                 src={activeEvent.imageUrl}
                 alt={activeEvent.title}
@@ -124,7 +124,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                   e.currentTarget.onerror = null;
                   e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
                 }}
-                className="pointer-events-none absolute inset-y-0 right-0 w-full sm:w-[78%] h-full object-cover object-center transition-transform duration-700 ease-out"
+                className="pointer-events-none absolute inset-y-0 right-0 w-full sm:w-[76%] h-full object-contain object-center sm:object-right transition-transform duration-700 ease-out"
               />
 
               {/* Smooth Left-to-Right Fade from solid #07080B on left to clear artwork on right */}
@@ -132,7 +132,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(90deg, #07080B 0%, #07080B 26%, rgba(7, 8, 11, 0.78) 46%, rgba(7, 8, 11, 0.22) 70%, rgba(7, 8, 11, 0.05) 100%)',
+                    'linear-gradient(90deg, #07080B 0%, #07080B 24%, rgba(7, 8, 11, 0.78) 44%, rgba(7, 8, 11, 0.14) 68%, rgba(7, 8, 11, 0) 100%)',
                 }}
               />
 
