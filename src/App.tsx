@@ -34,6 +34,7 @@ import { PassesAndShowsRow } from './components/PassesAndShowsRow';
 import { StudioServicesSection } from './components/StudioServicesSection';
 import { GallerySection } from './components/GallerySection';
 import { EventGallerySection } from './components/EventGallerySection';
+import { CustomGiftsStripSection } from './components/CustomGiftsStripSection';
 import { VenueAccommodationsSection } from './components/VenueAccommodationsSection';
 import { FoodSection } from './components/FoodSection';
 import { MenuItem } from './data/cafeMenu';
@@ -993,6 +994,11 @@ export default function App() {
                 {/* Event Gallery ("Memories are made here") */}
                 <div data-reveal className="will-animate">
                   <EventGallerySection />
+                </div>
+
+                {/* Custom Gifts Strip */}
+                <div data-reveal className="will-animate">
+                  <CustomGiftsStripSection onViewAll={() => handleSelectTab('gifts')} />
                 </div>
 
                 {/* Food & Extras placeholder */}
