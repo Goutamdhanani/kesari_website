@@ -1,25 +1,38 @@
-import React, { useMemo } from 'react';
-import { ChevronRight, Coffee, Crown, Mic2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ChevronRight, Coffee, Crown, Gift } from 'lucide-react';
 import {
   SERVICE_CATALOG,
   StudioBooking,
 } from '../utils/studioLogic';
+import { GIFT_HAMPERS } from './GiftsHampersPage';
 
 interface BentoMetricsRowProps {
   bookings: StudioBooking[];
   artistsCount?: number;
   onOpenMembership: () => void;
   onOpenArtistRegister: () => void;
+  onOpenGifts?: () => void;
   onOpenCafe?: () => void;
 }
 
 export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
   bookings,
-  artistsCount = 0,
   onOpenMembership,
   onOpenArtistRegister,
+  onOpenGifts,
   onOpenCafe,
 }) => {
+  const [giftSlideIdx, setGiftSlideIdx] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setGiftSlideIdx((idx) => (idx + 1) % GIFT_HAMPERS.length);
+    }, 2800);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const currentGift = GIFT_HAMPERS[giftSlideIdx % GIFT_HAMPERS.length];
   // Derive starting membership plan & benefits dynamically from SERVICE_CATALOG
   const membershipCatalog = SERVICE_CATALOG.membership;
   const startingPlan = useMemo(() => {
@@ -113,23 +126,39 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
         </div>
       </button>
 
-      {/* Card 2: Register as Artist Card */}
+      {/* Card 2: Customised Gifts & Hampers (with auto-rotating product photo) */}
       <button
         type="button"
-        onClick={onOpenArtistRegister}
-        style={{
-          background:
-            'linear-gradient(155deg, rgba(216, 255, 72, 0.10) 0%, rgba(16, 18, 14, 0.96) 58%, rgba(11, 12, 10, 0.99) 100%)',
-        }}
-        className="group relative rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-5 flex flex-col justify-between text-left min-h-[168px] sm:min-h-[184px] border border-[#D8FF48]/15 hover:border-[#D8FF48]/40 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8FF48]/60 min-w-0 overflow-hidden"
+        onClick={onOpenGifts || onOpenArtistRegister}
+        className="group relative rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-5 flex flex-col justify-between text-left min-h-[168px] sm:min-h-[184px] border border-[#D8FF48]/20 hover:border-[#D8FF48]/50 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8FF48]/60 min-w-0 overflow-hidden bg-[#0E100C]"
       >
-        <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={currentGift.id}
+            src={currentGift.image}
+            alt={currentGift.title}
+            initial={{ opacity: 0, scale: 1.06 }}
+            animate={{ opacity: 0.42, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.45 }}
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+          />
+        </AnimatePresence>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(170deg, rgba(10, 12, 10, 0.72) 0%, rgba(10, 12, 10, 0.55) 45%, rgba(8, 9, 10, 0.94) 100%)',
+          }}
+        />
+
+        <div className="relative z-10 flex items-center justify-between gap-1.5 min-w-0">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#D8FF48]/15 border border-[#D8FF48]/25 flex items-center justify-center shrink-0 text-[#D8FF48]">
-              <Mic2 className="w-3.5 h-3.5" />
+            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#D8FF48]/15 border border-[#D8FF48]/30 flex items-center justify-center shrink-0 text-[#D8FF48] backdrop-blur-sm">
+              <Gift className="w-3.5 h-3.5" />
             </span>
-            <span className="text-[11.5px] sm:text-[13px] font-medium text-white/90 truncate">
-              For Artists
+            <span className="text-[11.5px] sm:text-[13px] font-medium text-white/95 truncate">
+              Custom Gifts
             </span>
           </div>
           <span
@@ -138,23 +167,21 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
           />
         </div>
 
-        <div className="my-2 min-w-0">
-          <span className="text-[10px] sm:text-[11px] text-white/55 block">
-            Perform at Kesari
+        <div className="relative z-10 my-2 min-w-0">
+          <span className="text-[10px] sm:text-[11px] text-[#D8FF48]/85 font-medium block truncate">
+            {currentGift.category}
           </span>
-          <h3 className="mt-1 text-[17px] sm:text-[20px] font-bold text-white leading-tight tracking-tight">
-            Register as Artist
+          <h3 className="mt-0.5 text-[16px] sm:text-[19px] font-bold text-white leading-tight tracking-tight">
+            Gifts &amp; Hampers
           </h3>
-          <p className="mt-1.5 text-[10px] sm:text-[11px] text-white/55 truncate">
-            {artistsCount > 0
-              ? `${artistsCount} artists · Live gigs & open mics`
-              : 'Live gigs, open mics & showcases'}
+          <p className="mt-1 text-[10px] sm:text-[11px] text-white/65 truncate">
+            Corporate kits, mugs, apparel &amp; more
           </p>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/[0.08]">
+        <div className="relative z-10 flex items-center justify-between pt-2 border-t border-white/[0.12]">
           <span className="text-[11px] sm:text-xs font-medium text-[#D8FF48] group-hover:text-white transition-colors truncate">
-            Apply Now
+            Explore &amp; Book
           </span>
           <ChevronRight className="w-3.5 h-3.5 text-[#D8FF48]/80 group-hover:translate-x-0.5 group-hover:text-white transition-all shrink-0" />
         </div>

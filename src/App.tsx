@@ -54,6 +54,7 @@ import { PassesWalletView } from './components/PassesWalletView';
 import { ScheduleView } from './components/ScheduleView';
 import { SearchEventsView } from './components/SearchEventsView';
 import { EventDetailPage } from './components/EventDetailPage';
+import { GiftsHampersPage } from './components/GiftsHampersPage';
 import { ArtistsPage, StudioArtist } from './components/ArtistsPage';
 import { CheckInPage } from './components/CheckInPage';
 import { LiquidPrismNav, NavTab } from './components/LiquidPrismNav';
@@ -115,6 +116,7 @@ function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string; even
   if (clean === 'search') return { tab: 'search' };
   if (clean === 'schedule') return { tab: 'schedule' };
   if (clean === 'passes') return { tab: 'passes' };
+  if (clean === 'gifts' || clean === 'hampers') return { tab: 'gifts' };
   if (clean === 'menu' || clean === 'cafe' || clean === 'qr' || clean === 'qr/cafe') {
     return { tab: 'menu' };
   }
@@ -620,6 +622,7 @@ export default function App() {
     schedule: 'Live Schedule',
     passes: 'Pass Wallet',
     artists: 'Artists Roster',
+    gifts: 'Customised Gifts & Hampers',
     menu: 'Café Menu & Order',
     checkin: 'Guest Check-In',
     about: 'About Kesari',
@@ -917,6 +920,7 @@ export default function App() {
                               setArtistInitialMode('register');
                               handleSelectTab('artists');
                             }}
+                            onOpenGifts={() => handleSelectTab('gifts')}
                             onOpenCafe={() => handleSelectTab('menu')}
                           />
                         </div>
@@ -943,6 +947,7 @@ export default function App() {
                       setArtistInitialMode('register');
                       handleSelectTab('artists');
                     }}
+                    onOpenGifts={() => handleSelectTab('gifts')}
                     onOpenCafe={() => handleSelectTab('menu')}
                   />
                 </div>
@@ -1090,6 +1095,10 @@ export default function App() {
                 onToggleCheckIn={handleTogglePassCheckIn}
                 onExploreEvents={() => handleSelectTab('explore')}
               />
+            )}
+
+            {activeTab === 'gifts' && (
+              <GiftsHampersPage onBack={() => handleSelectTab('explore')} />
             )}
 
             {(activeTab === 'about' || activeTab === 'connect' || activeTab === 'help') && (
