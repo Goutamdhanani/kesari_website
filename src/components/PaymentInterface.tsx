@@ -34,7 +34,7 @@ interface PaymentInterfaceProps {
   onPaymentSuccess: (result: {
     method: 'razorpay' | 'venue';
     reference: string;
-    status: 'confirmed' | 'pending_review';
+    status: 'confirmed' | 'pending_review' | 'awaiting_payment';
   }) => void;
   onBack?: () => void;
   createBackendOrder?: () => Promise<string | null>;
@@ -153,23 +153,31 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
 
   const handleConfirmPendingRazorpayReserve = async () => {
     setIsProcessing(true);
+    setError(null);
     const ref = `RZP-WAIT-${Date.now().toString().slice(-6)}`;
     try {
       const backendOrderId = createBackendOrder ? await createBackendOrder() : null;
-      await verifyRazorpayPayment({
+      const verifyRes = await verifyRazorpayPayment({
         razorpay_order_id: `order_pending_${Date.now()}`,
         razorpay_payment_id: ref,
         razorpay_signature: 'pending_integration',
         orderId: backendOrderId || undefined,
         simulate: true,
       });
-    } catch {}
-    setIsProcessing(false);
-    onPaymentSuccess({
-      method: 'razorpay',
-      reference: ref,
-      status: 'pending_review',
-    });
+      setIsProcessing(false);
+      if (!verifyRes.ok) {
+        setError(verifyRes.error || 'Could not record pending reservation. Please try again.');
+        return;
+      }
+      onPaymentSuccess({
+        method: 'razorpay',
+        reference: verifyRes.paymentRef || ref,
+        status: verifyRes.verified ? 'confirmed' : 'awaiting_payment',
+      });
+    } catch {
+      setIsProcessing(false);
+      setError('Unable to reach payment verification server. Please try again.');
+    }
   };
 
   const handleVenueReserve = () => {

@@ -1,20 +1,30 @@
 // Razorpay Checkout Loader & Payment Interface Helpers
 
-export interface RazorpayOrderResponse {
-  ok: boolean;
-  mode: 'live' | 'awaiting_integration';
-  keyId: string | null;
-  razorpayOrder: {
-    id: string;
-    amount: number;
-    currency: string;
-    receipt?: string;
-    status?: string;
-  };
-  orderId?: string;
-  message?: string;
-  error?: string;
-}
+export type RazorpayOrderResponse =
+  | {
+      ok: true;
+      mode: 'live' | 'awaiting_integration';
+      keyId: string | null;
+      razorpayOrder: {
+        id: string;
+        amount: number;
+        currency: string;
+        receipt?: string;
+        status?: string;
+      };
+      orderId?: string;
+      message?: string;
+      error?: string;
+    }
+  | {
+      ok: false;
+      mode?: never;
+      keyId?: never;
+      razorpayOrder?: never;
+      orderId?: string;
+      message?: string;
+      error: string;
+    };
 
 export interface RazorpaySuccessPayload {
   razorpay_order_id: string;
@@ -73,17 +83,8 @@ export async function createRazorpayOrder(params: {
     return data;
   } catch {
     return {
-      ok: true,
-      mode: 'awaiting_integration',
-      keyId: null,
-      razorpayOrder: {
-        id: `order_kesari_pending_${Date.now()}`,
-        amount: Math.round(params.amount * 100),
-        currency: 'INR',
-        status: 'created',
-      },
-      orderId: params.orderId,
-      message: 'Razorpay interface ready (awaiting live API keys).',
+      ok: false,
+      error: 'Payment gateway unreachable',
     };
   }
 }

@@ -102,14 +102,24 @@ export function getArtistDisplayName(artistOrName: StudioArtist | string): strin
   return trimmed.split(/\s+/)[0];
 }
 
-function getEmbedVideoUrl(url?: string): string | null {
-  if (!url) return null;
+function isSafeHttpUrl(url?: string): boolean {
+  if (!url) return false;
   try {
-    if (url.includes('youtube.com/watch')) {
-      const m = url.match(/[?&]v=([^&]+)/);
+    const parsed = new URL(url.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function getEmbedVideoUrl(url?: string): string | null {
+  if (!isSafeHttpUrl(url)) return null;
+  try {
+    if (url!.includes('youtube.com/watch')) {
+      const m = url!.match(/[?&]v=([^&]+)/);
       if (m?.[1]) return `https://www.youtube.com/embed/${m[1]}?autoplay=1`;
-    } else if (url.includes('youtu.be/')) {
-      const m = url.match(/youtu\.be\/([^?]+)/);
+    } else if (url!.includes('youtu.be/')) {
+      const m = url!.match(/youtu\.be\/([^?]+)/);
       if (m?.[1]) return `https://www.youtube.com/embed/${m[1]}?autoplay=1`;
     }
   } catch {}
@@ -557,14 +567,14 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                     </div>
 
                     <div className="pt-3 border-t border-white/[0.08] flex items-center gap-2">
-                      {artist.videoUrl && (
+                      {(embedUrl || isSafeHttpUrl(artist.videoUrl)) && (
                         <button
                           type="button"
                           onClick={() => {
                             if (embedUrl) {
                               setActiveVideoArtist(artist);
-                            } else {
-                              window.open(artist.videoUrl, '_blank');
+                            } else if (isSafeHttpUrl(artist.videoUrl)) {
+                              window.open(artist.videoUrl, '_blank', 'noopener,noreferrer');
                             }
                           }}
                           className="h-9 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white flex items-center gap-1.5 transition-colors"
@@ -932,15 +942,17 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
               <span className="text-sm font-semibold text-white">
                 {getArtistDisplayName(activeVideoArtist)} · Reel
               </span>
-              <a
-                href={activeVideoArtist.videoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs text-white/65 hover:text-white inline-flex items-center gap-1"
-              >
-                <span>Open</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+              {isSafeHttpUrl(activeVideoArtist.videoUrl) && (
+                <a
+                  href={activeVideoArtist.videoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-white/65 hover:text-white inline-flex items-center gap-1"
+                >
+                  <span>Open</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
             </div>
             <div className="aspect-video rounded-2xl overflow-hidden bg-black">
               <iframe

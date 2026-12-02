@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MongoClient } from 'mongodb';
 import dotenv from 'dotenv';
@@ -241,6 +242,49 @@ export const DEFAULT_EVENTS = [
   }
 ];
 
+export const TIER_MULTIPLIERS = {
+  GA: 1,
+  VIP: 1.65,
+  Backstage: 2.4,
+};
+
+export const SERVICE_CATALOG = [
+  { id: 'yamaha-dbr', kind: 'gear', name: 'Yamaha DBR Speaker', rate: 2500 },
+  { id: 'press-on-tower', kind: 'gear', name: 'Press On Tower Speaker', rate: 3000 },
+  { id: 'mixer-6ch', kind: 'gear', name: 'Mixer 6 Channel', rate: 1000 },
+  { id: 'mixer-12ch', kind: 'gear', name: 'Mixer 12 Channel', rate: 2000 },
+  { id: 'cordless-mic-set', kind: 'gear', name: 'Cordless Mic Set of 2', rate: 750 },
+  { id: 'shure-wire-mic', kind: 'gear', name: 'Shure Wire Mic', rate: 400 },
+  { id: 'mic-sm-58', kind: 'gear', name: 'Mic SM 58', rate: 500 },
+  { id: 'mic-stand', kind: 'gear', name: 'Mic Stand', rate: 300 },
+  { id: 'small-mic-stand', kind: 'gear', name: 'Small Mic Stand', rate: 200 },
+  { id: 'guitar-stand', kind: 'gear', name: 'Guitar Stand', rate: 150 },
+  { id: 'xlr-cable', kind: 'gear', name: 'XLR Cable', rate: 300 },
+  { id: 'jack-to-jack', kind: 'gear', name: 'Jack to Jack Cable', rate: 250 },
+  { id: 'sound-engineer', kind: 'gear', name: 'Sound Engineer', rate: 1500 },
+  { id: 'mem-everyday', kind: 'membership', name: 'The Everyday', rate: 3000 },
+  { id: 'mem-ritual', kind: 'membership', name: 'The Ritual', rate: 5000 },
+  { id: 'mem-circle', kind: 'membership', name: 'The Circle VIP', rate: 7000 },
+  { id: 'space-grove', kind: 'space', name: 'Grove Hall', rate: 1000 },
+  { id: 'space-joy', kind: 'space', name: 'Joy Hall', rate: 1500 },
+  { id: 'space-buyout', kind: 'space', name: 'Full Kesari Studio – Private Buyout', rate: 5000 },
+  { id: 'space-cafe', kind: 'space', name: 'Café Area', rate: 2000 },
+];
+
+export function isValidHttpUrl(value) {
+  if (!value || typeof value !== 'string') return false;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function generateServerCode(prefix, byteLen = 4) {
+  return `${prefix}-${crypto.randomBytes(byteLen).toString('hex').toUpperCase()}`;
+}
+
 class DatabaseService {
   constructor() {
     this.mongoClient = null;
@@ -325,7 +369,6 @@ class DatabaseService {
       uriConfigured: Boolean(process.env.MONGODB_URI && process.env.MONGODB_URI.trim()),
       connected: this.isUsingMongo,
       database: this.isUsingMongo ? (process.env.MONGODB_DB_NAME || 'kesari_studio').trim() : 'kesari_local.json',
-      ...(this.lastMongoError ? { lastError: this.lastMongoError } : {}),
     };
   }
 
@@ -345,6 +388,85 @@ class DatabaseService {
       return items.map(({ _id, ...rest }) => this.normalizeEventImage({ id: _id.toString(), ...rest }));
     }
     return (this.localData.events || []).map((e) => this.normalizeEventImage(e));
+  }
+
+  async getEventById(eventId) {
+    const cleanId = String(eventId || '').trim();
+    if (!cleanId) return null;
+    if (this.isUsingMongo) {
+      const item = await this.mongoDb.collection('events').findOne({ id: cleanId });
+      if (item) {
+        const { _id, ...rest } = item;
+        return this.normalizeEventImage({ id: _id.toString(), ...rest });
+      }
+    } else {
+      const item = (this.localData.events || []).find((e) => e.id === cleanId);
+      if (item) return this.normalizeEventImage(item);
+    }
+    const fallback = DEFAULT_EVENTS.find((e) => e.id === cleanId);
+    return fallback ? this.normalizeEventImage({ ...fallback }) : null;
+  }
+
+  async reserveEventSeats(eventId, quantity) {
+    const cleanId = String(eventId || '').trim();
+    if (!cleanId || !Number.isInteger(quantity) || quantity < 1) {
+      return { ok: false, reason: 'invalid' };
+    }
+
+    if (this.isUsingMongo) {
+      const col = this.mongoDb.collection('events');
+      let existing = await col.findOne({ id: cleanId });
+      if (!existing) {
+        const fallback = DEFAULT_EVENTS.find((e) => e.id === cleanId);
+        if (!fallback) return { ok: false, reason: 'not_found' };
+        try {
+          await col.insertOne({ ...fallback, updatedAt: new Date().toISOString() });
+        } catch (err) {
+          if (err?.code !== 11000) throw err;
+        }
+        existing = await col.findOne({ id: cleanId });
+      }
+
+      const updated = await col.findOneAndUpdate(
+        {
+          id: cleanId,
+          $expr: {
+            $lte: [
+              { $add: [{ $ifNull: ['$sold', 0] }, quantity] },
+              { $ifNull: ['$capacity', 0] },
+            ],
+          },
+        },
+        { $inc: { sold: quantity }, $set: { updatedAt: new Date().toISOString() } },
+        { returnDocument: 'after' }
+      );
+      if (!updated) {
+        return { ok: false, reason: 'capacity_exceeded' };
+      }
+      const { _id, ...rest } = updated;
+      return { ok: true, event: this.normalizeEventImage(rest) };
+    }
+
+    if (!Array.isArray(this.localData.events)) {
+      this.localData.events = [];
+    }
+    let idx = this.localData.events.findIndex((e) => e.id === cleanId);
+    if (idx < 0) {
+      const fallback = DEFAULT_EVENTS.find((e) => e.id === cleanId);
+      if (!fallback) return { ok: false, reason: 'not_found' };
+      this.localData.events.unshift(JSON.parse(JSON.stringify(fallback)));
+      idx = 0;
+    }
+    const target = this.localData.events[idx];
+    const currentSold = Number(target.sold) || 0;
+    const capacity = Number(target.capacity) || 0;
+    if (currentSold + quantity > capacity) {
+      return { ok: false, reason: 'capacity_exceeded' };
+    }
+    target.sold = currentSold + quantity;
+    target.updatedAt = new Date().toISOString();
+    this.saveLocalFile();
+    return { ok: true, event: this.normalizeEventImage(target) };
   }
 
   async saveEvent(eventData, eventId) {
@@ -389,29 +511,98 @@ class DatabaseService {
     return this.localData.orders || [];
   }
 
+  async getOrderById(orderId) {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return null;
+    if (this.isUsingMongo) {
+      const order = await this.mongoDb.collection('orders').findOne({ id: cleanId });
+      if (!order) return null;
+      const { _id, ...clean } = order;
+      return clean;
+    }
+    return (this.localData.orders || []).find((o) => o.id === cleanId) || null;
+  }
+
   async createOrder(orderData) {
-    const orderId = orderData.id || `ORD-${Date.now()}`;
-    const reference = orderData.reference || `KSR-${orderId.slice(-6).toUpperCase()}`;
+    const orderId = generateServerCode('ORD', 6);
+    const reference = generateServerCode('KSR', 4);
     const record = {
-      ...orderData,
       id: orderId,
       reference,
-      status: orderData.status || 'awaiting_payment',
+      eventId: String(orderData.eventId || ''),
+      eventTitle: String(orderData.eventTitle || ''),
+      tier: String(orderData.tier || 'GA'),
+      quantity: Number(orderData.quantity),
+      unitPrice: Number(orderData.unitPrice),
+      totalAmount: Number(orderData.totalAmount),
+      customerName: String(orderData.customerName || 'Studio Patron'),
+      customerPhone: String(orderData.customerPhone || ''),
+      customerEmail: String(orderData.customerEmail || ''),
+      upiId: String(orderData.upiId || ''),
+      payeeName: String(orderData.payeeName || ''),
+      status: 'awaiting_payment',
+      checkedIn: false,
       createdAt: new Date().toISOString(),
     };
 
     if (this.isUsingMongo) {
       await this.mongoDb.collection('orders').insertOne({ ...record });
     } else {
+      if (!Array.isArray(this.localData.orders)) {
+        this.localData.orders = [];
+      }
       this.localData.orders.unshift(record);
       this.saveLocalFile();
     }
     return record;
   }
 
+  async setRazorpayOrderId(orderId, razorpayOrderId) {
+    const cleanId = String(orderId || '').trim();
+    const cleanRzpId = String(razorpayOrderId || '').trim();
+    if (!cleanId || !cleanRzpId) return null;
+
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('orders').findOneAndUpdate(
+        { id: cleanId },
+        { $set: { razorpayOrderId: cleanRzpId, updatedAt: new Date().toISOString() } },
+        { returnDocument: 'after' }
+      );
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
+    }
+
+    const order = (this.localData.orders || []).find((o) => o.id === cleanId);
+    if (!order) return null;
+    order.razorpayOrderId = cleanRzpId;
+    order.updatedAt = new Date().toISOString();
+    this.saveLocalFile();
+    return order;
+  }
+
+  async isUtrUsedByOtherOrder(cleanUtr, orderId) {
+    if (!cleanUtr) return false;
+    if (this.isUsingMongo) {
+      const existing = await this.mongoDb.collection('orders').findOne({
+        utr: cleanUtr,
+        id: { $ne: orderId },
+      });
+      return Boolean(existing);
+    }
+    return (this.localData.orders || []).some((o) => o.utr === cleanUtr && o.id !== orderId);
+  }
+
   async updatePaymentUtr(orderId, utr) {
+    const cleanUtr = String(utr || '').trim();
+    if (await this.isUtrUsedByOtherOrder(cleanUtr, orderId)) {
+      const err = new Error('Duplicate UTR reference rejected.');
+      err.statusCode = 409;
+      throw err;
+    }
+
     const patch = {
-      utr,
+      utr: cleanUtr,
       status: 'pending_review',
       submittedAt: new Date().toISOString(),
     };
@@ -427,11 +618,10 @@ class DatabaseService {
       return clean;
     }
 
-    const order = this.localData.orders.find(o => o.id === orderId);
-    if (order) {
-      Object.assign(order, patch);
-      this.saveLocalFile();
-    }
+    const order = (this.localData.orders || []).find((o) => o.id === orderId);
+    if (!order) return null;
+    Object.assign(order, patch);
+    this.saveLocalFile();
     return order;
   }
 
@@ -441,7 +631,7 @@ class DatabaseService {
       reviewedAt: new Date().toISOString(),
     };
     if (status === 'confirmed') {
-      patch.passCode = `KSR-PASS-${Math.floor(100000 + Math.random() * 900000)}`;
+      patch.passCode = generateServerCode('KSR-PASS', 4);
     }
 
     if (this.isUsingMongo) {
@@ -455,51 +645,88 @@ class DatabaseService {
       return clean;
     }
 
-    const order = this.localData.orders.find(o => o.id === orderId);
-    if (order) {
-      Object.assign(order, patch);
-      this.saveLocalFile();
-    }
+    const order = (this.localData.orders || []).find((o) => o.id === orderId);
+    if (!order) return null;
+    Object.assign(order, patch);
+    this.saveLocalFile();
     return order;
   }
 
   async verifyOrder(orderId, { utr, autoVerified = false } = {}) {
-    const patch = {
-      status: 'confirmed',
-      verifiedAt: new Date().toISOString(),
-      autoVerified: Boolean(autoVerified),
-      passCode: `KSR-PASS-${Math.floor(100000 + Math.random() * 900000)}`,
-    };
-    if (utr) {
-      patch.utr = String(utr).trim();
+    const cleanUtr = utr ? String(utr).trim() : '';
+    if (cleanUtr && (await this.isUtrUsedByOtherOrder(cleanUtr, orderId))) {
+      const err = new Error('Duplicate UTR reference rejected.');
+      err.statusCode = 409;
+      throw err;
+    }
+
+    const isTrustedAuto = autoVerified === true;
+    const patch = isTrustedAuto
+      ? {
+          status: 'confirmed',
+          verifiedAt: new Date().toISOString(),
+          autoVerified: true,
+          passCode: generateServerCode('KSR-PASS', 4),
+        }
+      : {
+          status: 'pending_review',
+          submittedAt: new Date().toISOString(),
+          autoVerified: false,
+        };
+
+    if (cleanUtr) {
+      patch.utr = cleanUtr;
     }
 
     if (this.isUsingMongo) {
       const res = await this.mongoDb.collection('orders').findOneAndUpdate(
         { id: orderId },
-        { $set: patch, $setOnInsert: { id: orderId, createdAt: new Date().toISOString() } },
-        { upsert: true, returnDocument: 'after' }
+        { $set: patch },
+        { returnDocument: 'after' }
       );
       if (!res) return null;
       const { _id, ...clean } = res;
       return clean;
     }
 
-    const order = this.localData.orders.find(o => o.id === orderId);
-    if (order) {
-      Object.assign(order, patch);
-      this.saveLocalFile();
-      return order;
-    }
-    // If order was created purely on client side, register it as confirmed
-    const newRecord = {
-      id: orderId,
-      ...patch,
-      createdAt: new Date().toISOString(),
-    };
-    this.localData.orders.unshift(newRecord);
+    const order = (this.localData.orders || []).find((o) => o.id === orderId);
+    if (!order) return null;
+    Object.assign(order, patch);
     this.saveLocalFile();
-    return newRecord;
+    return order;
+  }
+
+  async checkInOrder(orderId) {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return { status: 'not_found' };
+    const checkedInAt = new Date().toISOString();
+
+    if (this.isUsingMongo) {
+      const col = this.mongoDb.collection('orders');
+      const res = await col.findOneAndUpdate(
+        { id: cleanId, checkedIn: { $ne: true } },
+        { $set: { checkedIn: true, checkedInAt } },
+        { returnDocument: 'after' }
+      );
+      if (res) {
+        const { _id, ...clean } = res;
+        return { status: 'checked_in', order: clean };
+      }
+      const existing = await col.findOne({ id: cleanId });
+      if (!existing) return { status: 'not_found' };
+      const { _id, ...clean } = existing;
+      return { status: 'already_checked_in', order: clean };
+    }
+
+    const order = (this.localData.orders || []).find((o) => o.id === cleanId);
+    if (!order) return { status: 'not_found' };
+    if (order.checkedIn === true) {
+      return { status: 'already_checked_in', order };
+    }
+    order.checkedIn = true;
+    order.checkedInAt = checkedInAt;
+    this.saveLocalFile();
+    return { status: 'checked_in', order };
   }
 
   // --- SERVICE BOOKINGS & ENQUIRIES ---
@@ -513,13 +740,28 @@ class DatabaseService {
 
   async createBooking(bookingData) {
     const booking = {
-      ...bookingData,
-      id: bookingData.id || `SB-${Date.now()}`,
+      id: generateServerCode('SB', 5),
+      bookingCode: generateServerCode('SVC', 3),
+      ...(bookingData.serviceId ? { serviceId: String(bookingData.serviceId).trim() } : {}),
+      kind: String(bookingData.kind || 'service').trim(),
+      title: String(bookingData.title || '').trim(),
+      detail: String(bookingData.detail || '').trim(),
+      hoursOrMonths: Number(bookingData.hoursOrMonths),
+      totalPaid: Number(bookingData.totalPaid) || 0,
+      customerName: String(bookingData.customerName || '').trim(),
+      customerPhone: String(bookingData.customerPhone || '').trim(),
+      customerEmail: String(bookingData.customerEmail || '').trim(),
+      scheduleNote: String(bookingData.scheduleNote || '').trim(),
+      ...(bookingData.utr ? { utr: String(bookingData.utr).trim() } : {}),
+      status: bookingData.status === 'pending_review' ? 'pending_review' : 'awaiting_payment',
       createdAt: new Date().toISOString(),
     };
     if (this.isUsingMongo) {
       await this.mongoDb.collection('bookings').insertOne({ ...booking });
     } else {
+      if (!Array.isArray(this.localData.bookings)) {
+        this.localData.bookings = [];
+      }
       this.localData.bookings.unshift(booking);
       this.saveLocalFile();
     }
@@ -536,13 +778,32 @@ class DatabaseService {
 
   async createEnquiry(enquiryData) {
     const item = {
-      ...enquiryData,
-      id: enquiryData.id || `ENQ-${Date.now()}`,
+      id: generateServerCode('ENQ', 5),
+      bookingCode: generateServerCode('GFT', 3),
+      type: String(enquiryData.type || 'general').trim(),
+      title: String(enquiryData.title || '').trim(),
+      detail: String(enquiryData.detail || '').trim(),
+      customerName: String(enquiryData.customerName || '').trim(),
+      customerPhone: String(enquiryData.customerPhone || '').trim(),
+      customerEmail: String(enquiryData.customerEmail || '').trim(),
+      ...(enquiryData.eventType ? { eventType: String(enquiryData.eventType).trim() } : {}),
+      ...(enquiryData.preferredDate ? { preferredDate: String(enquiryData.preferredDate).trim() } : {}),
+      ...(enquiryData.guestCount ? { guestCount: String(enquiryData.guestCount).trim() } : {}),
+      ...(enquiryData.budget ? { budget: String(enquiryData.budget).trim() } : {}),
+      ...(enquiryData.hamperId ? { hamperId: String(enquiryData.hamperId).trim() } : {}),
+      ...(enquiryData.quantityTier ? { quantityTier: String(enquiryData.quantityTier).trim() } : {}),
+      ...(enquiryData.brandingStyle ? { brandingStyle: String(enquiryData.brandingStyle).trim() } : {}),
+      ...(enquiryData.companyOrOccasion ? { companyOrOccasion: String(enquiryData.companyOrOccasion).trim() } : {}),
+      ...(enquiryData.notes ? { notes: String(enquiryData.notes).trim() } : {}),
+      status: 'pending_review',
       createdAt: new Date().toISOString(),
     };
     if (this.isUsingMongo) {
       await this.mongoDb.collection('enquiries').insertOne({ ...item });
     } else {
+      if (!Array.isArray(this.localData.enquiries)) {
+        this.localData.enquiries = [];
+      }
       this.localData.enquiries.unshift(item);
       this.saveLocalFile();
     }
@@ -562,9 +823,10 @@ class DatabaseService {
   }
 
   async updateSettings(patch) {
+    const { _id: _ignoreId, ...safePatch } = patch && typeof patch === 'object' ? patch : {};
     const updated = {
       ...(await this.getSettings()),
-      ...patch,
+      ...safePatch,
       updatedAt: new Date().toISOString(),
     };
 
@@ -598,23 +860,38 @@ class DatabaseService {
   }
 
   async createArtist(data) {
+    const rawPhoto = String(data.photoUrl || '').trim();
+    const safePhoto =
+      !rawPhoto || isValidHttpUrl(rawPhoto) || (rawPhoto.startsWith('/') && !rawPhoto.startsWith('//'))
+        ? rawPhoto
+        : '';
+    const rawVideo = String(data.videoUrl || '').trim();
+    const safeVideo = rawVideo && isValidHttpUrl(rawVideo) ? rawVideo : '';
+    const rawChannel = String(data.channel || '').trim();
+    const safeChannel = rawChannel && isValidHttpUrl(rawChannel) ? rawChannel : '';
+    const rawInsta = String(data.instagram || '').trim();
+    const safeInsta =
+      rawInsta && (isValidHttpUrl(rawInsta) || /^@?[a-zA-Z0-9._]{1,30}$/.test(rawInsta))
+        ? rawInsta
+        : '';
+
     const artist = {
-      id: `ART-${Date.now().toString(36).toUpperCase()}`,
+      id: generateServerCode('ART', 4),
       name: String(data.name || '').trim(),
       genre: String(data.genre || 'Singer / Vocalist').trim(),
       phone: String(data.phone || '').trim(),
       email: String(data.email || '').trim(),
       city: String(data.city || 'Bangalore').trim(),
-      photoUrl: String(data.photoUrl || ''),
-      videoUrl: String(data.videoUrl || '').trim(),
-      instagram: String(data.instagram || '').trim(),
-      channel: String(data.channel || '').trim(),
+      photoUrl: safePhoto,
+      videoUrl: safeVideo,
+      instagram: safeInsta,
+      channel: safeChannel,
       previousEvents: String(data.previousEvents || '').trim(),
       achievements: String(data.achievements || '').trim(),
-      costPerEvent: Number(data.costPerEvent) || 0,
+      costPerEvent: Math.max(0, Number(data.costPerEvent) || 0),
       openMic: Boolean(data.openMic),
       extraDetails: String(data.extraDetails || '').trim(),
-      status: 'approved',
+      status: 'pending',
       createdAt: new Date().toISOString(),
     };
     if (this.isUsingMongo) {

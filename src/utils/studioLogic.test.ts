@@ -64,9 +64,23 @@ test('purchaseTickets rejects paused events and over-capacity requests', () => {
     quantity: 12,
   });
   assert.equal(overCapAttempt.ok, false);
+
+  const floatQtyAttempt = purchaseTickets(INITIAL_EVENTS, INITIAL_PASSES, {
+    eventId: 'evt-neon-monolith',
+    tier: 'GA',
+    quantity: 1.5,
+  });
+  assert.equal(floatQtyAttempt.ok, false);
+
+  const nanQtyAttempt = purchaseTickets(INITIAL_EVENTS, INITIAL_PASSES, {
+    eventId: 'evt-neon-monolith',
+    tier: 'GA',
+    quantity: Number.NaN,
+  });
+  assert.equal(nanQtyAttempt.ok, false);
 });
 
-test('togglePassCheckIn updates pass state and metrics ratio', () => {
+test('togglePassCheckIn is one-way and updates metrics ratio', () => {
   const before = computeStudioMetrics(INITIAL_EVENTS, INITIAL_PASSES);
   assert.equal(before.checkedInPasses, 1);
   assert.equal(before.totalPasses, 2);
@@ -74,6 +88,11 @@ test('togglePassCheckIn updates pass state and metrics ratio', () => {
   const toggled = togglePassCheckIn(INITIAL_PASSES, 'pass-seed-2');
   const after = computeStudioMetrics(INITIAL_EVENTS, toggled);
   assert.equal(after.checkedInPasses, 2);
+
+  // Calling again does not un-check-in the pass
+  const reToggled = togglePassCheckIn(toggled, 'pass-seed-2');
+  const afterReplay = computeStudioMetrics(INITIAL_EVENTS, reToggled);
+  assert.equal(afterReplay.checkedInPasses, 2);
 });
 
 test('createStudioEvent validates required fields and prepends new event', () => {
@@ -121,18 +140,36 @@ test('filterEvents filters by category, lineup, dateBucket, and search query', (
   const tonight = filterEvents(INITIAL_EVENTS, 'all', '', 'all', 'tonight');
   assert.equal(tonight.length >= 2, true);
 
-  const amour = filterEvents(INITIAL_EVENTS, 'all', 'Yash Raj');
+  const upcomingMatch = filterEvents(INITIAL_EVENTS, 'all', 'Modular Synth');
+  assert.equal(upcomingMatch.length, 1);
+  assert.equal(upcomingMatch[0].id, 'electronic');
+
+  const amour = filterEvents(INITIAL_EVENTS, 'all', 'Yash Raj', 'all', 'all', true);
   assert.equal(amour.length, 1);
   assert.equal(amour[0].id, 'amour');
 });
 
-test('createServiceBooking validates duration and computes booking total', () => {
+test('createServiceBooking validates duration, status, and computes booking total', () => {
   const bad = createServiceBooking([], {
     option: SERVICE_CATALOG.space[0],
     duration: 0,
     scheduleNote: '',
   });
   assert.equal(bad.ok, false);
+
+  const floatDuration = createServiceBooking([], {
+    option: SERVICE_CATALOG.space[0],
+    duration: 2.5,
+    scheduleNote: '',
+  });
+  assert.equal(floatDuration.ok, false);
+
+  const nanDuration = createServiceBooking([], {
+    option: SERVICE_CATALOG.space[0],
+    duration: Number.NaN,
+    scheduleNote: '',
+  });
+  assert.equal(nanDuration.ok, false);
 
   const good = createServiceBooking([], {
     option: SERVICE_CATALOG.space[0],
@@ -142,7 +179,19 @@ test('createServiceBooking validates duration and computes booking total', () =>
   assert.equal(good.ok, true);
   if (good.ok) {
     assert.equal(good.created.totalPaid, 3 * SERVICE_CATALOG.space[0].rate);
+    assert.equal(good.created.status, 'pending_review');
     assert.match(good.created.bookingCode, /^SVC-\d{4}$/);
+  }
+
+  const confirmed = createServiceBooking([], {
+    option: SERVICE_CATALOG.space[0],
+    duration: 2,
+    scheduleNote: 'Verified Booking',
+    status: 'confirmed',
+  });
+  assert.equal(confirmed.ok, true);
+  if (confirmed.ok) {
+    assert.equal(confirmed.created.status, 'confirmed');
   }
 });
 

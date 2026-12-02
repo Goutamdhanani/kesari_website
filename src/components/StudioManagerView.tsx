@@ -95,9 +95,6 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   onDeleteArtist,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('events');
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
-  const [adminPin, setAdminPin] = useState('');
-  const [pinError, setPinError] = useState(false);
 
   const [showCreateModal, setShowCreateModal] = useState(Boolean(openCreateOnMount));
   const [formError, setFormError] = useState<string | null>(null);

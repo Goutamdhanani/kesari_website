@@ -34,6 +34,7 @@ interface ServiceBookingModalProps {
     option: ServiceOption;
     duration: number;
     scheduleNote: string;
+    status?: 'confirmed' | 'pending_review' | 'awaiting_payment';
   }) => { ok: true; created: StudioBooking } | { ok: false; error: string };
 }
 
@@ -260,12 +261,16 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
     return parts;
   }, [selectedOption]);
 
-  const finalizeBooking = (ref?: string) => {
+  const finalizeBooking = (
+    ref?: string,
+    status: 'confirmed' | 'pending_review' | 'awaiting_payment' = 'pending_review'
+  ) => {
     const noteWithRef = [scheduleNote, ref ? `Ref: ${ref}` : ''].filter(Boolean).join(' · ');
     const res = onConfirmBooking({
       option: selectedOption,
       duration: activeDuration,
       scheduleNote: noteWithRef,
+      status,
     });
     if (res.ok === false) {
       setError(res.error);
@@ -486,7 +491,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
             onChangeName={setCustomerName}
             onChangePhone={setCustomerPhone}
             onBack={() => setShowPayment(false)}
-            onPaymentSuccess={({ reference }) => finalizeBooking(reference)}
+            onPaymentSuccess={({ reference, status }) => finalizeBooking(reference, status)}
           />
         ) : isGearGallery ? (
           <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

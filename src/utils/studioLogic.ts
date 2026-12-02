@@ -65,7 +65,7 @@ export interface StudioBooking {
   totalPaid: number;
   bookingCode: string;
   createdAt: string;
-  status?: 'pending' | 'confirmed';
+  status?: 'pending' | 'pending_review' | 'awaiting_payment' | 'confirmed' | 'rejected';
 }
 
 export interface StudioNotification {
@@ -826,9 +826,17 @@ export function toggleSavedId(savedIds: string[], eventId: string): string[] {
     : [eventId, ...savedIds];
 }
 
-export function generatePassCode(seedIndex: number): string {
-  const numeric = 1000 + ((seedIndex * 3187 + 4921) % 8999);
-  return `DST-${numeric}`;
+function random4Digit(): number {
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
+    const arr = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(arr);
+    return 1000 + (arr[0] % 9000);
+  }
+  return 1000 + Math.floor(Math.random() * 9000);
+}
+
+export function generatePassCode(_seedIndex?: number): string {
+  return `DST-${random4Digit()}`;
 }
 
 export function purchaseTickets(
@@ -850,7 +858,7 @@ export function purchaseTickets(
   if (!target.isLive) {
     return { ok: false, error: 'Ticket sales are currently paused for this event.' };
   }
-  if (params.quantity < 1 || params.quantity > 6) {
+  if (!Number.isInteger(params.quantity) || params.quantity < 1 || params.quantity > 6) {
     return { ok: false, error: 'Select between 1 and 6 tickets per booking.' };
   }
   const remaining = getRemainingSeats(target);
@@ -893,12 +901,17 @@ export function purchaseTickets(
 
 export function createServiceBooking(
   bookings: StudioBooking[],
-  params: { option: ServiceOption; duration: number; scheduleNote: string }
+  params: {
+    option: ServiceOption;
+    duration: number;
+    scheduleNote: string;
+    status?: StudioBooking['status'];
+  }
 ): { ok: true; bookings: StudioBooking[]; created: StudioBooking } | { ok: false; error: string } {
-  const safeDuration = Math.round(params.duration);
-  if (safeDuration < 1 || safeDuration > 12) {
+  if (!Number.isInteger(params.duration) || params.duration < 1 || params.duration > 12) {
     return { ok: false, error: 'Duration must be between 1 and 12.' };
   }
+  const safeDuration = params.duration;
   const totalPaid = params.option.rate * safeDuration;
   const created: StudioBooking = {
     id: `svc-${Date.now()}-${bookings.length + 1}`,
@@ -909,15 +922,15 @@ export function createServiceBooking(
       `${safeDuration} ${params.option.unitLabel} reservation at Kesari Studio`,
     hoursOrMonths: safeDuration,
     totalPaid,
-    bookingCode: `SVC-${1000 + ((bookings.length * 1937 + totalPaid) % 8999)}`,
+    bookingCode: `SVC-${random4Digit()}`,
     createdAt: new Date().toISOString(),
-    status: 'confirmed',
+    status: params.status ?? 'pending_review',
   };
   return { ok: true, bookings: [created, ...bookings], created };
 }
 
 export function togglePassCheckIn(passes: TicketPass[], passId: string): TicketPass[] {
-  return passes.map((p) => (p.id === passId ? { ...p, checkedIn: !p.checkedIn } : p));
+  return passes.map((p) => (p.id === passId ? { ...p, checkedIn: true } : p));
 }
 
 export function toggleEventLiveStatus(events: StudioEvent[], eventId: string): StudioEvent[] {

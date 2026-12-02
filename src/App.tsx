@@ -472,37 +472,44 @@ export default function App() {
     };
   };
 
-  const handleDeleteEvent = (eventId: string) => {
-    setEvents((prev) => prev.filter((e) => e.id !== eventId));
-    fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
-      method: 'DELETE',
-      headers: getAdminAuthHeaders(),
-    }).catch(() => {});
+  const handleDeleteEvent = async (eventId: string) => {
+    try {
+      const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
+        method: 'DELETE',
+        headers: getAdminAuthHeaders(),
+      });
+      if (!res.ok) return;
+      setEvents((prev) => prev.filter((e) => e.id !== eventId));
+    } catch {}
   };
 
-  const handleReviewOrder = (passId: string, status: 'confirmed' | 'rejected') => {
-    setPasses((prev) =>
-      prev.map((p) =>
-        p.id === passId
-          ? {
-              ...p,
-              status,
-              checkedIn: status === 'confirmed' ? p.checkedIn : false,
-            }
-          : p
-      )
-    );
-    fetch(`/api/admin/orders/${encodeURIComponent(passId)}/review`, {
-      method: 'POST',
-      headers: getAdminAuthHeaders(),
-      body: JSON.stringify({ status }),
-    }).catch(() => {});
+  const handleReviewOrder = async (passId: string, status: 'confirmed' | 'rejected') => {
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(passId)}/review`, {
+        method: 'POST',
+        headers: getAdminAuthHeaders(),
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) return;
+      setPasses((prev) =>
+        prev.map((p) =>
+          p.id === passId
+            ? {
+                ...p,
+                status,
+                checkedIn: status === 'confirmed' ? p.checkedIn : false,
+              }
+            : p
+        )
+      );
+    } catch {}
   };
 
   const handleConfirmServiceBooking = (params: {
     option: ServiceOption;
     duration: number;
     scheduleNote: string;
+    status?: StudioBooking['status'];
   }): { ok: true; created: StudioBooking } | { ok: false; error: string } => {
     const res = createServiceBooking(bookings, params);
     if (res.ok === false) {
@@ -517,7 +524,7 @@ export default function App() {
     setNotifications((prev) => [
       {
         id: `notif-${Date.now()}`,
-        title: `Studio ${res.created.bookingCode} Confirmed`,
+        title: `Studio ${res.created.bookingCode} ${res.created.status === 'confirmed' ? 'Confirmed' : 'Reserved'}`,
         detail: `${res.created.title} · ${res.created.detail}`,
         timeLabel: 'Just now',
         read: false,
@@ -539,7 +546,8 @@ export default function App() {
       title: `${params.format} · ${params.venueRoom}`,
       detail: `${params.dateAndConcept} (${params.capacityRange} guests)`,
       hoursOrMonths: 4,
-      totalPaid: 3200,
+      totalPaid: 0,
+      status: 'pending_review',
       bookingCode: `ORG-${1000 + ((bookings.length * 1493 + params.format.length * 97) % 8999)}`,
       createdAt: new Date().toISOString(),
     };
@@ -571,34 +579,34 @@ export default function App() {
     setPasses((prev) => togglePassCheckIn(prev, passId));
   };
 
-  const handleToggleEventLive = (eventId: string) => {
-    setEvents((prev) => {
-      const next = toggleEventLiveStatus(prev, eventId);
-      const target = next.find((e) => e.id === eventId);
-      if (target) {
-        fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
-          method: 'PUT',
-          headers: getAdminAuthHeaders(),
-          body: JSON.stringify({ isLive: target.isLive }),
-        }).catch(() => {});
-      }
-      return next;
-    });
+  const handleToggleEventLive = async (eventId: string) => {
+    const next = toggleEventLiveStatus(events, eventId);
+    const target = next.find((e) => e.id === eventId);
+    if (!target) return;
+    try {
+      const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
+        method: 'PUT',
+        headers: getAdminAuthHeaders(),
+        body: JSON.stringify({ isLive: target.isLive }),
+      });
+      if (!res.ok) return;
+      setEvents((prev) => toggleEventLiveStatus(prev, eventId));
+    } catch {}
   };
 
-  const handleDoorSale = (eventId: string) => {
-    setEvents((prev) => {
-      const next = incrementEventCheckInOrSold(prev, eventId, 1);
-      const target = next.find((e) => e.id === eventId);
-      if (target) {
-        fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
-          method: 'PUT',
-          headers: getAdminAuthHeaders(),
-          body: JSON.stringify({ sold: target.sold }),
-        }).catch(() => {});
-      }
-      return next;
-    });
+  const handleDoorSale = async (eventId: string) => {
+    const next = incrementEventCheckInOrSold(events, eventId, 1);
+    const target = next.find((e) => e.id === eventId);
+    if (!target) return;
+    try {
+      const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
+        method: 'PUT',
+        headers: getAdminAuthHeaders(),
+        body: JSON.stringify({ sold: target.sold }),
+      });
+      if (!res.ok) return;
+      setEvents((prev) => incrementEventCheckInOrSold(prev, eventId, 1));
+    } catch {}
   };
 
   const handleCreateEvent = (
@@ -608,12 +616,17 @@ export default function App() {
     if (res.ok === false) {
       return { ok: false, error: res.error };
     }
-    setEvents(res.events);
     fetch(`/api/admin/events/${encodeURIComponent(res.created.id)}`, {
       method: 'PUT',
       headers: getAdminAuthHeaders(),
       body: JSON.stringify(res.created),
-    }).catch(() => {});
+    })
+      .then((apiRes) => {
+        if (apiRes.ok) {
+          setEvents(res.events);
+        }
+      })
+      .catch(() => {});
     return { ok: true, created: res.created };
   };
 
@@ -873,7 +886,6 @@ export default function App() {
                 {activeTab === 'search' && <SearchSkeleton />}
                 {activeTab === 'schedule' && <ScheduleSkeleton />}
                 {activeTab === 'passes' && <PassesSkeleton />}
-                {activeTab === 'profile' && <ProfileSkeleton />}
               </motion.div>
             ) : (
               <motion.div

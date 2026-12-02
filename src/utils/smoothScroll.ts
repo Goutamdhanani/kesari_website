@@ -4,12 +4,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-declare global {
-  interface Window {
-    lenis?: Lenis;
-  }
-}
-
 let lenisInstance: Lenis | null = null;
 let tickerFn: ((time: number) => void) | null = null;
 let anchorClickHandler: ((e: MouseEvent) => void) | null = null;
@@ -46,7 +40,7 @@ export function initSmoothScroll(): () => void {
   });
 
   lenisInstance = lenis;
-  window.lenis = lenis;
+  (window as unknown as { lenis?: Lenis }).lenis = lenis;
 
   lenis.on('scroll', ScrollTrigger.update);
 
@@ -108,7 +102,7 @@ export function initSmoothScroll(): () => void {
     ScrollTrigger.getAll().forEach((t) => t.kill());
     lenis.destroy();
     lenisInstance = null;
-    delete window.lenis;
+    delete (window as unknown as { lenis?: Lenis }).lenis;
   };
 }
 

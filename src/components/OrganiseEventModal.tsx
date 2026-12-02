@@ -34,12 +34,18 @@ const EVENT_FORMATS = [
   { id: 'Private Jam', label: 'Private Jam / Party', Icon: Disc3 },
 ];
 
-const CAPACITY_RANGES = ['Up to 20', 'Up to 35', 'Up to 120', 'Up to 150'];
+const CAPACITY_OPTIONS = [
+  { label: 'Up to 20', max: 20 },
+  { label: 'Up to 35', max: 35 },
+  { label: 'Up to 120', max: 120 },
+  { label: 'Up to 150', max: 150 },
+];
 
 const STUDIO_ROOMS = [
   {
     id: 'Grove Hall (120 Seating / 30 Dance)',
     label: 'Grove Hall',
+    maxCapacity: 120,
     rateLabel: '₹1,000',
     metaLeft: '120 people',
     metaRight: 'Dance capacity',
@@ -49,6 +55,7 @@ const STUDIO_ROOMS = [
   {
     id: 'Joy Hall (35 Seating)',
     label: 'Joy Hall',
+    maxCapacity: 35,
     rateLabel: '₹1,500',
     metaLeft: '35 people',
     metaRight: 'Group seating',
@@ -58,6 +65,7 @@ const STUDIO_ROOMS = [
   {
     id: 'Café Area (Up to 20 Seating)',
     label: 'Café Area',
+    maxCapacity: 20,
     rateLabel: '₹2,000',
     metaLeft: '20 people',
     metaRight: 'Café ambience',
@@ -67,6 +75,7 @@ const STUDIO_ROOMS = [
   {
     id: 'Full Kesari Studio – Private Buyout (Up to 150 Pax)',
     label: 'Full Kesari Studio',
+    maxCapacity: 150,
     rateLabel: '₹5,000',
     metaLeft: '150 people',
     metaRight: 'Entire buyout',
@@ -89,6 +98,23 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
   const [dateAndConcept, setDateAndConcept] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<StudioBooking | null>(null);
+
+  const selectedRoomObj = STUDIO_ROOMS.find((r) => r.id === venueRoom) || STUDIO_ROOMS[0];
+  const allowedCapacityRanges = CAPACITY_OPTIONS.filter(
+    (opt) => opt.max <= selectedRoomObj.maxCapacity
+  ).map((opt) => opt.label);
+
+  const handleSelectRoom = (roomId: string) => {
+    setVenueRoom(roomId);
+    const nextRoom = STUDIO_ROOMS.find((r) => r.id === roomId) || STUDIO_ROOMS[0];
+    const currentOpt = CAPACITY_OPTIONS.find((opt) => opt.label === capacityRange);
+    if (!currentOpt || currentOpt.max > nextRoom.maxCapacity) {
+      const valid = CAPACITY_OPTIONS.filter((opt) => opt.max <= nextRoom.maxCapacity);
+      if (valid.length > 0) {
+        setCapacityRange(valid[valid.length - 1].label);
+      }
+    }
+  };
 
   const buildWhatsAppMessage = (refCode?: string) => {
     const lines = [
@@ -330,7 +356,7 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
                           type="button"
                           role="radio"
                           aria-checked={selected}
-                          onClick={() => setVenueRoom(room.id)}
+                          onClick={() => handleSelectRoom(room.id)}
                           className={`px-3 py-2.5 rounded-[14px] border text-left flex items-center gap-2 transition-all ${
                             selected
                               ? 'bg-amber-400/[0.08] border-amber-400/70 text-white shadow-[0_0_16px_rgba(251,191,36,0.12)]'
@@ -357,7 +383,7 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-white/85">Guests</span>
               <div className="inline-flex items-center p-1 rounded-full bg-white/[0.05] border border-white/[0.08]">
-                {CAPACITY_RANGES.map((range) => {
+                {allowedCapacityRanges.map((range) => {
                   const active = capacityRange === range;
                   return (
                     <button

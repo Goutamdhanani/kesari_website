@@ -317,6 +317,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
     setError(null);
 
     // Call backend API to verify UTR and ensure no duplicate
+    let verifiedStatus: 'confirmed' | 'pending_review' = 'pending_review';
     try {
       let orderId = currentOrderId;
       // If order not yet created, create it now
@@ -334,38 +335,48 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
             customerPhone: customerPhone.trim(),
           }),
         });
-        const orderData = await orderRes.json();
-        if (orderData && orderData.order && orderData.order.id) {
-          orderId = orderData.order.id;
-          setCurrentOrderId(orderId);
-        }
-      }
-
-      if (orderId) {
-        const verifyRes = await fetch(`/api/orders/${orderId}/verify`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ utr: cleanUtr }),
-        });
-        const verifyData = await verifyRes.json();
-
-        if (verifyRes.status === 409 || verifyData.ok === false) {
+        const orderData = await orderRes.json().catch(() => null);
+        if (!orderRes.ok || !orderData?.order?.id) {
           setIsVerifying(false);
-          setError(verifyData.error || 'Duplicate or invalid UTR reference. Verification failed.');
+          setError(orderData?.error || 'Could not register order with server. Please try again.');
           return;
         }
+        orderId = orderData.order.id;
+        setCurrentOrderId(orderId);
       }
+
+      const verifyRes = await fetch(`/api/orders/${orderId}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ utr: cleanUtr }),
+      });
+      const verifyData = await verifyRes.json().catch(() => null);
+
+      if (!verifyRes.ok || verifyData?.ok === false) {
+        setIsVerifying(false);
+        setError(verifyData?.error || 'Duplicate or invalid UTR reference. Verification failed.');
+        return;
+      }
+
+      verifiedStatus =
+        verifyData?.status === 'confirmed' ||
+        verifyData?.order?.status === 'confirmed' ||
+        verifyData?.verified === true
+          ? 'confirmed'
+          : 'pending_review';
     } catch {
-      // Backend offline: perform client-side check
+      setIsVerifying(false);
+      setError('Unable to reach payment verification server. Please check your connection and try again.');
+      return;
     }
 
-    // Mint verified pass
+    // Mint pass with verified/pending_review status from backend
     const res = onConfirmPurchase({
       eventId: event.id,
       tier,
       quantity,
       utr: cleanUtr,
-      status: 'confirmed',
+      status: verifiedStatus,
     });
 
     setIsVerifying(false);
@@ -700,7 +711,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                   tier,
                   quantity,
                   utr: reference,
-                  status,
+                  status: status === 'confirmed' ? 'confirmed' : 'pending_review',
                 });
                 if (res.ok === false) {
                   setError(res.error);

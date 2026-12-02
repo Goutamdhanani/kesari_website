@@ -6,7 +6,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import { dbService } from './db.mjs';
+import { dbService, SERVICE_CATALOG, TIER_MULTIPLIERS, isValidHttpUrl } from './db.mjs';
 import { MENU_CATEGORIES } from './cafeMenuData.mjs';
 
 dotenv.config();
@@ -32,7 +32,47 @@ app.use((req, res, next) => {
 });
 
 app.use(cors());
-app.use(express.json({ limit: '8mb' }));
+// Mount raw body parser for Razorpay webhook BEFORE express.json() so HMAC verifies raw bytes
+app.use('/api/payments/razorpay/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
+app.use(express.json({ limit: '256kb' }));
+
+// In-memory rate limiter factory
+function createRateLimiter({ windowMs, max, message }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    if (hits.size > 1000) {
+      for (const [key, entry] of hits.entries()) {
+        if (entry.resetAt <= now) hits.delete(key);
+      }
+    }
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    let entry = hits.get(ip);
+    if (!entry || entry.resetAt <= now) {
+      entry = { count: 0, resetAt: now + windowMs };
+      hits.set(ip, entry);
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({ ok: false, error: message });
+    }
+    return next();
+  };
+}
+
+const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: 'Too many admin login attempts. Please try again in 15 minutes.',
+});
+
+const publicPostRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: 'Too many requests. Please try again later.',
+});
 
 // Helper to determine the host's active LAN IPv4 address (prioritizing physical Wi-Fi/Ethernet)
 function getLocalIpAddress() {
@@ -114,7 +154,8 @@ app.get('/api/content', async (req, res) => {
     const cafeMenu = await dbService.getCafeMenu();
     res.json({ ok: true, events, settings: publicSettings, cafeMenu });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[GET /api/content]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -124,57 +165,120 @@ app.get('/api/cafe-menu', async (req, res) => {
     const items = await dbService.getCafeMenu();
     res.json({ ok: true, items, categories: MENU_CATEGORIES });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[GET /api/cafe-menu]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
 // Orders (UPI Booking)
-app.post('/api/orders', async (req, res) => {
+app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
   try {
-    const { eventId, eventTitle, tier, quantity, totalAmount, customerName, customerPhone, customerEmail } = req.body;
-    if (!eventId || !quantity || quantity < 1) {
-      return res.status(400).json({ ok: false, error: 'Event ID and valid quantity required' });
+    const { eventId, tier, quantity, customerName, customerPhone, customerEmail } = req.body || {};
+    const cleanEventId = typeof eventId === 'string' ? eventId.trim() : '';
+    const qty = Number(quantity);
+
+    if (!cleanEventId) {
+      return res.status(400).json({ ok: false, error: 'Valid eventId is required.' });
+    }
+    if (!Number.isInteger(qty) || qty < 1 || qty > 6) {
+      return res.status(400).json({ ok: false, error: 'Quantity must be an integer between 1 and 6.' });
+    }
+
+    const event = await dbService.getEventById(cleanEventId);
+    if (!event) {
+      return res.status(404).json({ ok: false, error: 'Event not found.' });
+    }
+
+    // Resolve tier & unit price strictly server-side
+    const requestedTier = typeof tier === 'string' && tier.trim() ? tier.trim() : 'GA';
+    const eventTiers = Array.isArray(event.tiers) ? event.tiers : [];
+    const matchedTier = eventTiers.find(
+      (t) =>
+        String(t.id || '').toLowerCase() === requestedTier.toLowerCase() ||
+        String(t.name || '').toLowerCase() === requestedTier.toLowerCase()
+    );
+
+    let unitPrice = 0;
+    let resolvedTier = requestedTier;
+    if (matchedTier) {
+      unitPrice = Number(matchedTier.price);
+      resolvedTier = matchedTier.name || matchedTier.id || requestedTier;
+    } else {
+      const multiplierKey = Object.keys(TIER_MULTIPLIERS).find(
+        (k) => k.toLowerCase() === requestedTier.toLowerCase()
+      );
+      if (!multiplierKey) {
+        return res.status(400).json({ ok: false, error: 'Invalid ticket tier selected.' });
+      }
+      const basePrice = Number(event.basePrice ?? event.price);
+      unitPrice = Math.round(basePrice * TIER_MULTIPLIERS[multiplierKey]);
+      resolvedTier = multiplierKey;
+    }
+
+    const totalAmount = unitPrice * qty;
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0 || !Number.isFinite(totalAmount) || totalAmount <= 0) {
+      return res.status(400).json({ ok: false, error: 'Invalid ticket pricing configuration.' });
+    }
+
+    const reservation = await dbService.reserveEventSeats(event.id, qty);
+    if (!reservation.ok) {
+      if (reservation.reason === 'capacity_exceeded') {
+        return res.status(409).json({ ok: false, error: 'Not enough seats remaining for this event.' });
+      }
+      if (reservation.reason === 'not_found') {
+        return res.status(404).json({ ok: false, error: 'Event not found.' });
+      }
+      return res.status(400).json({ ok: false, error: 'Unable to reserve seats for this event.' });
     }
 
     const settings = await dbService.getSettings();
     const order = await dbService.createOrder({
-      eventId,
-      eventTitle,
-      tier: tier || 'GA',
-      quantity: Number(quantity),
-      totalAmount: Number(totalAmount),
-      customerName: customerName || 'Studio Patron',
-      customerPhone: customerPhone || '',
-      customerEmail: customerEmail || '',
+      eventId: event.id,
+      eventTitle: event.title,
+      tier: resolvedTier,
+      quantity: qty,
+      unitPrice,
+      totalAmount,
+      customerName: String(customerName || 'Studio Patron').trim().slice(0, 120) || 'Studio Patron',
+      customerPhone: String(customerPhone || '').trim().slice(0, 30),
+      customerEmail: String(customerEmail || '').trim().slice(0, 120),
       upiId: settings.upiId,
       payeeName: settings.payeeName,
-      status: 'awaiting_payment',
     });
 
     res.status(201).json({ ok: true, order });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/orders]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
 // Customer submits UPI UTR transaction reference
-app.post('/api/orders/:id/payment', async (req, res) => {
+app.post('/api/orders/:id/payment', publicPostRateLimiter, async (req, res) => {
   try {
-    const { utr } = req.body;
-    if (!utr || String(utr).trim().length < 4) {
+    const { utr } = req.body || {};
+    const cleanUtr = String(utr || '').trim();
+    if (!cleanUtr || cleanUtr.length < 4 || cleanUtr.length > 64) {
       return res.status(400).json({ ok: false, error: 'Please enter a valid UPI transaction UTR reference.' });
     }
-    const updated = await dbService.updatePaymentUtr(req.params.id, String(utr).trim());
+    const updated = await dbService.updatePaymentUtr(req.params.id, cleanUtr);
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Order not found.' });
+    }
     res.json({ ok: true, order: updated });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (err?.statusCode === 409) {
+      return res.status(409).json({ ok: false, error: err.message });
+    }
+    console.error('[POST /api/orders/:id/payment]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
-// Immediate Return / Mandatory Verification of UPI Payment with 12-digit Bank UTR
-app.post('/api/orders/:id/verify', async (req, res) => {
+// Manual UPI UTR submission: queues for admin review (never auto-confirms)
+app.post('/api/orders/:id/verify', publicPostRateLimiter, async (req, res) => {
   try {
-    const { utr } = req.body;
+    const { utr } = req.body || {};
     const cleanUtr = String(utr || '').trim();
     if (!cleanUtr || !/^\d{12}$/.test(cleanUtr)) {
       return res.status(400).json({
@@ -182,20 +286,28 @@ app.post('/api/orders/:id/verify', async (req, res) => {
         error: 'A valid 12-digit numeric UPI UTR transaction reference is required from your banking receipt.',
       });
     }
-    // Check if duplicate UTR was already used
-    const orders = await dbService.getOrders();
-    const existing = orders.find((o) => o.utr === cleanUtr && o.id !== req.params.id);
-    if (existing) {
+
+    const updatedOrder = await dbService.verifyOrder(req.params.id, { utr: cleanUtr, autoVerified: false });
+    if (!updatedOrder) {
+      return res.status(404).json({ ok: false, error: 'Order not found.' });
+    }
+    res.json({
+      ok: true,
+      verified: false,
+      pendingReview: true,
+      status: updatedOrder.status,
+      order: updatedOrder,
+      message: 'UTR submitted and pending admin review.',
+    });
+  } catch (err) {
+    if (err?.statusCode === 409) {
       return res.status(409).json({
         ok: false,
-        error: `This UPI UTR reference (${cleanUtr}) has already been used and claimed for another pass reservation. Duplicate rejected.`,
+        error: 'This UPI UTR reference has already been used and claimed for another pass reservation. Duplicate rejected.',
       });
     }
-
-    const verifiedOrder = await dbService.verifyOrder(req.params.id, { utr: cleanUtr, autoVerified: true });
-    res.json({ ok: true, verified: true, order: verifiedOrder });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/orders/:id/verify]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -215,34 +327,42 @@ app.get('/api/payments/config', async (req, res) => {
       currency: 'INR',
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[GET /api/payments/config]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
-app.post('/api/payments/razorpay/create-order', async (req, res) => {
+app.post('/api/payments/razorpay/create-order', publicPostRateLimiter, async (req, res) => {
   try {
-    const { amount, receipt, notes, orderId } = req.body || {};
-    let finalAmount = Number(amount);
-
-    // If linked to a backend order, enforce the server-side order totalAmount
-    if (orderId) {
-      const orders = await dbService.getOrders();
-      const linked = orders.find((o) => o.id === orderId);
-      if (!linked) {
-        return res.status(404).json({ ok: false, error: 'Referenced order not found.' });
-      }
-      if (Number.isFinite(Number(linked.totalAmount)) && Number(linked.totalAmount) > 0) {
-        finalAmount = Number(linked.totalAmount);
-      }
+    const { receipt, notes, orderId } = req.body || {};
+    const cleanOrderId = typeof orderId === 'string' ? orderId.trim() : '';
+    if (!cleanOrderId) {
+      return res.status(400).json({ ok: false, error: 'orderId is required.' });
     }
 
+    const linked = await dbService.getOrderById(cleanOrderId);
+    if (!linked) {
+      return res.status(404).json({ ok: false, error: 'Referenced order not found.' });
+    }
+
+    const finalAmount = Number(linked.totalAmount);
     if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
-      return res.status(400).json({ ok: false, error: 'Valid positive amount is required.' });
+      return res.status(400).json({ ok: false, error: 'Order has an invalid totalAmount.' });
     }
 
     const amountPaise = Math.round(finalAmount * 100);
     const keyId = process.env.RAZORPAY_KEY_ID || '';
     const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
+    const safeReceipt = String(receipt || `kesari_${cleanOrderId}`).slice(0, 40);
+    const safeNotes = {};
+    if (notes && typeof notes === 'object' && !Array.isArray(notes)) {
+      for (const [k, v] of Object.entries(notes)) {
+        if (typeof v === 'string' || typeof v === 'number') {
+          safeNotes[String(k).slice(0, 40)] = String(v).slice(0, 120);
+        }
+      }
+    }
+    safeNotes.backendOrderId = cleanOrderId;
 
     // Live Razorpay Integration when keys are configured in .env
     if (keyId && keySecret) {
@@ -256,8 +376,8 @@ app.post('/api/payments/razorpay/create-order', async (req, res) => {
         body: JSON.stringify({
           amount: amountPaise,
           currency: 'INR',
-          receipt: receipt || `kesari_${Date.now()}`,
-          notes: { ...(notes || {}), ...(orderId ? { backendOrderId: orderId } : {}) },
+          receipt: safeReceipt,
+          notes: safeNotes,
         }),
       });
       const rzpData = await rzpRes.json();
@@ -267,36 +387,40 @@ app.post('/api/payments/razorpay/create-order', async (req, res) => {
           error: rzpData?.error?.description || 'Failed to create Razorpay order.',
         });
       }
+      await dbService.setRazorpayOrderId(cleanOrderId, rzpData.id);
       return res.status(201).json({
         ok: true,
         mode: 'live',
         keyId,
         razorpayOrder: rzpData,
-        orderId,
+        orderId: cleanOrderId,
       });
     }
 
     // Awaiting Final Razorpay Keys: Return structured pending-integration order
+    const pendingRzpOrderId = `order_kesari_pending_${crypto.randomBytes(6).toString('hex')}`;
+    await dbService.setRazorpayOrderId(cleanOrderId, pendingRzpOrderId);
     return res.status(201).json({
       ok: true,
       mode: 'awaiting_integration',
       keyId: null,
       razorpayOrder: {
-        id: `order_kesari_pending_${Date.now()}`,
+        id: pendingRzpOrderId,
         amount: amountPaise,
         currency: 'INR',
-        receipt: receipt || `kesari_${Date.now()}`,
+        receipt: safeReceipt,
         status: 'created',
       },
-      orderId,
+      orderId: cleanOrderId,
       message: 'Razorpay interface ready. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env to go live.',
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/payments/razorpay/create-order]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
-app.post('/api/payments/razorpay/verify', async (req, res) => {
+app.post('/api/payments/razorpay/verify', publicPostRateLimiter, async (req, res) => {
   try {
     const {
       razorpay_order_id,
@@ -314,11 +438,29 @@ app.post('/api/payments/razorpay/verify', async (req, res) => {
       });
     }
 
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    const cleanOrderId = typeof orderId === 'string' ? orderId.trim() : '';
+    if (!cleanOrderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({
         ok: false,
         verified: false,
-        error: 'Missing Razorpay signature verification fields.',
+        error: 'Missing Razorpay signature verification fields or orderId.',
+      });
+    }
+
+    const order = await dbService.getOrderById(cleanOrderId);
+    if (!order) {
+      return res.status(404).json({
+        ok: false,
+        verified: false,
+        error: 'Order not found.',
+      });
+    }
+
+    if (!order.razorpayOrderId || order.razorpayOrderId !== String(razorpay_order_id)) {
+      return res.status(400).json({
+        ok: false,
+        verified: false,
+        error: 'Razorpay order ID does not match this order.',
       });
     }
 
@@ -337,24 +479,10 @@ app.post('/api/payments/razorpay/verify', async (req, res) => {
       });
     }
 
-    // Idempotency: prevent replay of the same payment_id on a different order
-    const orders = await dbService.getOrders();
-    const duplicate = orders.find((o) => o.utr === razorpay_payment_id && o.id !== orderId);
-    if (duplicate) {
-      return res.status(409).json({
-        ok: false,
-        verified: false,
-        error: 'This Razorpay payment ID has already been claimed by another order.',
-      });
-    }
-
-    let verifiedOrder = null;
-    if (orderId) {
-      verifiedOrder = await dbService.verifyOrder(orderId, {
-        utr: razorpay_payment_id,
-        autoVerified: true,
-      });
-    }
+    const verifiedOrder = await dbService.verifyOrder(cleanOrderId, {
+      utr: String(razorpay_payment_id).trim(),
+      autoVerified: true,
+    });
 
     return res.json({
       ok: true,
@@ -363,7 +491,15 @@ app.post('/api/payments/razorpay/verify', async (req, res) => {
       order: verifiedOrder,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (err?.statusCode === 409) {
+      return res.status(409).json({
+        ok: false,
+        verified: false,
+        error: 'This Razorpay payment ID has already been claimed by another order.',
+      });
+    }
+    console.error('[POST /api/payments/razorpay/verify]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -375,11 +511,14 @@ app.post('/api/payments/razorpay/webhook', async (req, res) => {
       return res.status(503).json({ ok: false, error: 'RAZORPAY_WEBHOOK_SECRET not configured.' });
     }
 
+    if (!Buffer.isBuffer(req.body)) {
+      return res.status(400).json({ ok: false, error: 'Invalid raw webhook payload.' });
+    }
+
     const signature = String(req.headers['x-razorpay-signature'] || '');
-    const rawBody = JSON.stringify(req.body || {});
     const expected = crypto
       .createHmac('sha256', webhookSecret)
-      .update(rawBody)
+      .update(req.body)
       .digest('hex');
 
     const a = Buffer.from(expected, 'utf8');
@@ -388,42 +527,161 @@ app.post('/api/payments/razorpay/webhook', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Invalid webhook signature.' });
     }
 
-    const eventType = req.body?.event;
+    let payload;
+    try {
+      payload = JSON.parse(req.body.toString('utf8'));
+    } catch {
+      return res.status(400).json({ ok: false, error: 'Invalid JSON webhook payload.' });
+    }
+
+    const eventType = payload?.event;
     if (eventType === 'payment.captured' || eventType === 'order.paid') {
-      const paymentEntity = req.body?.payload?.payment?.entity;
+      const paymentEntity = payload?.payload?.payment?.entity;
       const backendOrderId = paymentEntity?.notes?.backendOrderId;
       const paymentId = paymentEntity?.id;
+      const rzpOrderId = paymentEntity?.order_id;
       if (backendOrderId && paymentId) {
-        await dbService.verifyOrder(backendOrderId, {
-          utr: paymentId,
-          autoVerified: true,
-        });
+        const order = await dbService.getOrderById(String(backendOrderId));
+        if (order && (!order.razorpayOrderId || !rzpOrderId || order.razorpayOrderId === rzpOrderId)) {
+          await dbService.verifyOrder(order.id, {
+            utr: String(paymentId).trim(),
+            autoVerified: true,
+          });
+        }
       }
     }
 
     return res.json({ ok: true, received: true });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
+    if (err?.statusCode === 409) {
+      return res.status(409).json({ ok: false, error: 'Duplicate payment ID.' });
+    }
+    console.error('[POST /api/payments/razorpay/webhook]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
 // Service Bookings
-app.post('/api/bookings', async (req, res) => {
+app.post('/api/bookings', publicPostRateLimiter, async (req, res) => {
   try {
-    const booking = await dbService.createBooking(req.body);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const {
+      serviceId,
+      kind,
+      title,
+      detail,
+      hoursOrMonths,
+      customerName,
+      customerPhone,
+      customerEmail,
+      scheduleNote,
+      utr,
+    } = body;
+
+    const duration = Number(hoursOrMonths);
+    if (!Number.isInteger(duration) || duration < 1 || duration > 12) {
+      return res.status(400).json({ ok: false, error: 'hoursOrMonths must be an integer between 1 and 12.' });
+    }
+
+    const cleanServiceId = typeof serviceId === 'string' ? serviceId.trim() : '';
+    let resolvedKind = typeof kind === 'string' && kind.trim() ? kind.trim().slice(0, 40) : 'service';
+    let resolvedTitle = typeof title === 'string' ? title.trim().slice(0, 150) : '';
+    let computedTotal = 0;
+
+    if (cleanServiceId) {
+      const catalogItem = SERVICE_CATALOG.find((item) => item.id === cleanServiceId);
+      if (!catalogItem) {
+        return res.status(400).json({ ok: false, error: 'Invalid serviceId.' });
+      }
+      resolvedKind = catalogItem.kind;
+      resolvedTitle = catalogItem.name;
+      computedTotal = catalogItem.rate * duration;
+    } else if (!resolvedTitle || resolvedTitle.length < 2) {
+      return res.status(400).json({ ok: false, error: 'A valid serviceId or booking title is required.' });
+    }
+
+    const cleanUtr = typeof utr === 'string' ? utr.trim().slice(0, 64) : '';
+    const booking = await dbService.createBooking({
+      ...(cleanServiceId ? { serviceId: cleanServiceId } : {}),
+      kind: resolvedKind,
+      title: resolvedTitle,
+      detail: String(detail || scheduleNote || '').trim().slice(0, 500),
+      hoursOrMonths: duration,
+      totalPaid: computedTotal,
+      customerName: String(customerName || '').trim().slice(0, 120),
+      customerPhone: String(customerPhone || '').trim().slice(0, 30),
+      customerEmail: String(customerEmail || '').trim().slice(0, 120),
+      scheduleNote: String(scheduleNote || '').trim().slice(0, 500),
+      ...(cleanUtr.length >= 4 ? { utr: cleanUtr } : {}),
+      status: cleanUtr.length >= 4 ? 'pending_review' : 'awaiting_payment',
+    });
+
     res.status(201).json({ ok: true, booking });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/bookings]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
 // Organise Event Inquiries
-app.post('/api/enquiries', async (req, res) => {
+app.post('/api/enquiries', publicPostRateLimiter, async (req, res) => {
   try {
-    const enquiry = await dbService.createEnquiry(req.body);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const {
+      type,
+      title,
+      detail,
+      message,
+      notes,
+      customerName,
+      name,
+      customerPhone,
+      phone,
+      customerEmail,
+      email,
+      eventType,
+      preferredDate,
+      guestCount,
+      budget,
+      hamperId,
+      quantityTier,
+      brandingStyle,
+      companyOrOccasion,
+    } = body;
+
+    const cleanName = String(customerName || name || title || '').trim().slice(0, 120);
+    const cleanPhone = String(customerPhone || phone || '').trim().slice(0, 30);
+    const cleanEmail = String(customerEmail || email || '').trim().slice(0, 120);
+    const cleanDetail = String(detail || message || notes || '').trim().slice(0, 500);
+
+    if (cleanName.length < 2 || (!cleanPhone && !cleanEmail && !cleanDetail)) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Name/title and contact info or enquiry details are required.',
+      });
+    }
+
+    const enquiry = await dbService.createEnquiry({
+      type: String(type || 'general').trim().slice(0, 60),
+      title: String(title || cleanName).trim().slice(0, 150),
+      detail: cleanDetail,
+      customerName: cleanName,
+      customerPhone: cleanPhone,
+      customerEmail: cleanEmail,
+      eventType: eventType ? String(eventType).trim().slice(0, 80) : '',
+      preferredDate: preferredDate ? String(preferredDate).trim().slice(0, 60) : '',
+      guestCount: guestCount ? String(guestCount).trim().slice(0, 40) : '',
+      budget: budget ? String(budget).trim().slice(0, 60) : '',
+      hamperId: hamperId ? String(hamperId).trim().slice(0, 80) : '',
+      quantityTier: quantityTier ? String(quantityTier).trim().slice(0, 80) : '',
+      brandingStyle: brandingStyle ? String(brandingStyle).trim().slice(0, 80) : '',
+      companyOrOccasion: companyOrOccasion ? String(companyOrOccasion).trim().slice(0, 120) : '',
+      notes: notes ? String(notes).trim().slice(0, 500) : '',
+    });
     res.status(201).json({ ok: true, enquiry });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/enquiries]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -436,23 +694,72 @@ app.get('/api/artists', async (req, res) => {
       .map((a) => dbService.publicArtist(a));
     res.json({ ok: true, artists: approved });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[GET /api/artists]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
-app.post('/api/artists/register', async (req, res) => {
+app.post('/api/artists/register', publicPostRateLimiter, async (req, res) => {
   try {
-    const { name, genre, phone, email, city } = req.body;
+    const {
+      name,
+      genre,
+      phone,
+      email,
+      city,
+      photoUrl,
+      videoUrl,
+      instagram,
+      channel,
+      previousEvents,
+      achievements,
+      costPerEvent,
+      openMic,
+      extraDetails,
+    } = req.body || {};
+
     if (!name || String(name).trim().length < 2) {
       return res.status(400).json({ ok: false, error: 'Artist or stage name is required.' });
     }
     if (!phone || !email || !city) {
       return res.status(400).json({ ok: false, error: 'Phone, email, and city are required.' });
     }
-    const created = await dbService.createArtist(req.body);
+
+    const cleanVideo = String(videoUrl || '').trim();
+    if (cleanVideo && !isValidHttpUrl(cleanVideo)) {
+      return res.status(400).json({ ok: false, error: 'videoUrl must be a valid http or https URL.' });
+    }
+
+    const cleanChannel = String(channel || '').trim();
+    if (cleanChannel && !isValidHttpUrl(cleanChannel)) {
+      return res.status(400).json({ ok: false, error: 'channel must be a valid http or https URL.' });
+    }
+
+    const cleanInstagram = String(instagram || '').trim();
+    if (cleanInstagram && !isValidHttpUrl(cleanInstagram) && !/^@?[a-zA-Z0-9._]{1,30}$/.test(cleanInstagram)) {
+      return res.status(400).json({ ok: false, error: 'instagram must be a valid http/https URL or handle.' });
+    }
+
+    const created = await dbService.createArtist({
+      name,
+      genre,
+      phone,
+      email,
+      city,
+      photoUrl,
+      videoUrl: cleanVideo,
+      instagram: cleanInstagram,
+      channel: cleanChannel,
+      previousEvents,
+      achievements,
+      costPerEvent,
+      openMic,
+      extraDetails,
+    });
     res.status(201).json({ ok: true, artist: dbService.publicArtist(created) });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/artists/register]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -510,7 +817,7 @@ app.use('/api/admin', (req, res, next) => {
 });
 
 // Admin Authentication
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', loginRateLimiter, (req, res) => {
   const { password } = req.body || {};
   if (safeComparePassword(password, ADMIN_PASSWORD)) {
     const token = issueAdminToken();
@@ -539,7 +846,8 @@ app.get('/api/admin/data', async (req, res) => {
     const health = dbService.getHealth();
     res.json({ ok: true, events, artists, orders, bookings, enquiries, cafeMenu, settings, health });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[GET /api/admin/data]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -553,7 +861,8 @@ app.post('/api/admin/cafe-menu', async (req, res) => {
     const item = await dbService.saveCafeItem(req.body);
     res.status(201).json({ ok: true, item });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/admin/cafe-menu]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -562,7 +871,8 @@ app.put('/api/admin/cafe-menu/:id', async (req, res) => {
     const item = await dbService.saveCafeItem(req.body || {}, req.params.id);
     res.json({ ok: true, item });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[PUT /api/admin/cafe-menu/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -571,7 +881,8 @@ app.delete('/api/admin/cafe-menu/:id', async (req, res) => {
     await dbService.deleteCafeItem(req.params.id);
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[DELETE /api/admin/cafe-menu/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -580,21 +891,23 @@ app.post('/api/admin/cafe-menu/reset', async (req, res) => {
     const items = await dbService.resetCafeMenu();
     res.json({ ok: true, items });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/admin/cafe-menu/reset]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
 // Admin Artists Review & Delete
 app.post('/api/admin/artists/:id/review', async (req, res) => {
   try {
-    const { status } = req.body;
+    const { status } = req.body || {};
     if (!['approved', 'rejected', 'pending'].includes(status)) {
       return res.status(400).json({ ok: false, error: 'Invalid artist status.' });
     }
     const artist = await dbService.reviewArtist(req.params.id, status);
     res.json({ ok: true, artist });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/admin/artists/:id/review]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -603,7 +916,8 @@ app.delete('/api/admin/artists/:id', async (req, res) => {
     await dbService.deleteArtist(req.params.id);
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[DELETE /api/admin/artists/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -613,7 +927,8 @@ app.put('/api/admin/events/:id', async (req, res) => {
     const saved = await dbService.saveEvent(req.body, req.params.id);
     res.json({ ok: true, event: saved });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[PUT /api/admin/events/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -622,21 +937,43 @@ app.delete('/api/admin/events/:id', async (req, res) => {
     await dbService.deleteEvent(req.params.id);
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[DELETE /api/admin/events/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
 // Admin Review UPI Order (Confirm / Reject)
 app.post('/api/admin/orders/:id/review', async (req, res) => {
   try {
-    const { status } = req.body; // 'confirmed' | 'rejected'
+    const { status } = req.body || {}; // 'confirmed' | 'rejected'
     if (!['confirmed', 'rejected'].includes(status)) {
       return res.status(400).json({ ok: false, error: 'Status must be confirmed or rejected.' });
     }
     const order = await dbService.reviewOrder(req.params.id, status);
+    if (!order) {
+      return res.status(404).json({ ok: false, error: 'Order not found.' });
+    }
     res.json({ ok: true, order });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/admin/orders/:id/review]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Admin Atomic Pass Check-In (rejects replay)
+app.post('/api/admin/orders/:id/checkin', async (req, res) => {
+  try {
+    const result = await dbService.checkInOrder(req.params.id);
+    if (result.status === 'not_found') {
+      return res.status(404).json({ ok: false, error: 'Order not found.' });
+    }
+    if (result.status === 'already_checked_in') {
+      return res.status(409).json({ ok: false, error: 'Order pass has already been checked in.' });
+    }
+    return res.json({ ok: true, order: result.order });
+  } catch (err) {
+    console.error('[POST /api/admin/orders/:id/checkin]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -646,14 +983,15 @@ app.put('/api/admin/settings', async (req, res) => {
     const updated = await dbService.updateSettings(req.body);
     res.json({ ok: true, settings: updated });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[PUT /api/admin/settings]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
 // Fydo Event Parser & Importer
 app.post('/api/admin/fydo-import', async (req, res) => {
   try {
-    const { input } = req.body; // url or raw html
+    const { input } = req.body || {}; // url or raw html
     if (!input || !String(input).trim()) {
       return res.status(400).json({ ok: false, error: 'Please provide a Fydo URL or HTML code' });
     }
@@ -673,6 +1011,7 @@ app.post('/api/admin/fydo-import', async (req, res) => {
       try {
         const response = await fetch(targetUrl.toString(), {
           headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+          redirect: 'error',
           signal: AbortSignal.timeout(10000),
         });
         if (response.ok) {
@@ -686,7 +1025,8 @@ app.post('/api/admin/fydo-import', async (req, res) => {
     const parsed = parseFydoHTML(htmlContent, input);
     res.json({ ok: true, parsed });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[POST /api/admin/fydo-import]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -962,11 +1302,21 @@ async function processCheckinQueue() {
 
 // Guest Check-In endpoint: responds immediately and forwards sequentially in background
 // so multiple simultaneous guests never stall or collide on Apps Script locks.
-app.post('/api/checkin', async (req, res) => {
+function isValidGoogleScriptWebhook(url) {
+  if (!url || typeof url !== 'string') return false;
   try {
-    const { name, phone, role, clientInfo, customWebhookUrl } = req.body || {};
+    const parsed = new URL(url.trim());
+    return parsed.protocol === 'https:' && parsed.hostname === 'script.google.com' && parsed.pathname.startsWith('/');
+  } catch {
+    return false;
+  }
+}
+
+app.post('/api/checkin', publicPostRateLimiter, async (req, res) => {
+  try {
+    const { name, phone, role, clientInfo } = req.body || {};
     const attendeeRole =
-      role && typeof role === 'string' && role.trim() ? role.trim() : 'Audience';
+      role && typeof role === 'string' && role.trim() ? role.trim().slice(0, 60) : 'Audience';
 
     if (!name || String(name).trim().length < 2) {
       return res
@@ -980,11 +1330,7 @@ app.post('/api/checkin', async (req, res) => {
         .json({ success: false, message: 'Please provide a valid contact number.' });
     }
 
-    const forwardedFor = req.headers['x-forwarded-for'];
-    const realIp = req.headers['x-real-ip'];
-    const ip = forwardedFor
-      ? String(forwardedFor).split(',')[0].trim()
-      : String(realIp || req.ip || '127.0.0.1');
+    const ip = String(req.ip || req.socket?.remoteAddress || '127.0.0.1');
     const city = String(req.headers['x-vercel-ip-city'] || '');
     const country = String(req.headers['x-vercel-ip-country'] || '');
     const region = String(req.headers['x-vercel-ip-country-region'] || '');
@@ -1002,17 +1348,21 @@ app.post('/api/checkin', async (req, res) => {
       hour12: true,
     });
 
-    const settings = await dbService.getSettings();
-    const webhookUrl =
-      customWebhookUrl ||
-      process.env.GOOGLE_SHEET_WEBHOOK_URL ||
-      process.env.NEXT_PUBLIC_GOOGLE_SHEET_WEBHOOK_URL ||
-      settings.checkinWebhookUrl ||
-      '';
+    const rawServerWebhook = process.env.GOOGLE_SHEET_WEBHOOK_URL || '';
+    const webhookUrl = isValidGoogleScriptWebhook(rawServerWebhook) ? rawServerWebhook.trim() : '';
+
+    const safeClientInfo = {};
+    if (clientInfo && typeof clientInfo === 'object' && !Array.isArray(clientInfo)) {
+      for (const [k, v] of Object.entries(clientInfo)) {
+        if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype' && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')) {
+          safeClientInfo[String(k).slice(0, 40)] = v;
+        }
+      }
+    }
 
     const googleSheetPayload = {
-      name: String(name).trim(),
-      phone: String(phone).trim(),
+      name: String(name).trim().slice(0, 120),
+      phone: String(phone).trim().slice(0, 30),
       role: attendeeRole,
       ip,
       city: city ? `${city}${region ? `, ${region}` : ''}` : '',
@@ -1021,7 +1371,7 @@ app.post('/api/checkin', async (req, res) => {
       serverDate,
       serverTime,
       clientInfo: {
-        ...(clientInfo || {}),
+        ...safeClientInfo,
         serverRecordedAt: now.toISOString(),
       },
     };
@@ -1031,9 +1381,9 @@ app.post('/api/checkin', async (req, res) => {
     const dayNumber = Math.floor((entryNumber - 1) / 50) + 1;
     const slotInDay = `${((entryNumber - 1) % 50) + 1} / 50`;
 
-    if (webhookUrl && String(webhookUrl).startsWith('http')) {
+    if (webhookUrl) {
       checkinWebhookQueue.push({
-        webhookUrl: String(webhookUrl),
+        webhookUrl,
         payload: googleSheetPayload,
         attempts: 0,
       });
@@ -1049,8 +1399,8 @@ app.post('/api/checkin', async (req, res) => {
         eventDate: serverDate,
         actualDate: serverDate,
         actualTime: serverTime,
-        name: String(name).trim(),
-        phone: String(phone).trim(),
+        name: googleSheetPayload.name,
+        phone: googleSheetPayload.phone,
         role: attendeeRole,
         passId: `VN-${String(entryNumber).padStart(4, '0')}`,
       });
@@ -1065,15 +1415,16 @@ app.post('/api/checkin', async (req, res) => {
       eventDate: serverDate,
       actualDate: serverDate,
       actualTime: serverTime,
-      name: String(name).trim(),
-      phone: String(phone).trim(),
+      name: googleSheetPayload.name,
+      phone: googleSheetPayload.phone,
       role: attendeeRole,
       passId: `DEMO-${String(entryNumber).padStart(4, '0')}`,
       warning:
         'Google Sheet webhook URL not set yet. Add GOOGLE_SHEET_WEBHOOK_URL in Hostinger/.env or Admin Settings to save live rows.',
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message || 'Internal server error' });
+    console.error('[POST /api/checkin]', err);
+    res.status(500).json({ success: false, message: 'Internal server error.' });
   }
 });
 
@@ -1086,7 +1437,8 @@ app.get('/api/qr/targets', async (req, res) => {
       qrTargets: { ...DEFAULT_QR_TARGETS, ...(settings.qrTargets || {}) },
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[GET /api/qr/targets]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
