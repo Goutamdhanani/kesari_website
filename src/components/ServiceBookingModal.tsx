@@ -59,6 +59,52 @@ const HEADER_COPY: Record<
 
 const GEAR_FILTERS = ['All', 'Speakers', 'Mixers', 'Mics', 'Stands', 'Cables', 'Service'];
 
+const MEMBERSHIP_MATRIX_ROWS: Array<{
+  label: string;
+  values: Record<string, string>;
+}> = [
+  {
+    label: 'Workdays',
+    values: {
+      'mem-everyday': '10 days · 75+ hours',
+      'mem-ritual': '20 days · 150+ hours',
+      'mem-circle': 'Unlimited',
+    },
+  },
+  {
+    label: 'Teas or coffees',
+    values: {
+      'mem-everyday': '15',
+      'mem-ritual': '30',
+      'mem-circle': '60',
+    },
+  },
+  {
+    label: 'Café credit',
+    values: {
+      'mem-everyday': '—',
+      'mem-ritual': '₹700',
+      'mem-circle': '₹2,000',
+    },
+  },
+  {
+    label: 'Event RSVP',
+    values: {
+      'mem-everyday': 'Community',
+      'mem-ritual': 'Priority',
+      'mem-circle': 'VIP & Priority',
+    },
+  },
+  {
+    label: 'Studio perks',
+    values: {
+      'mem-everyday': 'High-speed WiFi',
+      'mem-ritual': '10% off gear & space',
+      'mem-circle': 'Guest pass · 2h Jam Room',
+    },
+  },
+];
+
 export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   kind,
   onClose,
@@ -164,6 +210,8 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
     window.open(KESARI_CONTACT.whatsappUrl(text), '_blank');
   };
 
+  const isMembershipMatrix = kind === 'membership' && !showPayment && !confirmed;
+
   return (
     <div
       role="dialog"
@@ -177,45 +225,80 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 16, scale: 0.98 }}
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full sm:max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto shadow-2xl"
+        className={`w-full rounded-t-[30px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto shadow-2xl ${
+          isMembershipMatrix ? 'sm:max-w-[780px]' : 'sm:max-w-[460px]'
+        }`}
       >
-        {/* Top Back + Close Bar */}
-        <div className="flex items-center justify-between gap-2 pb-1">
-          <button
-            type="button"
-            onClick={() => {
-              if (showPayment) {
-                setShowPayment(false);
-              } else {
-                onClose();
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back</span>
-          </button>
+        {/* Top Back + Header + Close Bar */}
+        {isMembershipMatrix ? (
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3 sm:gap-4 min-w-0">
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-colors shrink-0 mt-0.5"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                  {copy.eyebrow}
+                </p>
+                <h3 className="text-[20px] sm:text-[24px] font-bold text-white tracking-tight leading-tight mt-0.5">
+                  {copy.title}
+                </h3>
+              </div>
+            </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (showPayment) {
+                    setShowPayment(false);
+                  } else {
+                    onClose();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
 
-        {/* Header */}
-        <div>
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">
-            {copy.eyebrow}
-          </p>
-          <h3 className="text-[22px] sm:text-[26px] font-bold text-white tracking-tight leading-tight mt-1">
-            {copy.title}
-          </h3>
-          <p className="text-xs text-white/55 mt-1">{copy.subtitle}</p>
-        </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close modal"
+                className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                {copy.eyebrow}
+              </p>
+              <h3 className="text-[22px] sm:text-[26px] font-bold text-white tracking-tight leading-tight mt-1">
+                {copy.title}
+              </h3>
+              <p className="text-xs text-white/55 mt-1">{copy.subtitle}</p>
+            </div>
+          </>
+        )}
 
         {confirmed ? (
           <div className="py-6 text-center space-y-4">
@@ -270,6 +353,171 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
             onBack={() => setShowPayment(false)}
             onPaymentSuccess={({ reference }) => finalizeBooking(reference)}
           />
+        ) : isMembershipMatrix ? (
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Comparison Matrix Table */}
+            <div className="rounded-[20px] border border-white/12 bg-white/[0.015] overflow-x-auto">
+              <div
+                className="min-w-[540px] grid grid-cols-4"
+                role="radiogroup"
+                aria-label={copy.listLabel}
+              >
+                {/* Top Tier Header Cells */}
+                <div className="p-4 border-b border-r border-white/10" />
+                {visibleOptions.map((opt) => {
+                  const selected = opt.id === selectedOption.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setSelectedId(opt.id)}
+                      className={`p-4 text-left border-b border-r last:border-r-0 border-white/10 transition-colors ${
+                        selected
+                          ? 'bg-white/[0.06] ring-1 ring-inset ring-white/80'
+                          : 'hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`w-4 h-4 rounded-full shrink-0 flex items-center justify-center transition-all ${
+                            selected
+                              ? 'border-[5px] border-white bg-[#0B0B0F]'
+                              : 'border border-white/30 bg-transparent'
+                          }`}
+                        />
+                        <span className="text-[13.5px] font-semibold text-white truncate">
+                          {opt.name}
+                        </span>
+                      </div>
+                      <div className="mt-2 pl-6 flex items-baseline gap-1">
+                        <span className="text-[18px] font-bold text-white tabular-nums">
+                          {formatCurrencyINR(opt.rate)}
+                        </span>
+                        <span className="text-xs text-white/45">/{opt.unitLabel}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {/* Matrix Comparison Rows */}
+                {MEMBERSHIP_MATRIX_ROWS.map((row, rowIdx) => {
+                  const isLast = rowIdx === MEMBERSHIP_MATRIX_ROWS.length - 1;
+                  return (
+                    <React.Fragment key={row.label}>
+                      <div
+                        className={`px-4 py-3 text-xs font-semibold text-white/90 border-r border-white/10 flex items-center ${
+                          isLast ? '' : 'border-b'
+                        }`}
+                      >
+                        {row.label}
+                      </div>
+                      {visibleOptions.map((opt) => {
+                        const selected = opt.id === selectedOption.id;
+                        return (
+                          <button
+                            key={`${row.label}-${opt.id}`}
+                            type="button"
+                            onClick={() => setSelectedId(opt.id)}
+                            className={`px-3 py-3 text-center text-xs border-r last:border-r-0 border-white/10 transition-colors flex items-center justify-center ${
+                              isLast ? '' : 'border-b'
+                            } ${
+                              selected
+                                ? 'bg-white/[0.06] text-white font-medium ring-1 ring-inset ring-white/25'
+                                : 'text-white/65 hover:bg-white/[0.02]'
+                            }`}
+                          >
+                            {row.values[opt.id] ?? '—'}
+                          </button>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Duration + Optional Note Row */}
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-medium text-white/85">Duration</span>
+                <div className="inline-flex items-center p-1 rounded-full bg-white/[0.05] border border-white/[0.08]">
+                  {durationChoices.map((choice) => {
+                    const active = activeDuration === choice.value;
+                    return (
+                      <button
+                        key={choice.value}
+                        type="button"
+                        onClick={() => setDuration(choice.value)}
+                        className={`px-3.5 py-1 rounded-full text-xs transition-all ${
+                          active
+                            ? 'bg-white text-[#07070A] font-semibold shadow-sm'
+                            : 'text-white/60 hover:text-white'
+                        }`}
+                      >
+                        {choice.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="sm:w-[300px] rounded-[14px] bg-white/[0.02] border border-white/[0.08] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen((v) => !v)}
+                  aria-expanded={noteOpen}
+                  className="w-full px-3.5 py-2 flex items-center justify-between text-xs text-white/65 hover:text-white transition-colors"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <FileText className="w-3.5 h-3.5 text-white/45 shrink-0" />
+                    <span className="truncate">
+                      {scheduleNote ? scheduleNote : 'Add a note (optional)'}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-white/45 shrink-0 transition-transform ${
+                      noteOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {noteOpen && (
+                  <div className="px-3 pb-3 pt-1">
+                    <input
+                      type="text"
+                      value={scheduleNote}
+                      onChange={(e) => setScheduleNote(e.target.value)}
+                      placeholder="Preferred start date or request..."
+                      className="w-full h-9 px-3 rounded-xl bg-black/40 border border-white/10 text-white text-xs focus:outline-none focus:border-white/30"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {error && <p className="text-xs text-rose-300 font-medium">{error}</p>}
+
+            {/* Footer Total + Continue to Payment */}
+            <div className="border-t border-white/[0.08] pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center justify-between sm:justify-start gap-6">
+                <div>
+                  <span className="text-sm font-semibold text-white block">Total</span>
+                  <span className="text-[11px] text-white/45 block">Taxes included</span>
+                </div>
+                <span className="text-[26px] sm:text-[28px] font-bold leading-none text-white tabular-nums">
+                  {formatCurrencyINR(total)}
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full sm:w-auto sm:min-w-[260px] h-12 px-8 rounded-full bg-white text-[#07070A] font-semibold text-sm hover:bg-white/90 transition-colors active:scale-[0.99]"
+              >
+                Continue to Payment
+              </button>
+            </div>
+          </form>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Gear Category Filter Chips */}
