@@ -99,9 +99,9 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
       <div
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full rounded-[30px] sm:rounded-[34px] p-[1px] bg-gradient-to-r from-[#2563EB]/40 via-[#1E293B]/20 to-[#EA580C]/40 shadow-[0_20px_50px_rgba(0,0,0,0.7)]"
+        className="relative w-full rounded-[28px] sm:rounded-[32px] border border-white/12 bg-[#07080B] overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.75)]"
       >
-        <div className="relative w-full rounded-[29px] sm:rounded-[33px] overflow-hidden bg-[#060814]">
+        <div className="relative w-full overflow-hidden bg-[#07080B]">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
               key={activeEvent.id}
@@ -113,24 +113,26 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 x: { type: 'spring', stiffness: 300, damping: 30 },
                 opacity: { duration: 0.28 },
               }}
-              className="relative w-full p-4 sm:p-8 min-h-[340px] sm:min-h-[400px] flex flex-col justify-between"
+              className="relative w-full p-5 sm:p-7 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between"
             >
-              {/* Immersive Event Photography Layer (Hero) */}
+              {/* Right-Weighted Event Photography Layer so left text stays on pure dark */}
               <img
                 src={activeEvent.imageUrl}
                 alt={activeEvent.title}
                 referrerPolicy="no-referrer"
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-100 transition-transform duration-700 ease-out"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
+                }}
+                className="pointer-events-none absolute inset-y-0 right-0 w-full sm:w-[78%] h-full object-cover object-center transition-transform duration-700 ease-out"
               />
 
-              {/* Cinematic Left-to-Right Fade (dark behind left text, clear right-side artwork) */}
+              {/* Smooth Left-to-Right Fade from solid #07080B on left to clear artwork on right */}
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
-                  background: `
-                    linear-gradient(90deg, rgba(7, 8, 11, 0.96) 0%, rgba(7, 8, 11, 0.88) 28%, rgba(7, 8, 11, 0.56) 50%, rgba(7, 8, 11, 0.14) 74%, transparent 100%),
-                    linear-gradient(180deg, rgba(7, 8, 11, 0.25) 0%, transparent 25%, transparent 72%, rgba(7, 8, 11, 0.55) 100%)
-                  `,
+                  background:
+                    'linear-gradient(90deg, #07080B 0%, #07080B 26%, rgba(7, 8, 11, 0.78) 46%, rgba(7, 8, 11, 0.22) 70%, rgba(7, 8, 11, 0.05) 100%)',
                 }}
               />
 
@@ -187,7 +189,14 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               </div>
 
               {/* BOTTOM ROW: Pricing (Left) + Nav Controls & White Ticket CTA (Right) */}
-              <div className="relative z-10 pt-3 sm:pt-4 border-t border-white/8 flex items-center justify-between gap-2">
+              <div className="relative z-10 pt-3.5 flex items-center justify-between gap-2">
+                <div
+                  className="pointer-events-none absolute top-0 left-0 w-3/4 h-px"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.06) 60%, transparent 100%)',
+                  }}
+                />
                 {/* Price Display */}
                 <div className="flex flex-col shrink-0">
                   <span className="text-[9px] sm:text-[10px] uppercase tracking-wider text-white/50 font-semibold leading-none">
