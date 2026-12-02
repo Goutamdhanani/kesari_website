@@ -4,7 +4,7 @@ import {
   ArrowUpRight,
   Calendar,
   Check,
-  Clock,
+  Coffee,
   Heart,
   MapPin,
   Share2,
@@ -105,7 +105,7 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
   };
 
   return (
-    <article className="max-w-5xl mx-auto px-1 sm:px-0 py-1 sm:py-6 space-y-5 sm:space-y-8">
+    <article className="max-w-5xl mx-auto px-1 sm:px-0 py-1 sm:py-6 space-y-5 sm:space-y-7">
       {/* Minimal Top Navigation Row */}
       <div className="flex items-center justify-between gap-3">
         <button
@@ -143,11 +143,47 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
         </div>
       </div>
 
-      {/* Apple-Minimal 2-Column Hero */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-start">
-        {/* Natural-Size Poster Column (no cropping) */}
-        <div className="lg:col-span-5">
-          <div className="w-full rounded-[24px] sm:rounded-[28px] overflow-hidden border border-white/10 bg-[#0B0C10] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+      {/* Full-Width Event Header (Status, Title, Host) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border ${
+              past
+                ? 'bg-white/[0.04] border-white/10 text-white/55'
+                : event.isLive
+                ? 'bg-[#D8FF48]/12 border-[#D8FF48]/35 text-[#D8FF48]'
+                : 'bg-white/[0.04] border-white/10 text-white/55'
+            }`}
+          >
+            {!past && event.isLive && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D8FF48]" />
+            )}
+            <span>{past ? 'Past Event' : event.isLive ? 'Upcoming' : 'Paused'}</span>
+          </span>
+
+          {event.badge && (
+            <span className="px-3 py-1 rounded-full text-[11px] font-medium bg-white/[0.05] border border-white/10 text-white/75">
+              {event.badge}
+            </span>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white leading-[1.16]">
+            {event.title}
+          </h1>
+          {event.artistOrHost && (
+            <p className="text-sm sm:text-base text-white/60 font-medium">
+              Featuring {event.artistOrHost}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* 2-Column Main Row: Left Natural Poster (7 cols) + Right Booking Card (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+        <div className="lg:col-span-7">
+          <div className="w-full rounded-[22px] sm:rounded-[26px] overflow-hidden border border-white/12 bg-[#0B0C10] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
             <img
               src={posterUrl}
               alt={event.title}
@@ -159,146 +195,94 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
           </div>
         </div>
 
-        {/* Details & Booking Column */}
-        <div className="lg:col-span-7 space-y-5 sm:space-y-6">
-          {/* Status + Category */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border ${
-                past
-                  ? 'bg-white/[0.04] border-white/10 text-white/55'
-                  : event.isLive
-                  ? 'bg-[#D8FF48]/12 border-[#D8FF48]/35 text-[#D8FF48]'
-                  : 'bg-white/[0.04] border-white/10 text-white/55'
-              }`}
-            >
-              {!past && event.isLive && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#D8FF48]" />
+        {/* Right Booking Card */}
+        <div className="lg:col-span-5 rounded-[22px] sm:rounded-[26px] bg-white/[0.03] border border-white/12 p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <Calendar className="w-4 h-4 text-[#D8FF48] shrink-0" />
+            <div className="text-sm sm:text-[15px] font-semibold text-white">
+              {event.dateLabel} <span className="text-white/35 mx-1">·</span> {event.timeLabel}
+            </div>
+          </div>
+
+          <div className="h-px bg-white/8" />
+
+          <div className="flex items-start gap-3">
+            <MapPin className="w-4 h-4 text-[#D8FF48] mt-0.5 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-white break-words">{event.venue}</div>
+              {event.city && (
+                <div className="text-xs text-white/55 mt-0.5">{event.city}</div>
               )}
-              <span>{past ? 'Past Event' : event.isLive ? 'Live Upcoming' : 'Paused'}</span>
+            </div>
+          </div>
+
+          <div className="h-px bg-white/8" />
+
+          <div>
+            <div className="text-xs text-white/50">Starting from</div>
+            <div className="text-3xl font-bold text-white tabular-nums mt-0.5">
+              {formatCurrencyINR(event.basePrice)}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={!canBook}
+            onClick={() => canBook && onBook(event)}
+            className="w-full h-12 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] disabled:bg-white/10 disabled:text-white/40 text-[#07070A] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-[0_8px_28px_rgba(216,255,72,0.25)]"
+          >
+            <Ticket className="w-4 h-4" />
+            <span>
+              {past ? 'Event Ended' : !event.isLive ? 'Booking Paused' : 'Book Pass'}
             </span>
-
-            {event.badge && (
-              <span className="px-3 py-1 rounded-full text-[11px] font-medium bg-white/[0.05] border border-white/10 text-white/75">
-                {event.badge}
-              </span>
-            )}
-          </div>
-
-          {/* Title & Host */}
-          <div className="space-y-1.5 sm:space-y-2">
-            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-[1.16]">
-              {event.title}
-            </h1>
-            {event.artistOrHost && (
-              <p className="text-sm sm:text-base text-white/60 font-medium">
-                Featuring {event.artistOrHost}
-              </p>
-            )}
-          </div>
-
-          {/* Clean Info Card (Date/Time & Venue only — no capacity) */}
-          <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5 space-y-3.5">
-            <div className="flex items-start gap-3">
-              <Calendar className="w-4 h-4 text-[#D8FF48] mt-0.5 shrink-0" />
-              <div className="min-w-0">
-                <div className="text-xs text-white/45">Date &amp; Time</div>
-                <div className="text-sm font-medium text-white mt-0.5 flex items-center gap-2 flex-wrap">
-                  <span>{event.dateLabel}</span>
-                  <span className="text-white/30">·</span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-white/50" />
-                    {event.timeLabel}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="h-px bg-white/8" />
-
-            <div className="flex items-start gap-3">
-              <MapPin className="w-4 h-4 text-[#D8FF48] mt-0.5 shrink-0" />
-              <div className="min-w-0">
-                <div className="text-xs text-white/45">Venue</div>
-                <div className="text-sm font-medium text-white mt-0.5 break-words">
-                  {event.venue}
-                  {event.city && !event.venue.toLowerCase().includes(event.city.toLowerCase())
-                    ? `, ${event.city}`
-                    : ''}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Description */}
-          {event.description && (
-            <div className="space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-                About This Experience
-              </h2>
-              <p className="text-sm sm:text-[15px] leading-relaxed text-white/75 whitespace-pre-line break-words">
-                {event.description}
-              </p>
-            </div>
-          )}
-
-          {/* Pass Tiers Preview */}
-          {Array.isArray(event.tiers) && event.tiers.length > 0 && (
-            <div className="space-y-2.5">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-                Available Passes
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {event.tiers.map((tier) => (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    disabled={!canBook}
-                    onClick={() => canBook && onBook(event)}
-                    className="text-left p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 transition-colors disabled:opacity-50"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-white">{tier.name}</span>
-                      <span className="text-xs font-bold text-[#D8FF48] tabular-nums">
-                        {formatCurrencyINR(tier.price)}
-                      </span>
-                    </div>
-                    {tier.perks && (
-                      <p className="text-[11px] text-white/50 mt-1 line-clamp-2">{tier.perks}</p>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Book CTA (mobile-optimized full width on small screens) */}
-          <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-white/10">
-            <div className="flex items-baseline sm:block justify-between">
-              <div className="text-[11px] text-white/45 uppercase tracking-wider">Starting From</div>
-              <div className="text-2xl font-bold text-white tabular-nums">
-                {formatCurrencyINR(event.basePrice)}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!canBook}
-              onClick={() => canBook && onBook(event)}
-              className="w-full sm:w-auto justify-center h-12 px-7 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] disabled:bg-white/10 disabled:text-white/40 text-[#07070A] text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-[0_8px_28px_rgba(216,255,72,0.25)]"
-            >
-              <Ticket className="w-4 h-4" />
-              <span>
-                {past
-                  ? 'Event Ended'
-                  : !event.isLive
-                  ? 'Booking Paused'
-                  : 'Book Pass'}
-              </span>
-              {canBook && <ArrowUpRight className="w-4 h-4" />}
-            </button>
-          </div>
+            {canBook && <ArrowUpRight className="w-4 h-4" />}
+          </button>
         </div>
+      </div>
+
+      {/* Bottom About + Passes Section */}
+      <div className="space-y-5 pt-1">
+        {event.description && (
+          <div className="space-y-2 max-w-3xl">
+            <h2 className="text-base sm:text-lg font-bold text-white">About the event</h2>
+            <p className="text-sm sm:text-[15px] leading-relaxed text-white/75 whitespace-pre-line break-words">
+              {event.description}
+            </p>
+            <div className="pt-1 flex items-center gap-2 text-xs font-medium text-white/70">
+              <Coffee className="w-3.5 h-3.5 text-white/60" />
+              <span>Refreshments available at Kesari Café</span>
+            </div>
+          </div>
+        )}
+
+        {Array.isArray(event.tiers) && event.tiers.length > 0 && (
+          <div className="space-y-2.5 max-w-3xl">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
+              Available Passes
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {event.tiers.map((tier) => (
+                <button
+                  key={tier.id}
+                  type="button"
+                  disabled={!canBook}
+                  onClick={() => canBook && onBook(event)}
+                  className="text-left p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-white">{tier.name}</span>
+                    <span className="text-xs font-bold text-[#D8FF48] tabular-nums">
+                      {formatCurrencyINR(tier.price)}
+                    </span>
+                  </div>
+                  {tier.perks && (
+                    <p className="text-[11px] text-white/50 mt-1 line-clamp-2">{tier.perks}</p>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </article>
   );
