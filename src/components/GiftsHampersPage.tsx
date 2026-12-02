@@ -468,17 +468,17 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
         onMouseLeave={() => setHeroPaused(false)}
         className="relative rounded-[28px] border border-white/12 bg-[#0B0C10] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
       >
-        <div className="lg:col-span-7 relative aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[340px] bg-[#14161D] overflow-hidden flex items-center justify-center">
+        <div className="lg:col-span-7 relative aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[340px] bg-white/[0.03] overflow-hidden">
           <AnimatePresence mode="wait">
             <motion.img
               key={activeHero.id}
               src={activeHero.image}
               alt={activeHero.title}
-              initial={{ opacity: 0, scale: 0.98 }}
+              initial={{ opacity: 0, scale: 1.03 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.4 }}
-              className="w-full h-full object-contain p-3 sm:p-5"
+              className="w-full h-full object-cover"
             />
           </AnimatePresence>
 
@@ -592,12 +592,12 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
             className="group rounded-[24px] border border-white/10 hover:border-white/25 bg-[#0B0C10] overflow-hidden flex flex-col justify-between transition-all"
           >
             <div>
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#14161D] flex items-center justify-center">
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-white/[0.04]">
                 <img
                   src={item.image}
                   alt={item.title}
                   loading="lazy"
-                  className="w-full h-full object-contain p-2.5 group-hover:scale-[1.03] transition-transform duration-500"
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                 />
                 <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-black/65 backdrop-blur-md text-white/90 border border-white/15">
                   {item.category}
