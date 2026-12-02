@@ -34,35 +34,35 @@ export type { MenuCategoryId, MenuItem };
 export const ALL_ITEMS = DEFAULT_CAFE_MENU;
 function getCafeItemImage(item: MenuItem): string {
   const n = item.name.toLowerCase();
-  if (n.includes('peri peri') || n.includes('peri-peri')) return '/assets/cafe/peri-fries.png';
-  if (n.includes('fries') || n.includes('potato bites')) return '/assets/cafe/fries.png';
-  if (n.includes('cheese maggi')) return '/assets/cafe/cheese-maggi.png';
-  if (n.includes('maggi')) return '/assets/cafe/maggi.png';
-  if (n.includes('red sauce')) return '/assets/cafe/red-pasta.png';
-  if (n.includes('pasta') || n.includes('mac n cheese') || n.includes('macaroni')) return '/assets/cafe/pasta.png';
-  if (n.includes('nachos') || n.includes('chaat')) return '/assets/cafe/nachos.png';
-  if (n.includes('pizza toast')) return '/assets/cafe/pizza-toast.png';
-  if (n.includes('sandwich') || n.includes('toast') || n.includes('bread')) return '/assets/cafe/sandwich.png';
-  if (n.includes('pav bhaji')) return '/assets/cafe/pav-bhaji.png';
-  if (n.includes('bun')) return '/assets/cafe/bun.png';
-  if (n.includes('popcorn')) return '/assets/cafe/popcorn.png';
-  if (n.includes('pudina') || n.includes('lemon honey')) return '/assets/cafe/green-tea.png';
-  if (n.includes('tea') || n.includes('chai') || n.includes('boost')) return '/assets/cafe/chai.png';
-  if (n.includes('coffee') || n.includes('latte')) return '/assets/cafe/coffee.png';
-  if (n.includes('glass soft drink')) return '/assets/cafe/coke-glass.png';
-  if (n.includes('plastic soft drink')) return '/assets/cafe/coke-plastic.png';
-  if (n.includes('diet coke')) return '/assets/cafe/diet-coke.png';
-  if (n.includes('thumbs up')) return '/assets/cafe/thumbs-up.png';
-  if (n.includes('coca-cola') || n.includes('coke')) return '/assets/cafe/coca-cola.png';
-  if (n.includes('fanta')) return '/assets/cafe/fanta.png';
-  if (n.includes('monster') || n.includes('predator') || n.includes('schweppes')) return '/assets/cafe/monster.png';
-  if (n.includes('dosa')) return '/assets/cafe/dosa.png';
-  if (n.includes('rice')) return '/assets/cafe/rice.png';
-  if (n.includes('chilla') || n.includes('paratha')) return '/assets/cafe/chilla.png';
-  if (n.includes('soup')) return '/assets/cafe/soup.png';
-  if (item.categoryId === 'hot-beverages') return '/assets/cafe/chai.png';
-  if (item.categoryId === 'cold-beverages') return '/assets/cafe/coca-cola.png';
-  return '/assets/cafe/pasta.png';
+  if (n.includes('peri peri') || n.includes('peri-peri')) return '/assets/cafe/peri-fries.jpg';
+  if (n.includes('fries') || n.includes('potato bites')) return '/assets/cafe/fries.jpg';
+  if (n.includes('cheese maggi')) return '/assets/cafe/cheese-maggi.jpg';
+  if (n.includes('maggi')) return '/assets/cafe/maggi.jpg';
+  if (n.includes('red sauce')) return '/assets/cafe/red-pasta.jpg';
+  if (n.includes('pasta') || n.includes('mac n cheese') || n.includes('macaroni')) return '/assets/cafe/pasta.jpg';
+  if (n.includes('nachos') || n.includes('chaat')) return '/assets/cafe/nachos.jpg';
+  if (n.includes('pizza toast')) return '/assets/cafe/pizza-toast.jpg';
+  if (n.includes('sandwich') || n.includes('toast') || n.includes('bread')) return '/assets/cafe/sandwich.jpg';
+  if (n.includes('pav bhaji')) return '/assets/cafe/pav-bhaji.jpg';
+  if (n.includes('bun')) return '/assets/cafe/bun.jpg';
+  if (n.includes('popcorn')) return '/assets/cafe/popcorn.jpg';
+  if (n.includes('pudina') || n.includes('lemon honey')) return '/assets/cafe/green-tea.jpg';
+  if (n.includes('tea') || n.includes('chai') || n.includes('boost')) return '/assets/cafe/chai.jpg';
+  if (n.includes('coffee') || n.includes('latte')) return '/assets/cafe/coffee.jpg';
+  if (n.includes('glass soft drink')) return '/assets/cafe/coke-glass.jpg';
+  if (n.includes('plastic soft drink')) return '/assets/cafe/coke-plastic.jpg';
+  if (n.includes('diet coke')) return '/assets/cafe/diet-coke.jpg';
+  if (n.includes('thumbs up')) return '/assets/cafe/thumbs-up.jpg';
+  if (n.includes('coca-cola') || n.includes('coke')) return '/assets/cafe/coca-cola.jpg';
+  if (n.includes('fanta')) return '/assets/cafe/fanta.jpg';
+  if (n.includes('monster') || n.includes('predator') || n.includes('schweppes')) return '/assets/cafe/monster.jpg';
+  if (n.includes('dosa')) return '/assets/cafe/dosa.jpg';
+  if (n.includes('rice')) return '/assets/cafe/rice.jpg';
+  if (n.includes('chilla') || n.includes('paratha')) return '/assets/cafe/chilla.jpg';
+  if (n.includes('soup')) return '/assets/cafe/soup.jpg';
+  if (item.categoryId === 'hot-beverages') return '/assets/cafe/chai.jpg';
+  if (item.categoryId === 'cold-beverages') return '/assets/cafe/coca-cola.jpg';
+  return '/assets/cafe/pasta.jpg';
 }
 
 export const CAFE_MENU_ITEMS = DEFAULT_CAFE_MENU;
@@ -257,12 +257,12 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
               : 'border-white/10 hover:border-white/25'
           }`}
         >
-          <div className="w-16 h-16 sm:w-[68px] sm:h-[68px] rounded-xl bg-white/[0.04] border border-white/8 overflow-hidden shrink-0 flex items-center justify-center p-1">
+          <div className="w-16 h-16 sm:w-[68px] sm:h-[68px] rounded-xl bg-white/[0.04] border border-white/8 overflow-hidden shrink-0">
             <img
               src={imgSrc}
               alt={item.name}
               loading="lazy"
-              className="w-full h-full object-contain"
+              className="w-full h-full object-cover"
             />
           </div>
 
@@ -324,8 +324,8 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
           qty > 0 ? 'border-[#D8FF48]/55 bg-[#10130B]' : 'border-white/10 hover:border-white/25'
         }`}
       >
-        <div className="w-14 h-14 rounded-xl bg-white/[0.04] border border-white/8 overflow-hidden shrink-0 flex items-center justify-center p-1">
-          <img src={imgSrc} alt={item.name} loading="lazy" className="w-full h-full object-contain" />
+        <div className="w-14 h-14 rounded-xl bg-white/[0.04] border border-white/8 overflow-hidden shrink-0">
+          <img src={imgSrc} alt={item.name} loading="lazy" className="w-full h-full object-cover" />
         </div>
 
         <div className="min-w-0 flex-1">
