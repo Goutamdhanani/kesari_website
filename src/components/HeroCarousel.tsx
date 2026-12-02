@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Heart, Layers, Ticket } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Heart, Layers, Ticket } from 'lucide-react';
 import { StudioEvent, getRemainingSeats } from '../utils/studioLogic';
 
 interface HeroCarouselProps {
@@ -123,13 +123,13 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-100 transition-transform duration-700 ease-out"
               />
 
-              {/* Light Neutral Scrim (max 50% opacity) so poster artwork stays bright & readable */}
+              {/* Cinematic Left-to-Right Fade (dark behind left text, clear right-side artwork) */}
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background: `
-                    linear-gradient(90deg, rgba(6, 7, 10, 0.50) 0%, rgba(6, 7, 10, 0.28) 48%, transparent 80%),
-                    linear-gradient(180deg, rgba(6, 7, 10, 0.12) 0%, transparent 35%, rgba(6, 7, 10, 0.45) 78%, rgba(6, 7, 10, 0.50) 100%)
+                    linear-gradient(90deg, rgba(7, 8, 11, 0.96) 0%, rgba(7, 8, 11, 0.88) 28%, rgba(7, 8, 11, 0.56) 50%, rgba(7, 8, 11, 0.14) 74%, transparent 100%),
+                    linear-gradient(180deg, rgba(7, 8, 11, 0.25) 0%, transparent 25%, transparent 72%, rgba(7, 8, 11, 0.55) 100%)
                   `,
                 }}
               />
@@ -168,17 +168,20 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 </div>
               </div>
 
-              {/* MIDDLE-LEFT: Date/Time + Confident Sans Headline + Artist Subtitle */}
-              <div className="relative z-10 my-auto py-4 sm:py-8 max-w-2xl">
-                <p className="text-[11px] sm:text-[13px] font-semibold text-white/70 uppercase tracking-wider">
-                  {activeEvent.dateLabel} · {activeEvent.timeLabel}
+              {/* MIDDLE-LEFT: Calendar Date/Time + Left-Constrained Headline + Artist Subtitle */}
+              <div className="relative z-10 my-auto py-4 sm:py-6 max-w-[300px] sm:max-w-[380px]">
+                <p className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-white/75 uppercase tracking-wider">
+                  <Calendar className="w-3.5 h-3.5 text-white/70 shrink-0" />
+                  <span>
+                    {activeEvent.dateLabel} · {activeEvent.timeLabel}
+                  </span>
                 </p>
 
-                <h2 className="mt-1.5 sm:mt-2 text-xl sm:text-3xl lg:text-[34px] font-bold tracking-tight text-white leading-tight">
+                <h2 className="mt-1.5 sm:mt-2 text-2xl sm:text-[30px] lg:text-[32px] font-bold tracking-tight text-white leading-[1.14]">
                   {activeEvent.title}
                 </h2>
 
-                <p className="mt-1 sm:mt-1.5 text-xs sm:text-base font-normal text-white/65">
+                <p className="mt-1.5 text-xs sm:text-sm font-normal text-white/60">
                   {activeEvent.artistOrHost}
                 </p>
               </div>
