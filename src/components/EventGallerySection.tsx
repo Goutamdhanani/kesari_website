@@ -10,27 +10,29 @@ interface EventPhoto {
 }
 
 const EVENT_PHOTOS: EventPhoto[] = [
-  { id: 'ev-m01', category: 'openmic',  title: 'Kesari Acoustic Stage Setup',      image: '/assets/gallery/kesari_moment_01.jpg' },
   { id: 'ev-m02', category: 'concert',  title: 'Full House Live Concert Crowd',    image: '/assets/gallery/kesari_moment_02.jpg' },
   { id: 'ev-m03', category: 'openmic',  title: 'Audience Moments & Smiles',        image: '/assets/gallery/kesari_moment_03.jpg' },
   { id: 'ev-m04', category: 'concert',  title: 'Packed Evening Showtime',          image: '/assets/gallery/kesari_moment_04.jpg' },
   { id: 'ev-m05', category: 'music',    title: 'Acoustic Trio & Tabla Jam',        image: '/assets/gallery/kesari_moment_05.jpg' },
-  { id: 'ev-m06', category: 'openmic',  title: 'Spotlight Vocal Performance',      image: '/assets/gallery/kesari_moment_06.jpg' },
-  { id: 'ev-m07', category: 'music',    title: 'Acoustic Guitar Session',          image: '/assets/gallery/kesari_moment_07.jpg' },
-  { id: 'ev-m08', category: 'concert',  title: 'Live Keys & Vocals Showcase',      image: '/assets/gallery/kesari_moment_08.jpg' },
-  { id: 'ev-m09', category: 'workshop', title: 'Classical Tabla Rhythm Set',       image: '/assets/gallery/kesari_moment_09.jpg' },
-  { id: 'ev-m10', category: 'music',    title: 'Candlelight Mehfil Acoustic Set',  image: '/assets/gallery/kesari_moment_10.jpg' },
-  { id: 'ev-m11', category: 'music',    title: 'Unplugged Guitar at Kesari',       image: '/assets/gallery/kesari_moment_11.jpg' },
   { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',         image: '/assets/gallery/kesari_slow_hour.jpg' },
   { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',       image: '/assets/gallery/kesari_dowithlit.jpg' },
   { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',       image: '/assets/gallery/kesari_live_vibe.jpg' },
-  { id: 'ev1', category: 'openmic',  title: 'Qala Open Mic & Poetry',           image: '/assets/gallery/kesari_ev_01.jpg' },
-  { id: 'ev2', category: 'music',    title: 'Acoustic Jam Room Evening',        image: '/assets/gallery/kesari_ev_03.jpg' },
-  { id: 'ev3', category: 'concert',  title: 'Live Band Showcase & Concert',     image: '/assets/gallery/kesari_ev_05.jpg' },
-  { id: 'ev4', category: 'openmic',  title: 'Spoken Word & Shayari Evening',    image: '/assets/gallery/kesari_ev_07.jpg' },
-  { id: 'ev5', category: 'workshop', title: 'Creative Music Masterclass',       image: '/assets/gallery/kesari_ev_08.jpg' },
-  { id: 'ev6', category: 'music',    title: 'Soulful Vocals in Acoustic Hall',  image: '/assets/gallery/kesari_ev_13.jpg' },
+  { id: 'ev1', category: 'openmic',     title: 'Qala Open Mic & Poetry',           image: '/assets/gallery/kesari_ev_01.jpg' },
 ];
+
+const STUDIO_LIVE_CLIP = {
+  id: 'clip8159',
+  src: '/assets/events/kesari_clip_8159.mp4',
+  poster: '/assets/events/kesari_clip_8159_poster.jpg',
+  label: 'Studio Live Clip (0:30)',
+};
+
+const JAMBOREE_CLIP = {
+  id: 'jamboree',
+  src: '/assets/events/jamboree_30s.mp4',
+  poster: '/assets/events/jamboree_poster.jpg',
+  label: 'Jamboree Live (0:30)',
+};
 
 type CategoryFilter = 'all' | 'openmic' | 'music' | 'concert' | 'workshop';
 
@@ -229,22 +231,9 @@ export const EventGallerySection: React.FC = () => {
           ))}
         </div>
 
-        {/* Photo & Video Strip */}
+        {/* Photo & Video Strip: Studio Live Clip first, first half of photos, Jamboree Live in middle, remaining photos */}
         <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {[
-            {
-              id: 'jamboree',
-              src: '/assets/events/jamboree_30s.mp4',
-              poster: '/assets/events/jamboree_poster.jpg',
-              label: 'Jamboree Live (0:30)',
-            },
-            {
-              id: 'clip8159',
-              src: '/assets/events/kesari_clip_8159.mp4',
-              poster: '/assets/events/kesari_clip_8159_poster.jpg',
-              label: 'Studio Live Clip (0:30)',
-            },
-          ].map((vid) => {
+          {[STUDIO_LIVE_CLIP].map((vid) => {
             const isPlaying = playingId === vid.id;
             return (
               <button
@@ -277,7 +266,7 @@ export const EventGallerySection: React.FC = () => {
             );
           })}
 
-          {filtered.map((photo, idx) => (
+          {filtered.slice(0, Math.ceil(filtered.length / 2)).map((photo, idx) => (
             <motion.button
               key={photo.id}
               type="button"
@@ -305,6 +294,71 @@ export const EventGallerySection: React.FC = () => {
               </div>
             </motion.button>
           ))}
+
+          {[JAMBOREE_CLIP].map((vid) => {
+            const isPlaying = playingId === vid.id;
+            return (
+              <button
+                key={vid.id}
+                type="button"
+                onClick={() => toggleVideoPlay(vid.id)}
+                aria-label={isPlaying ? `Pause ${vid.label}` : `Play ${vid.label}`}
+                className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/12 cursor-pointer group bg-black text-left"
+              >
+                <video
+                  ref={(el) => {
+                    videoRefs.current[vid.id] = el;
+                  }}
+                  src={vid.src}
+                  poster={vid.poster}
+                  playsInline
+                  loop
+                  preload="metadata"
+                  onEnded={() => setPlayingId((cur) => (cur === vid.id ? null : cur))}
+                  className="w-full h-full object-cover"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
+                <span className="pointer-events-none absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
+                  {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
+                </span>
+                <span className="pointer-events-none absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-white truncate">
+                  {vid.label}
+                </span>
+              </button>
+            );
+          })}
+
+          {filtered.slice(Math.ceil(filtered.length / 2)).map((photo, offsetIdx) => {
+            const idx = Math.ceil(filtered.length / 2) + offsetIdx;
+            return (
+              <motion.button
+                key={photo.id}
+                type="button"
+                className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/8 cursor-pointer group"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.04, duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
+                onClick={() => handleOpen(idx)}
+              >
+                <img
+                  src={photo.image}
+                  alt={photo.title}
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src =
+                      'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"%3E%3Crect fill="%230A0B10" width="400" height="300"/%3E%3Ctext fill="%23ffffff20" font-family="sans-serif" font-size="14" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EEvent Photo%3C/text%3E%3C/svg%3E';
+                  }}
+                />
+                {/* Hover overlay */}
+                <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5 p-3">
+                  <Maximize2 size={18} className="text-white" />
+                  <span className="text-white text-[11px] font-medium text-center leading-tight">
+                    {photo.title}
+                  </span>
+                </div>
+              </motion.button>
+            );
+          })}
         </div>
       </section>
 

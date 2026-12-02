@@ -26,6 +26,7 @@ const VENUE_PHOTOS: VenuePhoto[] = [
   { id: 'v12', area: 'acoustic-lounge',  title: 'Sunlit Reading Den',         image: '/assets/venue/IMG20260219175938.jpg' },
   { id: 'v13', area: 'main-stage',       title: 'Floor Chamber',              image: '/assets/venue/IMG20260718173334.jpg' },
   { id: 'v14', area: 'cafe-terrace',     title: 'Evening Cafe View',          image: '/assets/venue/IMG20260117203252 (1).jpg' },
+  { id: 'v15', area: 'main-stage',       title: 'Kesari Acoustic Stage Setup', image: '/assets/gallery/kesari_moment_01.jpg' },
 ];
 
 type AreaFilter = 'all' | 'main-stage' | 'acoustic-lounge' | 'recording-studio' | 'cafe-terrace';
