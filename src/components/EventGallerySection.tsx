@@ -19,6 +19,8 @@ const EVENT_PHOTOS: EventPhoto[] = [
   { id: 'ev-open2', category: 'openmic', title: 'Live Stage & Audience Evening',   image: '/assets/gallery/kesari_ev_openmic_new2.jpg' },
   { id: 'ev-stage-live', category: 'concert', title: 'Live Band & Full House Audience', image: '/assets/venue/kesari_main_stage_live.png' },
   { id: 'ev-floor-mehfil', category: 'music', title: 'Floor-Seated Acoustic & Bhajan Mehfil', image: '/assets/venue/IMG20260718173645.jpg' },
+  { id: 'ev-top-z01', category: 'music',   title: 'Devotional & Acoustic Mehfil',    image: '/assets/gallery/kesari_ev_top_z01.jpg' },
+  { id: 'ev-top-z02', category: 'concert', title: 'Packed Full House Audience',      image: '/assets/gallery/kesari_ev_top_z02.jpg' },
   { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',         image: '/assets/gallery/kesari_slow_hour.jpg' },
   { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',       image: '/assets/gallery/kesari_dowithlit.jpg' },
   { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',       image: '/assets/gallery/kesari_live_vibe.jpg' },
@@ -45,6 +47,13 @@ const STUDIO_LIVE_CLIP = {
   src: '/assets/events/kesari_clip_8159.mp4',
   poster: '/assets/events/kesari_clip_8159_poster.jpg',
   label: 'Studio Live Clip (0:30)',
+};
+
+const TOP2_JAM_CLIP = {
+  id: 'ev-top2-jam',
+  src: '/assets/gallery/kesari_ev_top2.mp4',
+  poster: '/assets/gallery/kesari_ev_top2_poster.jpg',
+  label: 'Group Jam & Singing Circle',
 };
 
 const JAMBOREE_CLIP = {
@@ -252,9 +261,9 @@ export const EventGallerySection: React.FC = () => {
           ))}
         </div>
 
-        {/* Photo & Video Strip: Studio Live Clip first, first half of photos, Jamboree Live in middle, remaining photos */}
+        {/* Photo & Video Strip: Studio Live Clip 1st, Group Jam Clip 2nd, first half of photos, Jamboree Live in middle, remaining photos & videos */}
         <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {[STUDIO_LIVE_CLIP].map((vid) => {
+          {[STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map((vid) => {
             const isPlaying = playingId === vid.id;
             return (
               <button
