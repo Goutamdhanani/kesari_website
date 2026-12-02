@@ -143,11 +143,12 @@ export interface ServiceOption {
   unitLabel: string;
   theme: GradientTheme;
   availableCount?: number;
+  imageUrl?: string;
   perks?: string[];
   specs?: string;
 }
 
-// Complete Official Kesari Catalog: Sound Gear (13 items), Memberships (3 tiers), Space Rentals (3 spaces)
+// Complete Official Kesari Catalog: Sound Gear (13 items), Memberships (3 tiers), Space Rentals (4 spaces)
 export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
   gear: [
     {
@@ -159,6 +160,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 2500,
       unitLabel: 'each/day',
       availableCount: 2,
+      imageUrl: '/assets/gear/yamaha-dbr.jpg',
       theme: 'plum',
     },
     {
@@ -170,6 +172,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 3000,
       unitLabel: 'day (w/ 2 mics)',
       availableCount: 1,
+      imageUrl: '/assets/gear/press-on-tower.jpg',
       theme: 'indigo',
     },
     {
@@ -181,6 +184,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 1000,
       unitLabel: 'day',
       availableCount: 1,
+      imageUrl: '/assets/gear/mixer-6ch.jpg',
       theme: 'cerulean',
     },
     {
@@ -192,6 +196,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 2000,
       unitLabel: 'day',
       availableCount: 1,
+      imageUrl: '/assets/gear/mixer-12ch.jpg',
       theme: 'ember',
     },
     {
@@ -203,6 +208,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 750,
       unitLabel: 'set/day',
       availableCount: 1,
+      imageUrl: '/assets/gear/cordless-mic-set.jpg',
       theme: 'indigo',
     },
     {
@@ -214,6 +220,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 400,
       unitLabel: 'each/day',
       availableCount: 2,
+      imageUrl: '/assets/gear/shure-wire-mic.jpg',
       theme: 'cerulean',
     },
     {
@@ -225,6 +232,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 500,
       unitLabel: 'each/day',
       availableCount: 4,
+      imageUrl: '/assets/gear/mic-sm-58.jpg',
       theme: 'plum',
     },
     {
@@ -236,6 +244,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 300,
       unitLabel: 'each/day',
       availableCount: 3,
+      imageUrl: '/assets/gear/mic-stand.jpg',
       theme: 'ember',
     },
     {
@@ -247,6 +256,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 200,
       unitLabel: 'each/day',
       availableCount: 1,
+      imageUrl: '/assets/gear/small-mic-stand.jpg',
       theme: 'indigo',
     },
     {
@@ -258,6 +268,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 150,
       unitLabel: 'each/day',
       availableCount: 2,
+      imageUrl: '/assets/gear/guitar-stand.jpg',
       theme: 'cerulean',
     },
     {
@@ -269,6 +280,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 300,
       unitLabel: 'each/day',
       availableCount: 6,
+      imageUrl: '/assets/gear/xlr-cable.jpg',
       theme: 'plum',
     },
     {
@@ -280,6 +292,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 250,
       unitLabel: 'each/day',
       availableCount: 6,
+      imageUrl: '/assets/gear/jack-to-jack.jpg',
       theme: 'ember',
     },
     {
@@ -291,6 +304,7 @@ export const SERVICE_CATALOG: Record<ServiceKind, ServiceOption[]> = {
       rate: 1500,
       unitLabel: 'session',
       availableCount: 1,
+      imageUrl: '/assets/gear/sound-engineer.jpg',
       theme: 'indigo',
     },
   ],

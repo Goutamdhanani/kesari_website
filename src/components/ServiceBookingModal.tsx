@@ -211,6 +211,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   };
 
   const isMembershipMatrix = kind === 'membership' && !showPayment && !confirmed;
+  const isGearGallery = kind === 'gear' && !showPayment && !confirmed;
 
   return (
     <div
@@ -226,11 +227,63 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
         exit={{ opacity: 0, y: 16, scale: 0.98 }}
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
         className={`w-full rounded-t-[30px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto shadow-2xl ${
-          isMembershipMatrix ? 'sm:max-w-[780px]' : 'sm:max-w-[460px]'
+          isGearGallery
+            ? 'sm:max-w-[940px]'
+            : isMembershipMatrix
+            ? 'sm:max-w-[780px]'
+            : 'sm:max-w-[460px]'
         }`}
       >
         {/* Top Back + Header + Close Bar */}
-        {isMembershipMatrix ? (
+        {isGearGallery ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close modal"
+                className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-[24px] sm:text-[30px] font-bold text-white tracking-tight leading-none">
+                Rent audio gear
+              </h3>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {GEAR_FILTERS.map((cat) => {
+                  const active = gearFilter === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setGearFilter(cat)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors ${
+                        active
+                          ? 'bg-white text-[#07070A] border-white font-semibold'
+                          : 'bg-white/[0.03] text-white/70 border-white/15 hover:text-white hover:border-white/30'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : isMembershipMatrix ? (
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3 sm:gap-4 min-w-0">
               <button
@@ -353,6 +406,164 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
             onBack={() => setShowPayment(false)}
             onPaymentSuccess={({ reference }) => finalizeBooking(reference)}
           />
+        ) : isGearGallery ? (
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Left: Visual Gear Card Grid */}
+            <div
+              className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[430px] overflow-y-auto pr-1"
+              role="radiogroup"
+              aria-label={copy.listLabel}
+            >
+              {visibleOptions.map((opt) => {
+                const selected = opt.id === selectedOption.id;
+                const cleanSubtitle = opt.subtitle.includes('·')
+                  ? opt.subtitle.split('·').slice(1).join('·').trim()
+                  : opt.subtitle;
+
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setSelectedId(opt.id)}
+                    className={`rounded-[18px] p-2.5 text-left border transition-all flex flex-col justify-between bg-white/[0.02] ${
+                      selected
+                        ? 'border-white ring-1 ring-white/85 bg-white/[0.05]'
+                        : 'border-white/12 hover:border-white/30'
+                    }`}
+                  >
+                    <div>
+                      <div className="relative aspect-square w-full rounded-[12px] overflow-hidden bg-[#C4C6CA] mb-2.5">
+                        {opt.imageUrl && (
+                          <img
+                            src={opt.imageUrl}
+                            alt={opt.name}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                        {selected && (
+                          <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white text-[#07070A] flex items-center justify-center shadow-md">
+                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-[13.5px] font-bold text-white leading-snug">
+                        {opt.name}
+                      </div>
+                      <p className="text-[11px] text-white/55 mt-0.5 line-clamp-2 leading-snug">
+                        {cleanSubtitle}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 pt-1">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-[17px] font-bold text-white tabular-nums">
+                          {formatCurrencyINR(opt.rate)}
+                        </span>
+                        <span className="text-[11px] text-white/50">/{opt.unitLabel}</span>
+                      </div>
+                      {typeof opt.availableCount === 'number' && (
+                        <div className="text-[11px] text-white/50 mt-0.5 tabular-nums">
+                          {opt.availableCount} available
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Your Rental Summary Card */}
+            <div className="lg:col-span-4 rounded-[20px] border border-white/15 bg-white/[0.03] p-4 sm:p-5 space-y-4">
+              <div>
+                <h4 className="text-[18px] font-bold text-white tracking-tight">Your rental</h4>
+                <div className="mt-2.5">
+                  <div className="text-sm font-semibold text-white">{selectedOption.name}</div>
+                  <div className="text-xs text-white/55 mt-0.5">
+                    {selectedOption.badge || 'Audio Gear'} · {formatCurrencyINR(selectedOption.rate)}/{selectedOption.unitLabel}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-xs font-medium text-white/85 block">Duration</span>
+                <div className="inline-flex w-full items-center justify-between p-1 rounded-full bg-white/[0.05] border border-white/[0.08]">
+                  {durationChoices.map((choice) => {
+                    const active = activeDuration === choice.value;
+                    return (
+                      <button
+                        key={choice.value}
+                        type="button"
+                        onClick={() => setDuration(choice.value)}
+                        className={`flex-1 py-1.5 rounded-full text-xs transition-all ${
+                          active
+                            ? 'bg-white text-[#07070A] font-semibold shadow-sm'
+                            : 'text-white/65 hover:text-white'
+                        }`}
+                      >
+                        {choice.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-[14px] bg-white/[0.02] border border-white/[0.08] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen((v) => !v)}
+                  aria-expanded={noteOpen}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs text-white/70 hover:text-white transition-colors"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <FileText className="w-3.5 h-3.5 text-white/45 shrink-0" />
+                    <span className="truncate">
+                      {scheduleNote ? scheduleNote : 'Add a note (optional)'}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-white/45 shrink-0 transition-transform ${
+                      noteOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {noteOpen && (
+                  <div className="px-3 pb-3 pt-1">
+                    <input
+                      type="text"
+                      value={scheduleNote}
+                      onChange={(e) => setScheduleNote(e.target.value)}
+                      placeholder="Pickup time, event date, or setup note..."
+                      className="w-full h-9 px-3 rounded-xl bg-black/40 border border-white/10 text-white text-xs focus:outline-none focus:border-white/30"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {error && <p className="text-xs text-rose-300 font-medium">{error}</p>}
+
+              <div className="border-t border-white/[0.08] pt-3.5 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-sm font-semibold text-white block">Total</span>
+                    <span className="text-[11px] text-white/45 block">Taxes included</span>
+                  </div>
+                  <span className="text-[24px] font-bold leading-none text-white tabular-nums">
+                    {formatCurrencyINR(total)}
+                  </span>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full h-11 rounded-full bg-white text-[#07070A] font-semibold text-sm hover:bg-white/90 transition-colors active:scale-[0.99]"
+                >
+                  Continue to Payment
+                </button>
+              </div>
+            </div>
+          </form>
         ) : isMembershipMatrix ? (
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Comparison Matrix Table */}
