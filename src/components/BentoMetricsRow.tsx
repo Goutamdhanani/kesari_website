@@ -23,11 +23,20 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
   onOpenGifts,
   onOpenCafe,
 }) => {
-  const [giftSlideIdx, setGiftSlideIdx] = useState(0);
+  const [giftSlideIdx, setGiftSlideIdx] = useState(() =>
+    Math.floor(Math.random() * GIFT_HAMPERS.length)
+  );
 
   useEffect(() => {
+    if (GIFT_HAMPERS.length <= 1) return;
     const timer = window.setInterval(() => {
-      setGiftSlideIdx((idx) => (idx + 1) % GIFT_HAMPERS.length);
+      setGiftSlideIdx((prev) => {
+        let next = prev;
+        while (next === prev) {
+          next = Math.floor(Math.random() * GIFT_HAMPERS.length);
+        }
+        return next;
+      });
     }, 2800);
     return () => window.clearInterval(timer);
   }, []);
