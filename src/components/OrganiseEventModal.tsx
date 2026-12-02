@@ -90,6 +90,18 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<StudioBooking | null>(null);
 
+  const buildWhatsAppMessage = (refCode?: string) => {
+    const lines = [
+      `Hi Kesari Studio! I'd like to organise an event:`,
+      refCode ? `*Inquiry Ref:* ${refCode}` : '',
+      `*Event Format:* ${format}`,
+      `*Studio Space:* ${venueRoom}`,
+      `*Guests:* ${capacityRange}`,
+      dateAndConcept.trim() ? `*Date & Concept:* ${dateAndConcept.trim()}` : '',
+    ].filter(Boolean);
+    return lines.join('\n');
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (dateAndConcept.trim().length < 3) {
@@ -104,11 +116,11 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
       dateAndConcept: dateAndConcept.trim(),
     });
     setSubmitted(created);
+    window.open(KESARI_CONTACT.whatsappUrl(buildWhatsAppMessage(created.bookingCode)), '_blank');
   };
 
-  const handleWhatsAppChat = () => {
-    const text = `Hi Kesari Studio! I'd like to enquire about hosting a ${format} (${capacityRange} guests) in ${venueRoom}. ${dateAndConcept ? `Concept: ${dateAndConcept}` : ''}`;
-    window.open(KESARI_CONTACT.whatsappUrl(text), '_blank');
+  const handleWhatsAppChat = (refCode?: string) => {
+    window.open(KESARI_CONTACT.whatsappUrl(buildWhatsAppMessage(refCode)), '_blank');
   };
 
   return (
@@ -173,11 +185,19 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
               <p className="text-[10.5px] uppercase tracking-wider text-white/45">Inquiry Ref</p>
               <p className="font-dot text-2xl text-white mt-0.5">{submitted.bookingCode}</p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 space-y-2.5">
+              <button
+                type="button"
+                onClick={() => handleWhatsAppChat(submitted.bookingCode)}
+                className="w-full h-12 rounded-full bg-[#25D366] hover:bg-[#20BD5A] text-[#07070A] font-semibold text-sm transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Continue on WhatsApp</span>
+              </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full h-12 rounded-full bg-white text-[#07070A] font-semibold text-sm hover:bg-white/90 transition-colors"
+                className="w-full h-11 rounded-full bg-white/10 hover:bg-white/15 text-white font-semibold text-sm transition-colors"
               >
                 Done
               </button>
@@ -407,7 +427,7 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
               <div className="text-center">
                 <button
                   type="button"
-                  onClick={handleWhatsAppChat}
+                  onClick={() => handleWhatsAppChat()}
                   className="inline-flex items-center justify-center gap-1.5 text-[11px] text-white/45 hover:text-white/80 transition-colors"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
