@@ -243,11 +243,14 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
               <div
                 key={skeletonIdx}
                 aria-busy="true"
-                className="w-[220px] sm:w-[240px] h-[300px] shrink-0 rounded-[24px] border border-white/10 bg-white/[0.04] p-4 flex flex-col justify-end gap-2 animate-pulse"
+                className="w-[280px] sm:w-[310px] shrink-0 rounded-[24px] border border-white/10 bg-[#0B0C10] overflow-hidden animate-pulse"
               >
-                <div className="h-3 w-20 rounded-full bg-white/10" />
-                <div className="h-4 w-4/5 rounded bg-white/10" />
-                <div className="h-3 w-1/2 rounded bg-white/8" />
+                <div className="aspect-[16/9] w-full bg-white/[0.05]" />
+                <div className="p-4 space-y-2">
+                  <div className="h-3 w-24 rounded-full bg-white/10" />
+                  <div className="h-4 w-4/5 rounded bg-white/10" />
+                  <div className="h-3 w-1/2 rounded bg-white/8" />
+                </div>
               </div>
             ))
           ) : events.length === 0 ? (
@@ -279,79 +282,76 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                 transition={{ duration: 0.28, delay: Math.min(index * 0.05, 0.2) }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => onSelectEvent(evt)}
-                className={`group cursor-pointer relative w-[210px] sm:w-[258px] h-[245px] sm:h-[285px] shrink-0 snap-start rounded-[24px] sm:rounded-[28px] overflow-hidden border bg-[#0A0B10] transition-all flex flex-col justify-between p-3.5 sm:p-4 ${CARD_BORDER[evt.theme] || CARD_BORDER.plum}`}
+                className={`group cursor-pointer relative w-[280px] sm:w-[310px] shrink-0 snap-start rounded-[22px] sm:rounded-[26px] overflow-hidden border bg-[#0B0C10] transition-all flex flex-col ${CARD_BORDER[evt.theme] || CARD_BORDER.plum}`}
               >
-                {/* Event Photography Backdrop */}
-                <img
-                  src={evt.imageUrl}
-                  alt={evt.title}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
-                  }}
-                  className="pointer-events-none absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <div
-                  className="pointer-events-none absolute inset-0"
-                  style={{ background: CARD_SCRIM[evt.theme] || CARD_SCRIM.plum }}
-                />
-
-                {/* Top Quick Actions (Bookmark + Play Button matching Reference Image 2) */}
-                <div className="relative z-10 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleSave(evt.id);
+                {/* Top 16:9 Full Poster (no left/right cropping, no stretching, no empty bars) */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#121319]">
+                  <img
+                    src={evt.imageUrl}
+                    alt={evt.title}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
                     }}
-                    aria-label={isSaved ? `Unsave ${evt.title}` : `Save ${evt.title}`}
-                    aria-pressed={isSaved}
-                    className={`w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${
-                      isSaved
-                        ? 'bg-white/25 border-white/50 text-white shadow-sm'
-                        : 'bg-black/40 hover:bg-black/65 border-white/20 text-white/90 hover:text-white'
-                    }`}
-                  >
-                    <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
-                  </button>
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/55 to-transparent" />
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectEvent(evt);
-                    }}
-                    disabled={!evt.isLive || remaining === 0}
-                    aria-label={`Open tickets for ${evt.title}`}
-                    className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md hover:bg-white text-white/90 hover:text-[#07070A] border border-white/20 flex items-center justify-center transition-all disabled:opacity-40"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                  </button>
+                  {/* Top Quick Actions */}
+                  <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleSave(evt.id);
+                      }}
+                      aria-label={isSaved ? `Unsave ${evt.title}` : `Save ${evt.title}`}
+                      aria-pressed={isSaved}
+                      className={`w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${
+                        isSaved
+                          ? 'bg-white/25 border-white/50 text-white shadow-sm'
+                          : 'bg-black/45 hover:bg-black/70 border-white/20 text-white/90 hover:text-white'
+                      }`}
+                    >
+                      <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectEvent(evt);
+                      }}
+                      disabled={!evt.isLive || remaining === 0}
+                      aria-label={`Open tickets for ${evt.title}`}
+                      className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md hover:bg-white text-white/90 hover:text-[#07070A] border border-white/20 flex items-center justify-center transition-all disabled:opacity-40"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                    </button>
+                  </div>
                 </div>
 
-                {/* Bottom Integrated Typography matching Reference Image 2 */}
-                <div className="relative z-10 text-left pt-2">
-                  {/* Category and Date Label: e.g. MUSIC · 12 APR */}
-                  <p className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-white/65">
-                    {evt.category.toUpperCase()} · {evt.dateLabel.toUpperCase()}
-                  </p>
+                {/* Bottom Clean Info Block */}
+                <div className="p-3.5 sm:p-4 text-left flex-1 flex flex-col justify-between">
+                  <div>
+                    <p className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-white/55">
+                      {evt.category.toUpperCase()} · {evt.dateLabel.toUpperCase()}
+                    </p>
 
-                  {/* Title */}
-                  <h3 className="mt-1 text-[15.5px] sm:text-[16.5px] font-bold text-white tracking-tight leading-snug line-clamp-1 group-hover:text-white/95 transition-colors">
-                    {evt.title}
-                  </h3>
+                    <h3 className="mt-1 text-[15px] sm:text-[16px] font-bold text-white tracking-tight leading-snug line-clamp-1 group-hover:text-white/95 transition-colors">
+                      {evt.title}
+                    </h3>
 
-                  {/* Location with Pin Icon */}
-                  <div className="mt-1 flex items-center gap-1.5 text-white/60">
-                    <MapPin className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                    <span className="text-[11.5px] font-medium truncate">
-                      {evt.city || evt.venue}
-                    </span>
+                    <div className="mt-1 flex items-center gap-1.5 text-white/55">
+                      <MapPin className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                      <span className="text-[11.5px] font-medium truncate">
+                        {evt.city || evt.venue}
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Price & Availability Bar */}
-                  <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+                  <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-white/10 text-xs">
                     <span className="font-mono font-semibold text-white">
                       ₹{Math.round(evt.basePrice).toLocaleString('en-IN')}
                     </span>
