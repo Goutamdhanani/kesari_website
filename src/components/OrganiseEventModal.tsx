@@ -3,10 +3,14 @@ import { motion } from 'motion/react';
 import {
   ArrowLeft,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Disc3,
   MessageCircle,
   Mic2,
+  Music,
   Music2,
+  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -33,10 +37,46 @@ const EVENT_FORMATS = [
 const CAPACITY_RANGES = ['Up to 20', 'Up to 35', 'Up to 120', 'Up to 150'];
 
 const STUDIO_ROOMS = [
-  { id: 'Grove Hall (120 Seating / 30 Dance)', label: 'Grove Hall', meta: 'From ₹1,000/hr · 120 Seating / 30 Dance · Live Stage' },
-  { id: 'Joy Hall (35 Seating)', label: 'Joy Hall', meta: 'From ₹1,500/hr · 35 Seating · Group Meetings & Workshops' },
-  { id: 'Café Area (Up to 20 Seating)', label: 'Café Area', meta: 'From ₹2,000/hr · Up to 20 Seating · Relaxed Café Ambience' },
-  { id: 'Full Kesari Studio – Private Buyout (Up to 150 Pax)', label: 'Full Kesari Studio – Private Buyout', meta: 'From ₹5,000/hr · Up to 150 Pax · Exclusive Studio Access' },
+  {
+    id: 'Grove Hall (120 Seating / 30 Dance)',
+    label: 'Grove Hall',
+    rateLabel: '₹1,000',
+    metaLeft: '120 people',
+    metaRight: 'Dance capacity',
+    tagline: 'Big hall with Kesari background, live stage & sound system.',
+    images: ['/assets/venue/IMG20260409211806.jpg'],
+  },
+  {
+    id: 'Joy Hall (35 Seating)',
+    label: 'Joy Hall',
+    rateLabel: '₹1,500',
+    metaLeft: '35 people',
+    metaRight: 'Group seating',
+    tagline: 'Acoustic lounge with plush sofas & natural glass light.',
+    images: ['/assets/venue/IMG20260116215909(1).jpg'],
+  },
+  {
+    id: 'Café Area (Up to 20 Seating)',
+    label: 'Café Area',
+    rateLabel: '₹2,000',
+    metaLeft: '20 people',
+    metaRight: 'Café ambience',
+    tagline: 'Relaxed café & terrace ambience with artisanal brews.',
+    images: ['/assets/venue/IMG20260117212705.jpg'],
+  },
+  {
+    id: 'Full Kesari Studio – Private Buyout (Up to 150 Pax)',
+    label: 'Full Kesari Studio',
+    rateLabel: '₹5,000',
+    metaLeft: '150 people',
+    metaRight: 'Entire buyout',
+    tagline: 'Entire buyout mixing Grove Hall, Joy Hall & Café Area.',
+    images: [
+      '/assets/venue/IMG20260409211806.jpg',
+      '/assets/venue/IMG20260116215909(1).jpg',
+      '/assets/venue/IMG20260117212705.jpg',
+    ],
+  },
 ];
 
 export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
@@ -84,7 +124,7 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 16, scale: 0.98 }}
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full sm:max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto shadow-2xl"
+        className="w-full sm:max-w-[540px] rounded-t-[30px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2 pb-1">
           <button
@@ -173,45 +213,125 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
               </div>
             </div>
 
-            {/* Studio Space Radio Cards */}
-            <div className="space-y-2">
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
-                CHOOSE STUDIO SPACE
-              </span>
-              <div className="space-y-2" role="radiogroup" aria-label="Studio Space">
-                {STUDIO_ROOMS.map((room) => {
-                  const selected = venueRoom === room.id;
-                  return (
-                    <button
-                      key={room.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setVenueRoom(room.id)}
-                      className={`w-full rounded-[16px] px-3.5 py-2.5 text-left border transition-all flex items-center gap-3 ${
-                        selected
-                          ? 'bg-white/[0.07] border-white/30'
-                          : 'bg-white/[0.02] border-white/[0.08] hover:border-white/20'
-                      }`}
-                    >
-                      <span
-                        className={`w-4 h-4 rounded-full shrink-0 transition-all ${
-                          selected
-                            ? 'border-[5px] border-white bg-[#0B0B0F]'
-                            : 'border border-white/25 bg-transparent'
-                        }`}
-                      />
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-semibold text-white truncate">
-                          {room.label}
-                        </div>
-                        <p className="text-[11px] text-white/50 truncate">{room.meta}</p>
+            {/* Studio Space Preview Carousel + 4-Pill Selector */}
+            {(() => {
+              const activeIdx = Math.max(0, STUDIO_ROOMS.findIndex((r) => r.id === venueRoom));
+              const activeRoom = STUDIO_ROOMS[activeIdx];
+              const goPrev = () =>
+                setVenueRoom(STUDIO_ROOMS[(activeIdx - 1 + STUDIO_ROOMS.length) % STUDIO_ROOMS.length].id);
+              const goNext = () =>
+                setVenueRoom(STUDIO_ROOMS[(activeIdx + 1) % STUDIO_ROOMS.length].id);
+
+              return (
+                <div className="space-y-2.5">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                    CHOOSE STUDIO SPACE
+                  </span>
+
+                  <div className="relative rounded-[20px] overflow-hidden border border-white/15 bg-[#121319] aspect-[16/9]">
+                    {activeRoom.images.length > 1 ? (
+                      <div className="grid grid-cols-3 w-full h-full gap-0.5 bg-black">
+                        {activeRoom.images.map((imgSrc, i) => (
+                          <img
+                            key={i}
+                            src={imgSrc}
+                            alt={`${activeRoom.label} view ${i + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        ))}
                       </div>
+                    ) : (
+                      <img
+                        src={activeRoom.images[0]}
+                        alt={activeRoom.label}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(11,11,15,0.18) 0%, rgba(11,11,15,0.45) 45%, rgba(11,11,15,0.92) 100%)',
+                      }}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={goPrev}
+                      aria-label="Previous space"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      aria-label="Next space"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+
+                    <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <h4 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-none">
+                          {activeRoom.label}
+                        </h4>
+                        <p className="text-[11px] sm:text-xs text-white/75 leading-snug line-clamp-2 max-w-[300px]">
+                          {activeRoom.tagline}
+                        </p>
+                        <div className="flex items-center gap-3 pt-0.5 text-[11px] text-white/85 font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="w-3.5 h-3.5 text-amber-300" />
+                            {activeRoom.metaLeft}
+                          </span>
+                          <span className="text-white/30">|</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Music className="w-3.5 h-3.5 text-amber-300" />
+                            {activeRoom.metaRight}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 px-3 py-1.5 rounded-full bg-[#1C160C]/90 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-bold tabular-nums shadow-lg">
+                        {activeRoom.rateLabel} <span className="text-[10px] font-medium text-amber-200/75">/hr</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4-Pill Selector */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Studio Space">
+                    {STUDIO_ROOMS.map((room) => {
+                      const selected = venueRoom === room.id;
+                      return (
+                        <button
+                          key={room.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setVenueRoom(room.id)}
+                          className={`px-3 py-2.5 rounded-[14px] border text-left flex items-center gap-2 transition-all ${
+                            selected
+                              ? 'bg-amber-400/[0.08] border-amber-400/70 text-white shadow-[0_0_16px_rgba(251,191,36,0.12)]'
+                              : 'bg-white/[0.03] border-white/10 text-white/70 hover:border-white/25 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            className={`w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center ${
+                              selected
+                                ? 'border-[4px] border-amber-300 bg-[#0B0B0F]'
+                                : 'border border-white/30 bg-transparent'
+                            }`}
+                          />
+                          <span className="text-[11.5px] font-semibold leading-tight">{room.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Expected Guests Segmented Pills */}
             <div className="flex items-center justify-between gap-2">
