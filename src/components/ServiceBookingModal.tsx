@@ -2,11 +2,18 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
+  ArrowRight,
+  AudioWaveform,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   MessageCircle,
   MessageSquare,
+  Music,
+  Star,
+  Users,
   X,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -58,6 +65,78 @@ const HEADER_COPY: Record<
 };
 
 const GEAR_FILTERS = ['All', 'Speakers', 'Mixers', 'Mics', 'Stands', 'Cables', 'Service'];
+
+interface SpaceVisualMeta {
+  shortLabel: string;
+  tagline: string;
+  images: string[];
+  metaLeft: string;
+  metaRight: string;
+  highlights: Array<{
+    title: string;
+    detail: string;
+    icon: 'users' | 'music' | 'wave' | 'star';
+  }>;
+}
+
+const SPACE_VISUALS: Record<string, SpaceVisualMeta> = {
+  'space-grove': {
+    shortLabel: 'Grove Hall',
+    tagline: 'Spacious studio with premium setup for performances & rehearsals.',
+    images: ['/assets/venue/IMG20260409211806.jpg'],
+    metaLeft: '120 people',
+    metaRight: 'Dance capacity',
+    highlights: [
+      { title: 'Seating capacity', detail: 'Up to 120 people', icon: 'users' },
+      { title: 'Dance capacity', detail: 'Up to 30 people', icon: 'music' },
+      { title: 'Live stage with sound system', detail: 'Professional stage, sound & lighting', icon: 'wave' },
+      { title: 'Ideal for', detail: 'Rehearsals, music sessions, performances & creative workshops', icon: 'star' },
+    ],
+  },
+  'space-joy': {
+    shortLabel: 'Joy Hall',
+    tagline: 'Intimate acoustic lounge with plush sofas & natural glass light.',
+    images: ['/assets/venue/IMG20260116215909(1).jpg'],
+    metaLeft: '35 people',
+    metaRight: 'Group seating',
+    highlights: [
+      { title: 'Seating capacity', detail: 'Up to 35 people', icon: 'users' },
+      { title: 'Acoustic Lounge', detail: 'Plush sofas & glass windows', icon: 'music' },
+      { title: 'Comfortable setup', detail: 'Group seating & acoustic mics', icon: 'wave' },
+      { title: 'Ideal for', detail: 'Group meetings, workshops, discussions & intimate events', icon: 'star' },
+    ],
+  },
+  'space-buyout': {
+    shortLabel: 'Full Kesari Studio',
+    tagline: 'Entire buyout mixing Grove Hall, Joy Hall & Café Area.',
+    images: [
+      '/assets/venue/IMG20260409211806.jpg',
+      '/assets/venue/IMG20260116215909(1).jpg',
+      '/assets/venue/IMG20260117212705.jpg',
+    ],
+    metaLeft: '150 people',
+    metaRight: 'Entire buyout',
+    highlights: [
+      { title: 'Total capacity', detail: 'Up to 150 people', icon: 'users' },
+      { title: 'All 3 Spaces', detail: 'Grove Hall, Joy Hall & Café Area', icon: 'music' },
+      { title: 'Exclusive studio access', detail: 'Live stage, sound system & lighting', icon: 'wave' },
+      { title: 'Ideal for', detail: 'Book launches, corporate events & large private gatherings', icon: 'star' },
+    ],
+  },
+  'space-cafe': {
+    shortLabel: 'Café Area',
+    tagline: 'Relaxed café-style ambience with artisanal brews & terrace seating.',
+    images: ['/assets/venue/IMG20260117212705.jpg'],
+    metaLeft: '20 people',
+    metaRight: 'Café seating',
+    highlights: [
+      { title: 'Seating capacity', detail: 'Up to 20 people', icon: 'users' },
+      { title: 'Ambience', detail: 'Relaxed café & terrace dining', icon: 'music' },
+      { title: 'Refreshments', detail: 'Artisanal coffee, teas & bites', icon: 'wave' },
+      { title: 'Ideal for', detail: 'Work sessions, casual meetups, board games & chill gatherings', icon: 'star' },
+    ],
+  },
+};
 
 const MEMBERSHIP_MATRIX_ROWS: Array<{
   label: string;
@@ -212,6 +291,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
 
   const isMembershipMatrix = kind === 'membership' && !showPayment && !confirmed;
   const isGearGallery = kind === 'gear' && !showPayment && !confirmed;
+  const isSpaceShowcase = kind === 'space' && !showPayment && !confirmed;
 
   return (
     <div
@@ -231,6 +311,8 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
             ? 'sm:max-w-[940px]'
             : isMembershipMatrix
             ? 'sm:max-w-[780px]'
+            : isSpaceShowcase
+            ? 'sm:max-w-[540px]'
             : 'sm:max-w-[460px]'
         }`}
       >
@@ -726,6 +808,248 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                 className="w-full sm:w-auto sm:min-w-[260px] h-12 px-8 rounded-full bg-white text-[#07070A] font-semibold text-sm hover:bg-white/90 transition-colors active:scale-[0.99]"
               >
                 Continue to Payment
+              </button>
+            </div>
+          </form>
+        ) : isSpaceShowcase ? (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Space Visual Preview Carousel */}
+            {(() => {
+              const activeIdx = Math.max(0, allOptions.findIndex((o) => o.id === selectedOption.id));
+              const vis = SPACE_VISUALS[selectedOption.id] || SPACE_VISUALS['space-grove'];
+              const goPrevSpace = () =>
+                setSelectedId(allOptions[(activeIdx - 1 + allOptions.length) % allOptions.length].id);
+              const goNextSpace = () =>
+                setSelectedId(allOptions[(activeIdx + 1) % allOptions.length].id);
+
+              return (
+                <div className="space-y-2.5">
+                  <div className="relative rounded-[20px] overflow-hidden border border-white/15 bg-[#121319] aspect-[16/9]">
+                    {vis.images.length > 1 ? (
+                      <div className="grid grid-cols-3 w-full h-full gap-0.5 bg-black">
+                        {vis.images.map((imgSrc, i) => (
+                          <img
+                            key={i}
+                            src={imgSrc}
+                            alt={`${vis.shortLabel} view ${i + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <img
+                        src={vis.images[0]}
+                        alt={vis.shortLabel}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+
+                    {/* Warm Dark Scrim for crisp readability */}
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(11,11,15,0.18) 0%, rgba(11,11,15,0.45) 45%, rgba(11,11,15,0.92) 100%)',
+                      }}
+                    />
+
+                    {/* Prev / Next Arrows */}
+                    <button
+                      type="button"
+                      onClick={goPrevSpace}
+                      aria-label="Previous space"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goNextSpace}
+                      aria-label="Next space"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+
+                    {/* Bottom Overlay Info + Rate Badge */}
+                    <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <h4 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-none">
+                          {vis.shortLabel}
+                        </h4>
+                        <p className="text-[11px] sm:text-xs text-white/75 leading-snug line-clamp-2 max-w-[300px]">
+                          {vis.tagline}
+                        </p>
+                        <div className="flex items-center gap-3 pt-0.5 text-[11px] text-white/85 font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="w-3.5 h-3.5 text-amber-300" />
+                            {vis.metaLeft}
+                          </span>
+                          <span className="text-white/30">|</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Music className="w-3.5 h-3.5 text-amber-300" />
+                            {vis.metaRight}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 px-3 py-1.5 rounded-full bg-[#1C160C]/90 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-bold tabular-nums shadow-lg">
+                        {formatCurrencyINR(selectedOption.rate)}{' '}
+                        <span className="text-[10px] font-medium text-amber-200/75">/{selectedOption.unitLabel}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pagination Dots */}
+                  <div className="flex items-center justify-center gap-1.5">
+                    {allOptions.map((opt, idx) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedId(opt.id)}
+                        aria-label={`Select ${opt.name}`}
+                        className={`h-1.5 rounded-full transition-all ${
+                          idx === activeIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/25 hover:bg-white/50'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* 4-Pill Space Selector */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Choose your space">
+              {allOptions.map((opt) => {
+                const selected = opt.id === selectedOption.id;
+                const vis = SPACE_VISUALS[opt.id];
+                const label = vis ? vis.shortLabel : opt.name;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setSelectedId(opt.id)}
+                    className={`px-3 py-2.5 rounded-[14px] border text-left flex items-center gap-2 transition-all ${
+                      selected
+                        ? 'bg-amber-400/[0.08] border-amber-400/70 text-white shadow-[0_0_16px_rgba(251,191,36,0.12)]'
+                        : 'bg-white/[0.03] border-white/10 text-white/70 hover:border-white/25 hover:text-white'
+                    }`}
+                  >
+                    <span
+                      className={`w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center ${
+                        selected
+                          ? 'border-[4px] border-amber-300 bg-[#0B0B0F]'
+                          : 'border border-white/30 bg-transparent'
+                      }`}
+                    />
+                    <span className="text-[11.5px] font-semibold leading-tight">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Space Highlights 2x2 Grid */}
+            <div className="space-y-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                {copy.detailsLabel}
+              </p>
+              <div className="rounded-[18px] bg-white/[0.02] border border-white/[0.08] p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {(SPACE_VISUALS[selectedOption.id] || SPACE_VISUALS['space-grove']).highlights.map(
+                  (hl, idx) => (
+                    <div key={idx} className="flex items-start gap-2.5 min-w-0">
+                      <span className="mt-0.5 text-amber-300 shrink-0">
+                        {hl.icon === 'users' && <Users className="w-4 h-4" />}
+                        {hl.icon === 'music' && <Music className="w-4 h-4" />}
+                        {hl.icon === 'wave' && <AudioWaveform className="w-4 h-4" />}
+                        {hl.icon === 'star' && <Star className="w-4 h-4" />}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-white leading-tight">{hl.title}</p>
+                        <p className="text-[11px] text-white/55 leading-snug mt-0.5">{hl.detail}</p>
+                      </div>
+                    </div>
+                  ),
+                )}
+              </div>
+            </div>
+
+            {/* Duration Segmented Pills */}
+            <div className="flex items-center justify-between gap-3 pt-0.5">
+              <span className="text-xs font-medium text-white/85">Duration</span>
+              <div className="inline-flex items-center p-1 rounded-full bg-white/[0.05] border border-white/[0.08]">
+                {durationChoices.map((choice) => {
+                  const active = activeDuration === choice.value;
+                  return (
+                    <button
+                      key={choice.value}
+                      type="button"
+                      onClick={() => setDuration(choice.value)}
+                      className={`px-3.5 py-1 rounded-full text-xs transition-all ${
+                        active
+                          ? 'bg-[#F5E6D3] text-[#07070A] font-semibold shadow-sm'
+                          : 'text-white/60 hover:text-white'
+                      }`}
+                    >
+                      {choice.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Collapsible Note Accordion */}
+            <div className="rounded-[16px] bg-white/[0.02] border border-white/[0.08] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setNoteOpen((v) => !v)}
+                aria-expanded={noteOpen}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs text-white/65 hover:text-white transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-white/45" />
+                  <span>{scheduleNote ? scheduleNote : 'Add a note (optional)'}</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-white/45 transition-transform ${
+                    noteOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {noteOpen && (
+                <div className="px-3.5 pb-3 pt-1">
+                  <input
+                    type="text"
+                    value={scheduleNote}
+                    onChange={(e) => setScheduleNote(e.target.value)}
+                    placeholder="Preferred date, session timing, or special request..."
+                    className="w-full h-9 px-3 rounded-xl bg-black/40 border border-white/10 text-white text-xs focus:outline-none focus:border-white/30"
+                  />
+                </div>
+              )}
+            </div>
+
+            {error && <p className="text-xs text-rose-300 font-medium">{error}</p>}
+
+            {/* Total & Cream Pill CTA */}
+            <div className="border-t border-white/[0.08] pt-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-sm font-medium text-white/90 block">Total</span>
+                  <span className="text-[10.5px] text-white/45 block">Taxes included</span>
+                </div>
+                <span className="font-dot text-[28px] sm:text-[32px] leading-none text-white tabular-nums">
+                  {formatCurrencyINR(total)}
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full h-12 rounded-full bg-[#F5E6D3] text-[#07070A] font-semibold text-sm hover:bg-[#F8ECDC] transition-colors active:scale-[0.99] inline-flex items-center justify-center gap-2"
+              >
+                <span>Continue to Payment</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </form>
