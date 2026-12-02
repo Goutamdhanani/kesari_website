@@ -1,6 +1,6 @@
 import React from 'react';
 import { Gift } from 'lucide-react';
-import { GIFT_HAMPERS } from './GiftsHampersPage';
+import { GIFT_HAMPERS, openGiftWhatsApp } from './GiftsHampersPage';
 
 interface CustomGiftsStripSectionProps {
   onViewAll: () => void;
@@ -30,7 +30,8 @@ export const CustomGiftsStripSection: React.FC<CustomGiftsStripSectionProps> = (
           <button
             key={gift.id}
             type="button"
-            onClick={onViewAll}
+            onClick={() => openGiftWhatsApp(gift)}
+            aria-label={`Enquire on WhatsApp about ${gift.title}`}
             className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/8 cursor-pointer group bg-[#14161D] text-left"
           >
             <img

@@ -331,6 +331,37 @@ interface GiftsHampersPageProps {
   onBack: () => void;
 }
 
+export function openGiftWhatsApp(
+  item: GiftHamperItem,
+  extra?: {
+    quantityTier?: string;
+    brandingStyle?: string;
+    companyOrOccasion?: string;
+    customerName?: string;
+    customerPhone?: string;
+    notes?: string;
+  },
+) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const imageUrl = item.image.startsWith('http') ? item.image : `${origin}${item.image}`;
+  const lines = [
+    `Hi Kesari Studio! I'd like to enquire about this Customised Gift:`,
+    `*Product:* ${item.title}`,
+    `*Category:* ${item.category}`,
+    `*Details:* ${item.tagline}`,
+    `*Includes:* ${item.includes.join(', ')}`,
+    `*MOQ / Branding:* ${item.moqLabel}`,
+    extra?.quantityTier ? `*Quantity:* ${extra.quantityTier}` : '',
+    extra?.brandingStyle ? `*Branding:* ${extra.brandingStyle}` : '',
+    extra?.companyOrOccasion ? `*Company/Occasion:* ${extra.companyOrOccasion}` : '',
+    extra?.customerName ? `*Name:* ${extra.customerName}` : '',
+    extra?.customerPhone ? `*Phone:* ${extra.customerPhone}` : '',
+    extra?.notes ? `*Notes:* ${extra.notes}` : '',
+    `*Product Image:* ${imageUrl}`,
+  ].filter(Boolean);
+  window.open(KESARI_CONTACT.whatsappUrl(lines.join('\n')), '_blank');
+}
+
 export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) => {
   const [category, setCategory] = useState<GiftCategory>('All');
   const [heroIndex, setHeroIndex] = useState(0);
@@ -409,6 +440,14 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
         }),
       });
       setSubmittedCode(code);
+      openGiftWhatsApp(bookingItem, {
+        quantityTier,
+        brandingStyle,
+        companyOrOccasion,
+        customerName: cleanName,
+        customerPhone: customerPhone.trim(),
+        notes: notes.trim(),
+      });
     } catch {
       setFormError('Could not submit right now. Please try WhatsApp below.');
     } finally {
@@ -417,9 +456,14 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
   };
 
   const handleWhatsApp = () => {
-    const itemTitle = bookingItem?.title || 'Customised Gift Hamper';
-    const msg = `Hi Kesari Studio! I'd like to book/customise: *${itemTitle}*\nQuantity: ${quantityTier}\nBranding: ${brandingStyle}${companyOrOccasion ? `\nCompany/Occasion: ${companyOrOccasion}` : ''}${customerName ? `\nName: ${customerName}` : ''}${customerPhone ? `\nPhone: ${customerPhone}` : ''}${notes ? `\nNotes: ${notes}` : ''}`;
-    window.open(KESARI_CONTACT.whatsappUrl(msg), '_blank');
+    openGiftWhatsApp(bookingItem || GIFT_HAMPERS[0], {
+      quantityTier,
+      brandingStyle,
+      companyOrOccasion,
+      customerName,
+      customerPhone,
+      notes,
+    });
   };
 
   return (
