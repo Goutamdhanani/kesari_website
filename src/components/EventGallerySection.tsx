@@ -10,15 +10,26 @@ interface EventPhoto {
 }
 
 const EVENT_PHOTOS: EventPhoto[] = [
-  { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',       image: '/assets/gallery/kesari_slow_hour.jpg' },
-  { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',     image: '/assets/gallery/kesari_dowithlit.jpg' },
-  { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',     image: '/assets/gallery/kesari_live_vibe.jpg' },
-  { id: 'ev1', category: 'openmic',  title: 'Qala Open Mic & Poetry',         image: '/assets/gallery/kesari_ev_01.jpg' },
-  { id: 'ev2', category: 'music',    title: 'Acoustic Jam Room Evening',      image: '/assets/gallery/kesari_ev_03.jpg' },
-  { id: 'ev3', category: 'concert',  title: 'Live Band Showcase & Concert',   image: '/assets/gallery/kesari_ev_05.jpg' },
-  { id: 'ev4', category: 'openmic',  title: 'Spoken Word & Shayari Evening',  image: '/assets/gallery/kesari_ev_07.jpg' },
-  { id: 'ev5', category: 'workshop', title: 'Creative Music Masterclass',     image: '/assets/gallery/kesari_ev_08.jpg' },
-  { id: 'ev6', category: 'music',    title: 'Soulful Vocals in Acoustic Hall', image: '/assets/gallery/kesari_ev_13.jpg' },
+  { id: 'ev-m01', category: 'openmic',  title: 'Kesari Acoustic Stage Setup',      image: '/assets/gallery/kesari_moment_01.jpg' },
+  { id: 'ev-m02', category: 'concert',  title: 'Full House Live Concert Crowd',    image: '/assets/gallery/kesari_moment_02.jpg' },
+  { id: 'ev-m03', category: 'openmic',  title: 'Audience Moments & Smiles',        image: '/assets/gallery/kesari_moment_03.jpg' },
+  { id: 'ev-m04', category: 'concert',  title: 'Packed Evening Showtime',          image: '/assets/gallery/kesari_moment_04.jpg' },
+  { id: 'ev-m05', category: 'music',    title: 'Acoustic Trio & Tabla Jam',        image: '/assets/gallery/kesari_moment_05.jpg' },
+  { id: 'ev-m06', category: 'openmic',  title: 'Spotlight Vocal Performance',      image: '/assets/gallery/kesari_moment_06.jpg' },
+  { id: 'ev-m07', category: 'music',    title: 'Acoustic Guitar Session',          image: '/assets/gallery/kesari_moment_07.jpg' },
+  { id: 'ev-m08', category: 'concert',  title: 'Live Keys & Vocals Showcase',      image: '/assets/gallery/kesari_moment_08.jpg' },
+  { id: 'ev-m09', category: 'workshop', title: 'Classical Tabla Rhythm Set',       image: '/assets/gallery/kesari_moment_09.jpg' },
+  { id: 'ev-m10', category: 'music',    title: 'Candlelight Mehfil Acoustic Set',  image: '/assets/gallery/kesari_moment_10.jpg' },
+  { id: 'ev-m11', category: 'music',    title: 'Unplugged Guitar at Kesari',       image: '/assets/gallery/kesari_moment_11.jpg' },
+  { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',         image: '/assets/gallery/kesari_slow_hour.jpg' },
+  { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',       image: '/assets/gallery/kesari_dowithlit.jpg' },
+  { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',       image: '/assets/gallery/kesari_live_vibe.jpg' },
+  { id: 'ev1', category: 'openmic',  title: 'Qala Open Mic & Poetry',           image: '/assets/gallery/kesari_ev_01.jpg' },
+  { id: 'ev2', category: 'music',    title: 'Acoustic Jam Room Evening',        image: '/assets/gallery/kesari_ev_03.jpg' },
+  { id: 'ev3', category: 'concert',  title: 'Live Band Showcase & Concert',     image: '/assets/gallery/kesari_ev_05.jpg' },
+  { id: 'ev4', category: 'openmic',  title: 'Spoken Word & Shayari Evening',    image: '/assets/gallery/kesari_ev_07.jpg' },
+  { id: 'ev5', category: 'workshop', title: 'Creative Music Masterclass',       image: '/assets/gallery/kesari_ev_08.jpg' },
+  { id: 'ev6', category: 'music',    title: 'Soulful Vocals in Acoustic Hall',  image: '/assets/gallery/kesari_ev_13.jpg' },
 ];
 
 type CategoryFilter = 'all' | 'openmic' | 'music' | 'concert' | 'workshop';
