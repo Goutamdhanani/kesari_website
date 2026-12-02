@@ -30,12 +30,13 @@ const EVENT_FORMATS = [
   { id: 'Private Jam', label: 'Private Jam / Party', Icon: Disc3 },
 ];
 
-const CAPACITY_RANGES = ['8–15', '20–40', '40–60', 'Up to 75'];
+const CAPACITY_RANGES = ['Up to 20', 'Up to 35', 'Up to 120', 'Up to 150'];
 
 const STUDIO_ROOMS = [
-  { id: 'Main Studio Hall (40–60 Pax)', label: 'Main Studio Hall', meta: '40–60 Pax · Live Stage & Yamaha PA' },
-  { id: 'Acoustic Jam Room & Lounge (8–15 Pax)', label: 'Acoustic Jam Room & Lounge', meta: '8–15 Pax · Intimate Lounge' },
-  { id: 'Full Studio Private Buyout (Up to 75 Pax)', label: 'Full Studio Private Buyout', meta: 'Up to 75 Pax · Exclusive Access' },
+  { id: 'Grove Hall (120 Seating / 30 Dance)', label: 'Grove Hall', meta: 'From ₹1,000/hr · 120 Seating / 30 Dance · Live Stage' },
+  { id: 'Joy Hall (35 Seating)', label: 'Joy Hall', meta: 'From ₹1,500/hr · 35 Seating · Group Meetings & Workshops' },
+  { id: 'Café Area (Up to 20 Seating)', label: 'Café Area', meta: 'From ₹2,000/hr · Up to 20 Seating · Relaxed Café Ambience' },
+  { id: 'Full Kesari Studio – Private Buyout (Up to 150 Pax)', label: 'Full Kesari Studio – Private Buyout', meta: 'From ₹5,000/hr · Up to 150 Pax · Exclusive Studio Access' },
 ];
 
 export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
@@ -43,7 +44,7 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
   onSubmitInquiry,
 }) => {
   const [format, setFormat] = useState('Live Gig');
-  const [capacityRange, setCapacityRange] = useState('40–60');
+  const [capacityRange, setCapacityRange] = useState('Up to 120');
   const [venueRoom, setVenueRoom] = useState(STUDIO_ROOMS[0].id);
   const [dateAndConcept, setDateAndConcept] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +113,7 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
             Organise your event.
           </h3>
           <p className="text-xs text-white/55 mt-1">
-            Book our Acoustic Hall, Jam Lounge, or Full Studio with Yamaha PA &amp; sound engineer.
+            Book Grove Hall, Joy Hall, Café Area, or Full Kesari Studio with live stage &amp; sound system.
           </p>
         </div>
 

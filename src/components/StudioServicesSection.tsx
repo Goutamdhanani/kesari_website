@@ -33,7 +33,7 @@ const SERVICE_ROWS: Array<{
   {
     kind: 'space',
     title: 'Rent Out Studio Space',
-    subtitle: 'Acoustic Hall & Hi-Fi Lounge · From ₹800/h',
+    subtitle: 'Grove Hall, Joy Hall, Café Area & Full Studio · From ₹1,000/hr',
     Icon: Building2,
     accentBg: 'bg-[#3F8796]/30 text-[#8FE3F4]',
   },
@@ -64,7 +64,7 @@ export const StudioServicesSection: React.FC<StudioServicesSectionProps> = ({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#060B14]/90 via-[#060B14]/35 to-transparent" />
           <div className="absolute inset-x-3.5 bottom-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-white">Acoustic Jam Room &amp; Lounge</span>
+            <span className="text-xs font-semibold text-white">Grove Hall &amp; Joy Hall</span>
             <span className="text-[11px] font-medium text-white/80">
               Explore Spaces &gt;
             </span>
@@ -126,7 +126,7 @@ export const StudioServicesSection: React.FC<StudioServicesSectionProps> = ({
 
         <div className="relative z-10 flex items-center justify-between text-xs text-white/75">
           <span>Host at Kesari</span>
-          <span>Main Studio Hall</span>
+          <span>Grove Hall · Joy Hall · Café</span>
         </div>
 
         <div className="relative z-10 my-5">

@@ -50,8 +50,8 @@ const HEADER_COPY: Record<
   },
   space: {
     eyebrow: 'STUDIO SPACE RENTAL',
-    title: 'Book your acoustic room.',
-    subtitle: 'Main Hall, Jam Lounge & Full Studio · Koramangala.',
+    title: 'Book your studio space.',
+    subtitle: 'Grove Hall, Joy Hall, Café Area & Full Studio · Koramangala.',
     listLabel: 'CHOOSE YOUR SPACE',
     detailsLabel: 'SPACE HIGHLIGHTS',
   },
@@ -108,28 +108,18 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
         { value: 3, label: '3 days' },
       ];
     }
-    if (selectedOption.id === 'space-buyout') {
-      return [
-        { value: 1, label: 'Half-Day' },
-        { value: 2, label: 'Full Day' },
-      ];
-    }
     return [
       { value: 2, label: '2 hrs' },
       { value: 4, label: '4 hrs' },
       { value: 6, label: '6 hrs' },
     ];
-  }, [kind, selectedOption.id]);
+  }, [kind]);
 
-  // Keep duration valid when switching between buyout and hourly rooms
   const activeDuration = durationChoices.some((d) => d.value === duration)
     ? duration
     : durationChoices[0].value;
 
-  const total =
-    selectedOption.id === 'space-buyout' && activeDuration === 2
-      ? 14000
-      : selectedOption.rate * activeDuration;
+  const total = selectedOption.rate * activeDuration;
 
   const benefitItems = useMemo(() => {
     if (selectedOption.perks && selectedOption.perks.length > 0) {
