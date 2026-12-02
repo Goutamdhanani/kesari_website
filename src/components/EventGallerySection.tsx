@@ -15,10 +15,27 @@ const EVENT_PHOTOS: EventPhoto[] = [
   { id: 'ev-m03', category: 'openmic',  title: 'Audience Moments & Smiles',        image: '/assets/gallery/kesari_moment_03.jpg' },
   { id: 'ev-m04', category: 'concert',  title: 'Packed Evening Showtime',          image: '/assets/gallery/kesari_moment_04.jpg' },
   { id: 'ev-m05', category: 'music',    title: 'Acoustic Trio & Tabla Jam',        image: '/assets/gallery/kesari_moment_05.jpg' },
+  { id: 'ev-open1', category: 'openmic', title: 'Stand-Up & Open Mic Night',       image: '/assets/gallery/kesari_ev_openmic_new1.jpg' },
+  { id: 'ev-open2', category: 'openmic', title: 'Live Stage & Audience Evening',   image: '/assets/gallery/kesari_ev_openmic_new2.jpg' },
   { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',         image: '/assets/gallery/kesari_slow_hour.jpg' },
   { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',       image: '/assets/gallery/kesari_dowithlit.jpg' },
   { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',       image: '/assets/gallery/kesari_live_vibe.jpg' },
   { id: 'ev1', category: 'openmic',     title: 'Qala Open Mic & Poetry',           image: '/assets/gallery/kesari_ev_01.jpg' },
+];
+
+const EXTRA_EVENT_VIDEOS: Array<{
+  id: string;
+  category: CategoryFilter;
+  src: string;
+  poster: string;
+  label: string;
+}> = [
+  { id: 'ev-vid-651-01', category: 'openmic', src: '/assets/gallery/kesari_ev_651_01.mp4', poster: '/assets/gallery/kesari_ev_651_01_poster.jpg', label: 'Interactive Open Mic Crowd' },
+  { id: 'ev-vid-651-12', category: 'concert', src: '/assets/gallery/kesari_ev_651_12.mp4', poster: '/assets/gallery/kesari_ev_651_12_poster.jpg', label: 'Full House Live Show Crowd' },
+  { id: 'ev-vid-651-15', category: 'music',   src: '/assets/gallery/kesari_ev_651_15.mp4', poster: '/assets/gallery/kesari_ev_651_15_poster.jpg', label: 'Floor Acoustic & Bhajan Mehfil' },
+  { id: 'ev-vid-724-03', category: 'concert', src: '/assets/gallery/kesari_ev_724_03.mp4', poster: '/assets/gallery/kesari_ev_724_03_poster.jpg', label: 'Hip Hop Cypher Crowd Energy' },
+  { id: 'ev-vid-724-04', category: 'concert', src: '/assets/gallery/kesari_ev_724_04.mp4', poster: '/assets/gallery/kesari_ev_724_04_poster.jpg', label: 'Wild Stone Cypher Showcase' },
+  { id: 'ev-vid-724-05', category: 'openmic', src: '/assets/gallery/kesari_ev_724_05.mp4', poster: '/assets/gallery/kesari_ev_724_05_poster.jpg', label: 'Cypher Stage & Artist Spotlight' },
 ];
 
 const STUDIO_LIVE_CLIP = {
@@ -359,6 +376,41 @@ export const EventGallerySection: React.FC = () => {
                   </span>
                 </div>
               </motion.button>
+            );
+          })}
+
+          {EXTRA_EVENT_VIDEOS.filter(
+            (v) => activeCategory === 'all' || v.category === activeCategory,
+          ).map((vid) => {
+            const isPlaying = playingId === vid.id;
+            return (
+              <button
+                key={vid.id}
+                type="button"
+                onClick={() => toggleVideoPlay(vid.id)}
+                aria-label={isPlaying ? `Pause ${vid.label}` : `Play ${vid.label}`}
+                className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/12 cursor-pointer group bg-black text-left"
+              >
+                <video
+                  ref={(el) => {
+                    videoRefs.current[vid.id] = el;
+                  }}
+                  src={vid.src}
+                  poster={vid.poster}
+                  playsInline
+                  loop
+                  preload="metadata"
+                  onEnded={() => setPlayingId((cur) => (cur === vid.id ? null : cur))}
+                  className="w-full h-full object-cover"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
+                <span className="pointer-events-none absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
+                  {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
+                </span>
+                <span className="pointer-events-none absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-white truncate">
+                  {vid.label}
+                </span>
+              </button>
             );
           })}
         </div>

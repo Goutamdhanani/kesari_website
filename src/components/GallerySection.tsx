@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Maximize2, ChevronLeft, ChevronRight, X, Camera } from 'lucide-react';
+import { Maximize2, ChevronLeft, ChevronRight, X, Camera, Play, Pause } from 'lucide-react';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface VenuePhoto {
@@ -9,6 +9,7 @@ interface VenuePhoto {
   area: 'all' | 'main-hall' | 'joy-hall' | 'cafe';
   title: string;
   image: string;
+  video?: string;
 }
 
 // ── Data ───────────────────────────────────────────────────────────────────
@@ -48,6 +49,19 @@ const VENUE_PHOTOS: VenuePhoto[] = [
   { id: 'v33', area: 'cafe',      title: 'Café Dining & Counter Area',  image: '/assets/venue/kesari_venue_18.jpg' },
   { id: 'v34', area: 'main-hall', title: 'Dance Mirror & Graffiti Wall', image: '/assets/venue/kesari_venue_19.jpg' },
   { id: 'v35', area: 'main-hall', title: 'Arched Dance Studio Mirrors', image: '/assets/venue/kesari_venue_20.jpg' },
+  { id: 'v36', area: 'cafe',      title: 'Kesari Café Lounge & Cushion', image: '/assets/venue/kesari_venue_cafe_cushion.jpg' },
+  { id: 'v37', area: 'joy-hall',  title: 'Kesari Branded Mic & Joy Hall', image: '/assets/venue/kesari_venue_mic_joy.jpg' },
+  { id: 'vv1',  area: 'main-hall', title: 'Candlelight Floor Setup',      image: '/assets/venue/kesari_v_651_02_poster.jpg', video: '/assets/venue/kesari_v_651_02.mp4' },
+  { id: 'vv2',  area: 'cafe',      title: 'Kesari Chaska Café Counter',   image: '/assets/venue/kesari_v_651_03_poster.jpg', video: '/assets/venue/kesari_v_651_03.mp4' },
+  { id: 'vv3',  area: 'joy-hall',  title: 'Joy Hall Lounge Walkthrough',  image: '/assets/venue/kesari_v_651_04_poster.jpg', video: '/assets/venue/kesari_v_651_04.mp4' },
+  { id: 'vv4',  area: 'joy-hall',  title: 'Joy Hall Seating & Glass',     image: '/assets/venue/kesari_v_651_06_poster.jpg', video: '/assets/venue/kesari_v_651_06.mp4' },
+  { id: 'vv5',  area: 'joy-hall',  title: 'Cozy Sofa & Beanbag Corner',   image: '/assets/venue/kesari_v_651_07_poster.jpg', video: '/assets/venue/kesari_v_651_07.mp4' },
+  { id: 'vv6',  area: 'cafe',      title: 'Café Dining & Warm Corner',    image: '/assets/venue/kesari_v_651_08_poster.jpg', video: '/assets/venue/kesari_v_651_08.mp4' },
+  { id: 'vv7',  area: 'main-hall', title: 'Main Hall Stage & Rows',       image: '/assets/venue/kesari_v_651_09_poster.jpg', video: '/assets/venue/kesari_v_651_09.mp4' },
+  { id: 'vv8',  area: 'main-hall', title: 'KESARI Illuminated Sign',      image: '/assets/venue/kesari_v_651_10_poster.jpg', video: '/assets/venue/kesari_v_651_10.mp4' },
+  { id: 'vv9',  area: 'main-hall', title: 'Main Hall Event Setup',        image: '/assets/venue/kesari_v_651_11_poster.jpg', video: '/assets/venue/kesari_v_651_11.mp4' },
+  { id: 'vv10', area: 'joy-hall',  title: 'Joy Hall Window Lounge',       image: '/assets/venue/kesari_v_651_13_poster.jpg', video: '/assets/venue/kesari_v_651_13.mp4' },
+  { id: 'vv11', area: 'joy-hall',  title: 'Joy Hall Sofa & Studio Wall',  image: '/assets/venue/kesari_v_651_14_poster.jpg', video: '/assets/venue/kesari_v_651_14.mp4' },
 ];
 
 type AreaFilter = 'all' | 'main-hall' | 'joy-hall' | 'cafe';
@@ -157,6 +171,23 @@ function Lightbox({
 export function GallerySection() {
   const [activeArea, setActiveArea] = useState<AreaFilter>('all');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+
+  const toggleVideoPlay = (id: string) => {
+    const target = videoRefs.current[id];
+    if (!target) return;
+    if (target.paused) {
+      Object.entries(videoRefs.current).forEach(([otherId, el]) => {
+        if (otherId !== id && el && !el.paused) el.pause();
+      });
+      void target.play();
+      setPlayingId(id);
+    } else {
+      target.pause();
+      setPlayingId(null);
+    }
+  };
 
   const filtered = activeArea === 'all'
     ? VENUE_PHOTOS
@@ -211,35 +242,70 @@ export function GallerySection() {
           ))}
         </div>
 
-        {/* Photo Strip */}
+        {/* Photo & Video Strip */}
         <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {filtered.map((photo, idx) => (
-            <motion.button
-              key={photo.id}
-              type="button"
-              className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/8 cursor-pointer group"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.04, duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
-              onClick={() => handleOpen(idx)}
-            >
-              <img
-                src={photo.image}
-                alt={photo.title}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"%3E%3Crect fill="%230A0B10" width="400" height="300"/%3E%3Ctext fill="%23ffffff20" font-family="sans-serif" font-size="14" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EPhoto%3C/text%3E%3C/svg%3E';
-                }}
-              />
-              {/* Hover overlay */}
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5">
-                <Maximize2 size={20} className="text-white" />
-                <span className="text-white text-[11px] font-medium text-center px-3 leading-tight">
-                  {photo.title}
-                </span>
-              </div>
-            </motion.button>
-          ))}
+          {filtered.map((photo, idx) => {
+            if (photo.video) {
+              const isPlaying = playingId === photo.id;
+              return (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() => toggleVideoPlay(photo.id)}
+                  aria-label={isPlaying ? `Pause ${photo.title}` : `Play ${photo.title}`}
+                  className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/12 cursor-pointer group bg-black text-left"
+                >
+                  <video
+                    ref={(el) => {
+                      videoRefs.current[photo.id] = el;
+                    }}
+                    src={photo.video}
+                    poster={photo.image}
+                    playsInline
+                    loop
+                    preload="metadata"
+                    onEnded={() => setPlayingId((cur) => (cur === photo.id ? null : cur))}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
+                  <span className="pointer-events-none absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
+                    {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
+                  </span>
+                  <span className="pointer-events-none absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-white truncate">
+                    {photo.title}
+                  </span>
+                </button>
+              );
+            }
+
+            return (
+              <motion.button
+                key={photo.id}
+                type="button"
+                className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/8 cursor-pointer group"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.04, duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
+                onClick={() => handleOpen(idx)}
+              >
+                <img
+                  src={photo.image}
+                  alt={photo.title}
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"%3E%3Crect fill="%230A0B10" width="400" height="300"/%3E%3Ctext fill="%23ffffff20" font-family="sans-serif" font-size="14" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EPhoto%3C/text%3E%3C/svg%3E';
+                  }}
+                />
+                {/* Hover overlay */}
+                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5">
+                  <Maximize2 size={20} className="text-white" />
+                  <span className="text-white text-[11px] font-medium text-center px-3 leading-tight">
+                    {photo.title}
+                  </span>
+                </div>
+              </motion.button>
+            );
+          })}
         </div>
       </section>
 
