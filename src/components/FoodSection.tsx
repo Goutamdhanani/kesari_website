@@ -32,6 +32,39 @@ import {
 
 export type { MenuCategoryId, MenuItem };
 export const ALL_ITEMS = DEFAULT_CAFE_MENU;
+function getCafeItemImage(item: MenuItem): string {
+  const n = item.name.toLowerCase();
+  if (n.includes('peri peri') || n.includes('peri-peri')) return '/assets/cafe/peri-fries.png';
+  if (n.includes('fries') || n.includes('potato bites')) return '/assets/cafe/fries.png';
+  if (n.includes('cheese maggi')) return '/assets/cafe/cheese-maggi.png';
+  if (n.includes('maggi')) return '/assets/cafe/maggi.png';
+  if (n.includes('red sauce')) return '/assets/cafe/red-pasta.png';
+  if (n.includes('pasta') || n.includes('mac n cheese') || n.includes('macaroni')) return '/assets/cafe/pasta.png';
+  if (n.includes('nachos') || n.includes('chaat')) return '/assets/cafe/nachos.png';
+  if (n.includes('pizza toast')) return '/assets/cafe/pizza-toast.png';
+  if (n.includes('sandwich') || n.includes('toast') || n.includes('bread')) return '/assets/cafe/sandwich.png';
+  if (n.includes('pav bhaji')) return '/assets/cafe/pav-bhaji.png';
+  if (n.includes('bun')) return '/assets/cafe/bun.png';
+  if (n.includes('popcorn')) return '/assets/cafe/popcorn.png';
+  if (n.includes('pudina') || n.includes('lemon honey')) return '/assets/cafe/green-tea.png';
+  if (n.includes('tea') || n.includes('chai') || n.includes('boost')) return '/assets/cafe/chai.png';
+  if (n.includes('coffee') || n.includes('latte')) return '/assets/cafe/coffee.png';
+  if (n.includes('glass soft drink')) return '/assets/cafe/coke-glass.png';
+  if (n.includes('plastic soft drink')) return '/assets/cafe/coke-plastic.png';
+  if (n.includes('diet coke')) return '/assets/cafe/diet-coke.png';
+  if (n.includes('thumbs up')) return '/assets/cafe/thumbs-up.png';
+  if (n.includes('coca-cola') || n.includes('coke')) return '/assets/cafe/coca-cola.png';
+  if (n.includes('fanta')) return '/assets/cafe/fanta.png';
+  if (n.includes('monster') || n.includes('predator') || n.includes('schweppes')) return '/assets/cafe/monster.png';
+  if (n.includes('dosa')) return '/assets/cafe/dosa.png';
+  if (n.includes('rice')) return '/assets/cafe/rice.png';
+  if (n.includes('chilla') || n.includes('paratha')) return '/assets/cafe/chilla.png';
+  if (n.includes('soup')) return '/assets/cafe/soup.png';
+  if (item.categoryId === 'hot-beverages') return '/assets/cafe/chai.png';
+  if (item.categoryId === 'cold-beverages') return '/assets/cafe/coca-cola.png';
+  return '/assets/cafe/pasta.png';
+}
+
 export const CAFE_MENU_ITEMS = DEFAULT_CAFE_MENU;
 const CAFE_WHATSAPP_NUMBER = '917795777263'; // Target: 77957 77263
 
@@ -209,8 +242,77 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
 
   const renderCard = (item: MenuItem, index: number, gridMode = false) => {
     const qty = cart[item.id] || 0;
-    const isBeverage =
-      item.categoryId === 'hot-beverages' || item.categoryId === 'cold-beverages';
+    const imgSrc = getCafeItemImage(item);
+
+    if (gridMode) {
+      return (
+        <motion.div
+          key={item.id}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: Math.min(index * 0.012, 0.16), duration: 0.2 }}
+          className={`w-full rounded-[16px] bg-[#0B0C10]/90 border px-3 py-2.5 flex items-center gap-3 transition-colors ${
+            qty > 0
+              ? 'border-[#D8FF48]/55 bg-[#10130B]'
+              : 'border-white/10 hover:border-white/25'
+          }`}
+        >
+          <div className="w-16 h-16 sm:w-[68px] sm:h-[68px] rounded-xl bg-white/[0.04] border border-white/8 overflow-hidden shrink-0 flex items-center justify-center p-1">
+            <img
+              src={imgSrc}
+              alt={item.name}
+              loading="lazy"
+              className="w-full h-full object-contain"
+            />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[13px] sm:text-sm font-semibold text-white leading-snug line-clamp-2">
+              {item.name}
+            </h3>
+            <div className="mt-1 text-sm sm:text-[15px] font-bold text-white tabular-nums">
+              ₹{item.price}
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            {qty === 0 ? (
+              <button
+                type="button"
+                onClick={() => updateQuantity(item.id, 1)}
+                aria-label={`Add ${item.name} to order`}
+                className="h-8 px-3.5 rounded-full inline-flex items-center gap-1 text-xs font-semibold bg-white/[0.06] hover:bg-white hover:text-[#07070A] text-white/90 border border-white/15 active:scale-95 transition-all"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Add</span>
+              </button>
+            ) : (
+              <div className="h-8 px-2 rounded-full flex items-center gap-1.5 bg-[#D8FF48]/15 border border-[#D8FF48]/50 text-white">
+                <button
+                  type="button"
+                  onClick={() => updateQuantity(item.id, -1)}
+                  className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-white/20 text-[#D8FF48] active:scale-90 transition-transform"
+                  aria-label={`Decrease quantity of ${item.name}`}
+                >
+                  <Minus className="w-2.5 h-2.5 stroke-[2.5]" />
+                </button>
+                <span className="text-xs font-bold tabular-nums min-w-[14px] text-center text-white">
+                  {qty}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updateQuantity(item.id, 1)}
+                  className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-white/20 text-[#D8FF48] active:scale-90 transition-transform"
+                  aria-label={`Increase quantity of ${item.name}`}
+                >
+                  <Plus className="w-2.5 h-2.5 stroke-[2.5]" />
+                </button>
+              </div>
+            )}
+          </div>
+        </motion.div>
+      );
+    }
 
     return (
       <motion.div
@@ -218,95 +320,52 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: Math.min(index * 0.015, 0.2), duration: 0.22, ease: [0.19, 1, 0.22, 1] }}
-        className={`${
-          gridMode
-            ? 'w-full min-h-[140px]'
-            : 'shrink-0 w-[190px] sm:w-[210px] h-[155px] snap-start'
-        } rounded-[22px] sm:rounded-[26px] bg-[#0A0B10]/80 border backdrop-blur-md p-4 flex flex-col justify-between group transition-all relative overflow-hidden ${
-          qty > 0 ? 'border-[#22C55E]/50 bg-[#0C120E]/90' : 'border-white/8 hover:border-white/20'
+        className={`shrink-0 w-[235px] sm:w-[255px] snap-start rounded-[20px] bg-[#0B0C10]/90 border p-3 flex items-center gap-3 transition-all ${
+          qty > 0 ? 'border-[#D8FF48]/55 bg-[#10130B]' : 'border-white/10 hover:border-white/25'
         }`}
       >
-        {/* Apple-style atmospheric backlight */}
-        <div
-          className="absolute -top-6 -right-6 w-20 h-20 rounded-full pointer-events-none blur-xl opacity-30 group-hover:opacity-60 transition-opacity"
-          style={{
-            background: isBeverage ? 'rgba(56, 189, 248, 0.35)' : 'rgba(251, 191, 36, 0.35)',
-          }}
-        />
-
-        {/* Top: Category badge & item tag */}
-        <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span
-              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
-                isBeverage
-                  ? 'bg-sky-500/15 text-sky-400 border border-sky-500/25'
-                  : 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
-              }`}
-            >
-              {isBeverage ? <Coffee className="w-3 h-3" /> : <UtensilsCrossed className="w-3 h-3" />}
-            </span>
-            <span className="text-[10px] uppercase font-semibold tracking-wider text-white/45">
-              {item.category}
-            </span>
-          </div>
-
-          {item.badge && (
-            <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-white/6 text-white/70 border border-white/10">
-              {item.badge}
-            </span>
-          )}
+        <div className="w-14 h-14 rounded-xl bg-white/[0.04] border border-white/8 overflow-hidden shrink-0 flex items-center justify-center p-1">
+          <img src={imgSrc} alt={item.name} loading="lazy" className="w-full h-full object-contain" />
         </div>
 
-        {/* Middle: Clean Item Name */}
-        <div className="relative z-10 my-1">
-          <h3 className="text-xs sm:text-[13.5px] font-bold text-white group-hover:text-white transition-colors leading-snug line-clamp-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-xs font-semibold text-white leading-snug line-clamp-2">
             {item.name}
           </h3>
-        </div>
-
-        {/* Bottom: Price & Add / Quantity Controls */}
-        <div className="relative z-10 pt-2 border-t border-white/6 flex items-center justify-between">
-          <div className="flex items-baseline gap-0.5">
-            <span className="text-xs text-white/50 font-normal">₹</span>
-            <span className="text-sm sm:text-base font-bold text-white tabular-nums tracking-tight">
-              {item.price}
-            </span>
-          </div>
-
-          {qty === 0 ? (
-            <button
-              type="button"
-              onClick={() => updateQuantity(item.id, 1)}
-              aria-label={`Add ${item.name} to order`}
-              className="h-8 px-3 rounded-full flex items-center gap-1 text-[11px] font-semibold bg-white/8 hover:bg-white/16 text-white/90 hover:text-white border border-white/10 active:scale-95 transition-all"
-            >
-              <Plus className="w-3 h-3" />
-              <span>Add</span>
-            </button>
-          ) : (
-            <div className="h-8 px-2 rounded-full flex items-center gap-2 bg-[#22C55E]/15 border border-[#22C55E]/50 text-white shadow-[0_0_12px_rgba(34,197,94,0.3)]">
-              <button
-                type="button"
-                onClick={() => updateQuantity(item.id, -1)}
-                className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-white/20 text-[#22C55E] active:scale-90 transition-transform"
-                aria-label={`Decrease quantity of ${item.name}`}
-              >
-                <Minus className="w-2.5 h-2.5 stroke-[2.5]" />
-              </button>
-              <span className="text-xs font-bold tabular-nums min-w-[12px] text-center text-white">
-                {qty}
-              </span>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span className="text-sm font-bold text-white tabular-nums">₹{item.price}</span>
+            {qty === 0 ? (
               <button
                 type="button"
                 onClick={() => updateQuantity(item.id, 1)}
-                className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-white/20 text-[#22C55E] active:scale-90 transition-transform"
-                aria-label={`Increase quantity of ${item.name}`}
+                aria-label={`Add ${item.name} to order`}
+                className="h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[11px] font-semibold bg-white/[0.07] hover:bg-white hover:text-[#07070A] text-white border border-white/15 transition-all"
               >
-                <Plus className="w-2.5 h-2.5 stroke-[2.5]" />
+                <Plus className="w-3 h-3" />
+                <span>Add</span>
               </button>
-            </div>
-          )}
+            ) : (
+              <div className="h-7 px-1.5 rounded-full flex items-center gap-1.5 bg-[#D8FF48]/15 border border-[#D8FF48]/50">
+                <button
+                  type="button"
+                  onClick={() => updateQuantity(item.id, -1)}
+                  className="w-4 h-4 rounded-full flex items-center justify-center text-[#D8FF48]"
+                  aria-label={`Decrease quantity of ${item.name}`}
+                >
+                  <Minus className="w-2.5 h-2.5" />
+                </button>
+                <span className="text-[11px] font-bold text-white tabular-nums">{qty}</span>
+                <button
+                  type="button"
+                  onClick={() => updateQuantity(item.id, 1)}
+                  className="w-4 h-4 rounded-full flex items-center justify-center text-[#D8FF48]"
+                  aria-label={`Increase quantity of ${item.name}`}
+                >
+                  <Plus className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </motion.div>
     );
@@ -315,23 +374,22 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
   return (
     <section id="kesari-cafe-section" aria-label="Cafe & Bites" className="space-y-4">
       {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <Coffee size={16} className="text-amber-400" />
-            <h2 className="text-base sm:text-lg font-semibold text-white">Cafe &amp; Bites</h2>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-500/15 text-green-400 border border-green-500/30">
-              WhatsApp Order Active
-            </span>
+      {compact ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Coffee size={16} className="text-amber-400" />
+              <h2 className="text-base sm:text-lg font-semibold text-white">Kesari Café</h2>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-500/15 text-green-400 border border-green-500/30">
+                WhatsApp Order Active
+              </span>
+            </div>
+            <p className="text-xs text-white/50 pl-6">
+              Koramangala · Order via WhatsApp
+            </p>
           </div>
-          <p className="text-xs text-white/50 pl-6">
-            Fresh kitchen bites &amp; brewed beverages • Instant WhatsApp order to 77957 77263
-          </p>
-        </div>
 
-        {/* Filter Pills or Compact Full-Menu CTA */}
-        {compact ? (
-          onViewFullMenu && (
+          {onViewFullMenu && (
             <button
               type="button"
               onClick={onViewFullMenu}
@@ -339,53 +397,61 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
             >
               Full Menu ({activeItems.length}) &rarr;
             </button>
-          )
-        ) : (
-          <div className="space-y-3 w-full">
-            <div className="relative max-w-md">
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4 pb-2 border-b border-white/10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                Kesari Café
+              </h2>
+              <p className="text-xs text-white/50 mt-0.5">
+                Koramangala · Order via WhatsApp
+              </p>
+            </div>
+
+            <div className="relative w-full sm:w-72">
               <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-3 pointer-events-none" />
               <input
                 type="search"
                 value={menuSearch}
                 onChange={(e) => setMenuSearch(e.target.value)}
-                placeholder="Search coffee, dosa, pasta, soup..."
-                className="w-full h-10 pl-10 pr-4 rounded-full bg-white/6 border border-white/12 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#D8FF48]"
+                placeholder="Search the menu"
+                className="w-full h-10 pl-10 pr-4 rounded-xl bg-white/[0.05] border border-white/12 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-white/35"
               />
             </div>
+          </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <button
+              type="button"
+              onClick={() => setFilter('all')}
+              className={`shrink-0 h-8 px-3.5 rounded-full text-xs font-medium transition-all ${
+                filter === 'all'
+                  ? 'bg-white text-[#07070A] font-semibold'
+                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+              }`}
+            >
+              All
+            </button>
+            {MENU_CATEGORIES.map((cat) => (
               <button
+                key={cat.id}
                 type="button"
-                onClick={() => setFilter('all')}
-                className={`shrink-0 min-h-[34px] px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                  filter === 'all'
-                    ? 'bg-white text-black font-semibold'
-                    : 'bg-white/6 text-white/60 hover:text-white border border-white/8'
+                onClick={() => setFilter(cat.id)}
+                className={`shrink-0 h-8 px-3.5 rounded-full text-xs font-medium transition-all ${
+                  filter === cat.id
+                    ? 'bg-white text-[#07070A] font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
-                All ({activeItems.length})
+                {cat.shortLabel}
               </button>
-              {MENU_CATEGORIES.map((cat) => {
-                const count = activeItems.filter((i) => i.categoryId === cat.id).length;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setFilter(cat.id)}
-                    className={`shrink-0 min-h-[34px] px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                      filter === cat.id
-                        ? 'bg-white text-black font-semibold'
-                        : 'bg-white/6 text-white/60 hover:text-white border border-white/8'
-                    }`}
-                  >
-                    {cat.shortLabel} ({count})
-                  </button>
-                );
-              })}
-            </div>
+            ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Compact Home View (1 Snacks row + 1 Beverages row) OR Full 8-Category Menu Grid */}
       {compact ? (
