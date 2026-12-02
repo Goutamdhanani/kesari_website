@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic2, Music2, Sparkles, Wrench, Zap } from 'lucide-react';
+import { Laugh, Mic2, Music2, Sparkles, Wrench } from 'lucide-react';
 import { LineupType } from '../utils/studioLogic';
 
 interface StudioLineupBarProps {
@@ -13,7 +13,7 @@ const LINEUP_ITEMS: Array<{
   Icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'all', label: 'All', Icon: Sparkles },
-  { id: 'live-gigs', label: 'Live Gigs', Icon: Zap },
+  { id: 'comedy-show', label: 'Comedy Show', Icon: Laugh },
   { id: 'open-mic', label: 'Open Mic', Icon: Mic2 },
   { id: 'jam-sessions', label: 'Jam Sessions', Icon: Music2 },
   { id: 'workshops', label: 'Workshops', Icon: Wrench },

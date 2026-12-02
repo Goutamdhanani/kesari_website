@@ -1,5 +1,5 @@
 export type EventCategory = 'music' | 'nightlife' | 'culture';
-export type LineupType = 'all' | 'live-gigs' | 'open-mic' | 'jam-sessions' | 'workshops';
+export type LineupType = 'all' | 'comedy-show' | 'open-mic' | 'jam-sessions' | 'workshops';
 export type DateBucket = 'all' | 'tonight' | 'week' | 'past';
 export type GradientTheme = 'plum' | 'indigo' | 'cerulean' | 'ember';
 export type TicketTier = 'GA' | 'VIP' | 'Backstage';
@@ -440,7 +440,7 @@ export const INITIAL_EVENTS: StudioEvent[] = [
     title: 'AMOUR – A Yash Raj Films Instrumental Tribute',
     artistOrHost: 'Amour String Ensemble',
     category: 'nightlife',
-    lineup: 'live-gigs',
+    lineup: 'jam-sessions',
     dateBucket: 'week',
     theme: 'plum',
     venue: 'Kesari - The Memory Studio, Koramangala',
@@ -467,7 +467,7 @@ export const INITIAL_EVENTS: StudioEvent[] = [
     title: 'Maa Da Laadla by Parminder',
     artistOrHost: 'Amour String Quartet Live',
     category: 'music',
-    lineup: 'live-gigs',
+    lineup: 'comedy-show',
     dateBucket: 'tonight',
     theme: 'cerulean',
     venue: 'Kesari - The Memory Studio, Koramangala',
@@ -520,7 +520,7 @@ export const INITIAL_EVENTS: StudioEvent[] = [
     title: 'Rock Legends Reunion',
     artistOrHost: 'The Velvet Echoes',
     category: 'nightlife',
-    lineup: 'live-gigs',
+    lineup: 'jam-sessions',
     dateBucket: 'tonight',
     theme: 'plum',
     venue: 'Kesari - The Memory Studio, Koramangala',
@@ -604,7 +604,7 @@ export const INITIAL_EVENTS: StudioEvent[] = [
     title: 'Modular Synth & Ambient Night',
     artistOrHost: 'Klangwelt Collective',
     category: 'nightlife',
-    lineup: 'live-gigs',
+    lineup: 'jam-sessions',
     dateBucket: 'week',
     theme: 'cerulean',
     venue: 'Kesari - The Memory Studio, Koramangala',
@@ -632,7 +632,7 @@ export const INITIAL_EVENTS: StudioEvent[] = [
     title: 'Stand-Up Comedy & Storytelling Night',
     artistOrHost: 'Bangalore Comedy Collective Live',
     category: 'culture',
-    lineup: 'open-mic',
+    lineup: 'comedy-show',
     dateBucket: 'tonight',
     theme: 'ember',
     venue: 'Kesari - The Memory Studio, Koramangala',
@@ -684,7 +684,7 @@ export const INITIAL_EVENTS: StudioEvent[] = [
     title: 'Monolith AV Live',
     artistOrHost: 'Kora & Vektor',
     category: 'nightlife',
-    lineup: 'live-gigs',
+    lineup: 'workshops',
     dateBucket: 'tonight',
     theme: 'plum',
     venue: 'Main Studio Hall · Kesari',
@@ -973,7 +973,7 @@ export function createStudioEvent(
     title,
     artistOrHost: input.artistOrHost.trim() || 'Kesari Resident Artist',
     category: input.category,
-    lineup: input.lineup ?? 'live-gigs',
+    lineup: input.lineup ?? 'open-mic',
     dateBucket: 'week',
     theme: input.theme,
     venue,
@@ -1084,7 +1084,7 @@ export function parseFydoHTMLOrUrl(input: string) {
     city: 'Bangalore',
     category: 'nightlife' as EventCategory,
     theme: 'plum' as GradientTheme,
-    lineup: 'live-gigs' as Exclude<LineupType, 'all'>,
+    lineup: 'open-mic' as Exclude<LineupType, 'all'>,
     capacity: 40,
     tiers: [
       { id: 'couple', name: 'Couple Entry Pass', price: 1800, perks: 'Entry for 2 guests to the live tribute session' },

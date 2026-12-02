@@ -6,38 +6,37 @@ import { Maximize2, ChevronLeft, ChevronRight, X, Camera } from 'lucide-react';
 // ── Types ──────────────────────────────────────────────────────────────────
 interface VenuePhoto {
   id: string;
-  area: 'all' | 'main-stage' | 'acoustic-lounge' | 'recording-studio' | 'cafe-terrace';
+  area: 'all' | 'main-hall' | 'joy-hall' | 'cafe';
   title: string;
   image: string;
 }
 
 // ── Data ───────────────────────────────────────────────────────────────────
 const VENUE_PHOTOS: VenuePhoto[] = [
-  { id: 'v1',  area: 'main-stage',       title: 'Main Stage & Hall',          image: '/assets/venue/IMG20260409211806.jpg' },
-  { id: 'v2',  area: 'acoustic-lounge',  title: 'Acoustic Lounge & Sofas',    image: '/assets/venue/IMG20260116215909(1).jpg' },
-  { id: 'v3',  area: 'recording-studio', title: 'Recording Studio',           image: '/assets/venue/IMG20260115200347.jpg' },
-  { id: 'v4',  area: 'cafe-terrace',     title: 'Cafe & Terrace Dining',      image: '/assets/venue/IMG20260117212705.jpg' },
-  { id: 'v5',  area: 'main-stage',       title: 'Main Stage Backline',        image: '/assets/venue/IMG-20260209-WA0041.jpg' },
-  { id: 'v6',  area: 'main-stage',       title: 'Main Stage Sound Rig',       image: '/assets/venue/kesari_main_stage_live.png' },
-  { id: 'v7',  area: 'acoustic-lounge',  title: 'Acoustic Lounge Armchairs',  image: '/assets/venue/IMG20260219184115.jpg' },
-  { id: 'v8',  area: 'acoustic-lounge',  title: 'Acoustic Lounge & Timber Den', image: '/assets/venue/IMG20260718173645.jpg' },
-  { id: 'v9',  area: 'recording-studio', title: 'Recording Studio Console',   image: '/assets/venue/IMG20260727002410.jpg' },
-  { id: 'v10', area: 'main-stage',       title: 'Audience Seating & Stage',   image: '/assets/venue/IMG20260727002158.jpg' },
-  { id: 'v11', area: 'cafe-terrace',     title: 'Studio Entrance & Foyer',    image: '/assets/venue/IMG20260811154834.jpg' },
-  { id: 'v12', area: 'acoustic-lounge',  title: 'Sunlit Reading Den',         image: '/assets/venue/IMG20260219175938.jpg' },
-  { id: 'v13', area: 'main-stage',       title: 'Floor Chamber',              image: '/assets/venue/IMG20260718173334.jpg' },
-  { id: 'v14', area: 'cafe-terrace',     title: 'Evening Cafe View',          image: '/assets/venue/IMG20260117203252 (1).jpg' },
-  { id: 'v15', area: 'main-stage',       title: 'Kesari Acoustic Stage Setup', image: '/assets/gallery/kesari_moment_01.jpg' },
+  { id: 'v1',  area: 'main-hall', title: 'Main Stage & Hall',          image: '/assets/venue/IMG20260409211806.jpg' },
+  { id: 'v2',  area: 'joy-hall',  title: 'Acoustic Lounge & Sofas',    image: '/assets/venue/IMG20260116215909(1).jpg' },
+  { id: 'v3',  area: 'main-hall', title: 'Recording Studio',           image: '/assets/venue/IMG20260115200347.jpg' },
+  { id: 'v4',  area: 'cafe',      title: 'Cafe & Terrace Dining',      image: '/assets/venue/IMG20260117212705.jpg' },
+  { id: 'v5',  area: 'main-hall', title: 'Main Stage Backline',        image: '/assets/venue/IMG-20260209-WA0041.jpg' },
+  { id: 'v6',  area: 'main-hall', title: 'Main Stage Sound Rig',       image: '/assets/venue/kesari_main_stage_live.png' },
+  { id: 'v7',  area: 'joy-hall',  title: 'Acoustic Lounge Armchairs',  image: '/assets/venue/IMG20260219184115.jpg' },
+  { id: 'v8',  area: 'joy-hall',  title: 'Acoustic Lounge & Timber Den', image: '/assets/venue/IMG20260718173645.jpg' },
+  { id: 'v9',  area: 'main-hall', title: 'Recording Studio Console',   image: '/assets/venue/IMG20260727002410.jpg' },
+  { id: 'v10', area: 'main-hall', title: 'Audience Seating & Stage',   image: '/assets/venue/IMG20260727002158.jpg' },
+  { id: 'v11', area: 'cafe',      title: 'Studio Entrance & Foyer',    image: '/assets/venue/IMG20260811154834.jpg' },
+  { id: 'v12', area: 'joy-hall',  title: 'Sunlit Reading Den',         image: '/assets/venue/IMG20260219175938.jpg' },
+  { id: 'v13', area: 'main-hall', title: 'Floor Chamber',              image: '/assets/venue/IMG20260718173334.jpg' },
+  { id: 'v14', area: 'cafe',      title: 'Evening Cafe View',          image: '/assets/venue/IMG20260117203252 (1).jpg' },
+  { id: 'v15', area: 'main-hall', title: 'Kesari Acoustic Stage Setup', image: '/assets/gallery/kesari_moment_01.jpg' },
 ];
 
-type AreaFilter = 'all' | 'main-stage' | 'acoustic-lounge' | 'recording-studio' | 'cafe-terrace';
+type AreaFilter = 'all' | 'main-hall' | 'joy-hall' | 'cafe';
 
 const FILTERS: { key: AreaFilter; label: string }[] = [
-  { key: 'all',              label: 'All Spaces' },
-  { key: 'main-stage',       label: 'Main Stage' },
-  { key: 'acoustic-lounge',  label: 'Acoustic Lounge' },
-  { key: 'recording-studio', label: 'Recording Studio' },
-  { key: 'cafe-terrace',     label: 'Cafe & Terrace' },
+  { key: 'all',       label: 'All Spaces' },
+  { key: 'main-hall', label: 'Main Hall' },
+  { key: 'joy-hall',  label: 'Joy Hall' },
+  { key: 'cafe',      label: 'Cafe' },
 ];
 
 // ── Lightbox ───────────────────────────────────────────────────────────────

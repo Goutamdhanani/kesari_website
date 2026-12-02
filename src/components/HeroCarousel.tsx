@@ -23,6 +23,26 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
+  const safeIndex = events.length > 0 ? activeIndex % events.length : 0;
+
+  const goTo = (nextIdx: number, dir: 1 | -1) => {
+    if (events.length === 0) return;
+    setDirection(dir);
+    setActiveIndex((nextIdx + events.length) % events.length);
+  };
+
+  const handlePrev = () => goTo(safeIndex - 1, -1);
+  const handleNext = () => goTo(safeIndex + 1, 1);
+
+  // Subtle auto-rotation every 7 seconds when not hovered (always called before any early return)
+  useEffect(() => {
+    if (isPaused || events.length <= 1) return;
+    const interval = setInterval(() => {
+      goTo(safeIndex + 1, 1);
+    }, 7000);
+    return () => clearInterval(interval);
+  }, [safeIndex, isPaused, events.length]);
+
   if (events.length === 0) {
     if (isLoading) {
       return (
@@ -45,27 +65,9 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
     );
   }
 
-  const safeIndex = activeIndex % events.length;
   const activeEvent = events[safeIndex];
   const isSaved = savedIds.includes(activeEvent.id);
   const remaining = getRemainingSeats(activeEvent);
-
-  const goTo = (nextIdx: number, dir: 1 | -1) => {
-    setDirection(dir);
-    setActiveIndex((nextIdx + events.length) % events.length);
-  };
-
-  const handlePrev = () => goTo(safeIndex - 1, -1);
-  const handleNext = () => goTo(safeIndex + 1, 1);
-
-  // Subtle auto-rotation every 7 seconds when not hovered
-  useEffect(() => {
-    if (isPaused || events.length <= 1) return;
-    const interval = setInterval(() => {
-      goTo(safeIndex + 1, 1);
-    }, 7000);
-    return () => clearInterval(interval);
-  }, [safeIndex, isPaused, events.length]);
 
   // Touch Swipe Handlers for smooth mobile gestures
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -159,11 +161,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                     }}
                     aria-label={isSaved ? `Unsave ${activeEvent.title}` : `Save ${activeEvent.title}`}
                     aria-pressed={isSaved}
-                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${
-                      isSaved
-                        ? 'bg-white text-black border-white shadow-sm'
-                        : 'bg-[#141624]/80 hover:bg-[#1E2238] border-white/15 text-white/90 hover:text-white'
-                    }`}
+                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${isSaved
+                      ? 'bg-white text-black border-white shadow-sm'
+                      : 'bg-[#141624]/80 hover:bg-[#1E2238] border-white/15 text-white/90 hover:text-white'
+                      }`}
                   >
                     <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isSaved ? 'fill-current' : ''}`} />
                   </button>
@@ -271,11 +272,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               className="py-1 px-0.5 focus-visible:outline-none"
             >
               <span
-                className={`block h-1.5 rounded-full transition-all duration-300 ${
-                  active
-                    ? 'w-7 bg-white shadow-sm'
-                    : 'w-1.5 bg-white/25 hover:bg-white/45'
-                }`}
+                className={`block h-1.5 rounded-full transition-all duration-300 ${active
+                  ? 'w-7 bg-white shadow-sm'
+                  : 'w-1.5 bg-white/25 hover:bg-white/45'
+                  }`}
               />
             </button>
           );

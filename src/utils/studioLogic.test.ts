@@ -96,7 +96,7 @@ test('createStudioEvent validates required fields and prepends new event', () =>
     title: 'Obsidian Echoes',
     artistOrHost: 'Rohan Rao',
     category: 'music',
-    lineup: 'live-gigs',
+    lineup: 'comedy-show',
     theme: 'indigo',
     venue: 'Dome Atelier',
     city: 'Mumbai',

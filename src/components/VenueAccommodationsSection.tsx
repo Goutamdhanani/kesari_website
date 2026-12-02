@@ -1,6 +1,4 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { ChevronRight, X } from 'lucide-react';
+import React from 'react';
 
 interface Amenity {
   id: string;
@@ -157,12 +155,9 @@ const AMENITIES: Amenity[] = [
 ];
 
 export const VenueAccommodationsSection: React.FC = () => {
-  const [selectedAmenity, setSelectedAmenity] = useState<Amenity | null>(null);
-  const [showAllDrawer, setShowAllDrawer] = useState<boolean>(false);
-
   return (
     <section aria-label="Venue Amenities & Services" className="space-y-3.5">
-      {/* Header exactly matching user reference image */}
+      {/* Header */}
       <div className="flex items-center justify-between px-1">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2.5">
@@ -175,133 +170,22 @@ export const VenueAccommodationsSection: React.FC = () => {
             On-site facilities for artists, audiences &amp; hosts.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowAllDrawer((v) => !v)}
-          className="px-3 sm:px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-all active:scale-95 shrink-0 flex items-center gap-1"
-        >
-          <span>All On-Site</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
       </div>
 
-      {/* Row of 6 square icon tiles matching user reference image */}
-      <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-        {AMENITIES.map((item) => {
-          const isSelected = selectedAmenity?.id === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSelectedAmenity((curr) => (curr?.id === item.id ? null : item))}
-              aria-label={item.name}
-              className={`relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-[18px] sm:rounded-[22px] flex items-center justify-center transition-all duration-200 active:scale-95 ${
-                isSelected
-                  ? 'bg-white/12 border-white/30 scale-105'
-                  : 'bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-white/20'
-              }`}
-              style={{
-                boxShadow: isSelected ? `0 0 20px ${item.glow}` : undefined,
-              }}
-            >
-              {/* Colored icon */}
-              {item.renderIcon()}
-
-              {/* Active dot indicator */}
-              {isSelected && (
-                <span
-                  className="absolute bottom-1.5 w-1 h-1 rounded-full"
-                  style={{ background: item.color }}
-                />
-              )}
-            </button>
-          );
-        })}
+      {/* Row of 6 icon + short label tiles (no click-to-open description) */}
+      <div className="flex items-stretch gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+        {AMENITIES.map((item) => (
+          <div
+            key={item.id}
+            className="shrink-0 min-w-[96px] sm:min-w-[112px] px-3 py-3 rounded-[18px] sm:rounded-[20px] bg-white/[0.04] border border-white/10 flex flex-col items-center justify-center gap-2 text-center"
+          >
+            {item.renderIcon()}
+            <span className="text-[11px] font-medium text-white/85 leading-tight whitespace-nowrap">
+              {item.id === 'lift' ? 'Lift Access' : item.name}
+            </span>
+          </div>
+        ))}
       </div>
-
-      {/* Interactive Detail Drawer when clicking an amenity */}
-      <AnimatePresence>
-        {selectedAmenity && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, height: 0 }}
-            animate={{ opacity: 1, y: 0, height: 'auto' }}
-            exit={{ opacity: 0, y: -6, height: 0 }}
-            transition={{ duration: 0.22, ease: [0.19, 1, 0.22, 1] }}
-            className="overflow-hidden"
-          >
-            <div
-              className="rounded-[22px] p-4 bg-[#0A0B10]/90 border border-white/10 backdrop-blur-md flex items-center justify-between gap-3"
-              style={{
-                boxShadow: `0 8px 30px -10px ${selectedAmenity.glow}`,
-              }}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="w-10 h-10 rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 shrink-0"
-                  style={{ boxShadow: `0 0 12px ${selectedAmenity.glow}` }}
-                >
-                  {selectedAmenity.renderIcon()}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-white truncate">{selectedAmenity.name}</h3>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/8 text-white/60 border border-white/10">
-                      {selectedAmenity.tag}
-                    </span>
-                  </div>
-                  <p className="text-xs text-white/60 leading-snug mt-0.5">
-                    {selectedAmenity.description}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedAmenity(null)}
-                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white shrink-0"
-                aria-label="Close detail"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Expanded list modal or drawer if user clicks "All On-Site" */}
-      <AnimatePresence>
-        {showAllDrawer && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.25, ease: [0.19, 1, 0.22, 1] }}
-            className="overflow-hidden pt-1"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 p-4 rounded-[26px] bg-[#0A0B10]/95 border border-white/10 backdrop-blur-md">
-              {AMENITIES.map((amenity) => (
-                <div
-                  key={amenity.id}
-                  className="flex items-center gap-3 p-3 rounded-2xl bg-white/[0.03] border border-white/6"
-                >
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white/5 border border-white/8 shrink-0">
-                    {amenity.renderIcon()}
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-semibold text-white block truncate">
-                      {amenity.name}
-                    </span>
-                    <span className="text-[11px] text-white/55 block leading-tight truncate">
-                      {amenity.description}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </section>
   );
 };
