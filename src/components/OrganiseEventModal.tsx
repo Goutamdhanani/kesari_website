@@ -400,31 +400,6 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
               );
             })()}
 
-            {/* Expected Guests Segmented Pills */}
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-white/85">Guests</span>
-              <div className="inline-flex items-center p-1 rounded-full bg-white/[0.05] border border-white/[0.08]">
-                {allowedCapacityRanges.map((range) => {
-                  const active = capacityRange === range;
-                  return (
-                    <button
-                      key={range}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setCapacityRange(range)}
-                      className={`px-3 py-1 rounded-full text-[11px] transition-all ${
-                        active
-                          ? 'bg-white text-[#07070A] font-semibold shadow-sm'
-                          : 'text-white/60 hover:text-white'
-                      }`}
-                    >
-                      {range}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Preferred Date & Concept */}
             <div>
               <label

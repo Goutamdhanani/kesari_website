@@ -266,7 +266,7 @@ export const StudioPagesView: React.FC<StudioPagesViewProps> = ({
             <div className="space-y-3 border-t border-white/10 pt-4">
               {[
                 { title: 'Acoustic Precision', desc: 'Custom sound diffusion baffles and digital mixing console ensure pristine sound without harsh echo.' },
-                { title: 'Intimate Boutique Capacity', desc: '60–100 pax capacity ensures every seat feels up close and personal.' },
+                { title: 'Up to 150 Guests Easily', desc: 'Accommodates up to 150 guests comfortably across Grove Hall, Joy Hall & Café Area.' },
                 { title: 'Full Amenities On-Site', desc: 'Dedicated changing rooms, clean separate washrooms, in-house cafe, drinks, lift access, and gifting section.' },
                 { title: '4K Multi-Cam Capture', desc: 'Optional broadcast-grade video and audio recording so your event can be shared with the world.' },
                 { title: 'Prime Koramangala Location', desc: 'Conveniently located on 60 Feet Road, 5th Block, with easy access across Bangalore.' },
@@ -562,7 +562,7 @@ export const StudioPagesView: React.FC<StudioPagesViewProps> = ({
         const faqs = [
           {
             q: 'What is the venue capacity?',
-            a: 'Comfortably seats 60–80 guests theater style, and accommodates up to 100–120 in informal standing/networking formats.',
+            a: 'We can accommodate up to 150 guests easily across Grove Hall, Joy Hall, and Café Area.',
           },
           {
             q: 'What audio gear is included?',

@@ -203,9 +203,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   const [selectedId, setSelectedId] = useState(
     kind === 'membership' && allOptions[1] ? allOptions[1].id : allOptions[0].id,
   );
-  const [duration, setDuration] = useState<number>(
-    kind === 'membership' ? 1 : kind === 'gear' ? 1 : 2,
-  );
+  const [duration, setDuration] = useState<number>(1);
   const [noteOpen, setNoteOpen] = useState(false);
   const [scheduleNote, setScheduleNote] = useState('');
   const [showPayment, setShowPayment] = useState(false);
@@ -241,11 +239,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
         { value: 3, label: '3 days' },
       ];
     }
-    return [
-      { value: 2, label: '2 hrs' },
-      { value: 4, label: '4 hrs' },
-      { value: 6, label: '6 hrs' },
-    ];
+    return [{ value: 1, label: '1 hr' }];
   }, [kind]);
 
   const activeDuration = durationChoices.some((d) => d.value === duration)
@@ -1002,30 +996,6 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                     </div>
                   ),
                 )}
-              </div>
-            </div>
-
-            {/* Duration Segmented Pills */}
-            <div className="flex items-center justify-between gap-3 pt-0.5">
-              <span className="text-xs font-medium text-white/85">Duration</span>
-              <div className="inline-flex items-center p-1 rounded-full bg-white/[0.05] border border-white/[0.08]">
-                {durationChoices.map((choice) => {
-                  const active = activeDuration === choice.value;
-                  return (
-                    <button
-                      key={choice.value}
-                      type="button"
-                      onClick={() => setDuration(choice.value)}
-                      className={`px-3.5 py-1 rounded-full text-xs transition-all ${
-                        active
-                          ? 'bg-[#F5E6D3] text-[#07070A] font-semibold shadow-sm'
-                          : 'text-white/60 hover:text-white'
-                      }`}
-                    >
-                      {choice.label}
-                    </button>
-                  );
-                })}
               </div>
             </div>
 
