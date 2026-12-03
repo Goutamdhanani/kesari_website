@@ -35,6 +35,7 @@ import { StudioServicesSection } from './components/StudioServicesSection';
 import { GallerySection } from './components/GallerySection';
 import { EventGallerySection } from './components/EventGallerySection';
 import { CustomGiftsStripSection } from './components/CustomGiftsStripSection';
+import { LazySection } from './components/LazySection';
 import { VenueAccommodationsSection } from './components/VenueAccommodationsSection';
 import { FoodSection } from './components/FoodSection';
 import { MenuItem } from './data/cafeMenu';
@@ -985,48 +986,48 @@ export default function App() {
                 />
 
                 {/* Studio Services + Organise Your Event Bento */}
-                <div data-reveal className="will-animate">
+                <LazySection minHeight="220px">
                   <StudioServicesSection
                     bookingsCount={bookings.length}
                     onOpenService={(kind) => setActiveServiceKind(kind)}
                     onPlanEvent={() => setOrganiseOpen(true)}
                   />
-                </div>
+                </LazySection>
 
                 {/* Venue Accommodations & Amenities */}
-                <div data-reveal className="will-animate">
+                <LazySection minHeight="130px">
                   <VenueAccommodationsSection />
-                </div>
+                </LazySection>
 
                 {/* Venue Gallery ("The KESARI Experience") */}
-                <div data-reveal className="will-animate">
+                <LazySection minHeight="230px">
                   <GallerySection />
-                </div>
+                </LazySection>
 
                 {/* Event Gallery ("Memories are made here") */}
-                <div data-reveal className="will-animate">
+                <LazySection minHeight="230px">
                   <EventGallerySection />
-                </div>
+                </LazySection>
 
                 {/* Custom Gifts Strip */}
-                <div data-reveal className="will-animate">
+                <LazySection minHeight="190px">
                   <CustomGiftsStripSection onViewAll={() => handleSelectTab('gifts')} />
-                </div>
+                </LazySection>
 
                 {/* Food & Extras placeholder */}
-                <div data-reveal className="will-animate">
+                <LazySection minHeight="240px">
                   <FoodSection
                     compact
                     menuItems={cafeMenu}
                     events={events}
                     onViewFullMenu={() => handleSelectTab('menu')}
                   />
-                </div>
+                </LazySection>
 
                 {/* Contact Us */}
-                <div data-reveal className="will-animate">
+                <LazySection minHeight="180px">
                   <ContactSection />
-                </div>
+                </LazySection>
               </div>
             )}
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Maximize2, ChevronLeft, ChevronRight, X, Camera, Play, Pause } from 'lucide-react';
@@ -170,21 +170,9 @@ export function GallerySection() {
   const [activeArea, setActiveArea] = useState<AreaFilter>('all');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
   const toggleVideoPlay = (id: string) => {
-    const target = videoRefs.current[id];
-    if (!target) return;
-    if (target.paused) {
-      Object.entries(videoRefs.current).forEach(([otherId, el]) => {
-        if (otherId !== id && el && !el.paused) el.pause();
-      });
-      void target.play();
-      setPlayingId(id);
-    } else {
-      target.pause();
-      setPlayingId(null);
-    }
+    setPlayingId((curr) => (curr === id ? null : id));
   };
 
   const filtered = activeArea === 'all'
@@ -253,18 +241,25 @@ export function GallerySection() {
                   aria-label={isPlaying ? `Pause ${photo.title}` : `Play ${photo.title}`}
                   className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/12 cursor-pointer group bg-black text-left"
                 >
-                  <video
-                    ref={(el) => {
-                      videoRefs.current[photo.id] = el;
-                    }}
-                    src={photo.video}
-                    poster={photo.image}
-                    playsInline
-                    loop
-                    preload="metadata"
-                    onEnded={() => setPlayingId((cur) => (cur === photo.id ? null : cur))}
-                    className="w-full h-full object-cover"
-                  />
+                  {isPlaying ? (
+                    <video
+                      src={photo.video}
+                      poster={photo.image}
+                      autoPlay
+                      playsInline
+                      loop
+                      onEnded={() => setPlayingId((cur) => (cur === photo.id ? null : cur))}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={photo.image}
+                      alt={photo.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  )}
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
                   <span className="pointer-events-none absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
                     {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
@@ -289,6 +284,8 @@ export function GallerySection() {
                 <img
                   src={photo.image}
                   alt={photo.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"%3E%3Crect fill="%230A0B10" width="400" height="300"/%3E%3Ctext fill="%23ffffff20" font-family="sans-serif" font-size="14" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EPhoto%3C/text%3E%3C/svg%3E';

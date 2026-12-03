@@ -38,6 +38,7 @@ export const CustomGiftsStripSection: React.FC<CustomGiftsStripSectionProps> = (
               src={gift.image}
               alt={gift.title}
               loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center p-3">

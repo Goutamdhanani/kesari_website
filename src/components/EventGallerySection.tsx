@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Maximize2, ChevronLeft, ChevronRight, X, Sparkles, Play, Pause } from 'lucide-react';
@@ -180,21 +180,49 @@ export const EventGallerySection: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
   const toggleVideoPlay = (id: string) => {
-    const target = videoRefs.current[id];
-    if (!target) return;
-    if (target.paused) {
-      Object.entries(videoRefs.current).forEach(([otherId, el]) => {
-        if (otherId !== id && el && !el.paused) el.pause();
-      });
-      void target.play();
-      setPlayingId(id);
-    } else {
-      target.pause();
-      setPlayingId(null);
-    }
+    setPlayingId((curr) => (curr === id ? null : id));
+  };
+
+  const renderVideoCard = (vid: { id: string; src: string; poster: string; label: string }) => {
+    const isPlaying = playingId === vid.id;
+    return (
+      <button
+        key={vid.id}
+        type="button"
+        onClick={() => toggleVideoPlay(vid.id)}
+        aria-label={isPlaying ? `Pause ${vid.label}` : `Play ${vid.label}`}
+        className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/12 cursor-pointer group bg-black text-left"
+      >
+        {isPlaying ? (
+          <video
+            src={vid.src}
+            poster={vid.poster}
+            autoPlay
+            playsInline
+            loop
+            onEnded={() => setPlayingId((cur) => (cur === vid.id ? null : cur))}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <img
+            src={vid.poster}
+            alt={vid.label}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
+        <span className="pointer-events-none absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
+          {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
+        </span>
+        <span className="pointer-events-none absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-white truncate">
+          {vid.label}
+        </span>
+      </button>
+    );
   };
 
   const filtered =
@@ -263,38 +291,7 @@ export const EventGallerySection: React.FC = () => {
 
         {/* Photo & Video Strip: Studio Live Clip 1st, Group Jam Clip 2nd, first half of photos, Jamboree Live in middle, remaining photos & videos */}
         <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {[STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map((vid) => {
-            const isPlaying = playingId === vid.id;
-            return (
-              <button
-                key={vid.id}
-                type="button"
-                onClick={() => toggleVideoPlay(vid.id)}
-                aria-label={isPlaying ? `Pause ${vid.label}` : `Play ${vid.label}`}
-                className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/12 cursor-pointer group bg-black text-left"
-              >
-                <video
-                  ref={(el) => {
-                    videoRefs.current[vid.id] = el;
-                  }}
-                  src={vid.src}
-                  poster={vid.poster}
-                  playsInline
-                  loop
-                  preload="metadata"
-                  onEnded={() => setPlayingId((cur) => (cur === vid.id ? null : cur))}
-                  className="w-full h-full object-cover"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
-                <span className="pointer-events-none absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
-                  {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
-                </span>
-                <span className="pointer-events-none absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-white truncate">
-                  {vid.label}
-                </span>
-              </button>
-            );
-          })}
+          {[STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map(renderVideoCard)}
 
           {filtered.slice(0, Math.ceil(filtered.length / 2)).map((photo, idx) => (
             <motion.button
@@ -309,6 +306,8 @@ export const EventGallerySection: React.FC = () => {
               <img
                 src={photo.image}
                 alt={photo.title}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).src =
@@ -325,38 +324,7 @@ export const EventGallerySection: React.FC = () => {
             </motion.button>
           ))}
 
-          {[JAMBOREE_CLIP].map((vid) => {
-            const isPlaying = playingId === vid.id;
-            return (
-              <button
-                key={vid.id}
-                type="button"
-                onClick={() => toggleVideoPlay(vid.id)}
-                aria-label={isPlaying ? `Pause ${vid.label}` : `Play ${vid.label}`}
-                className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/12 cursor-pointer group bg-black text-left"
-              >
-                <video
-                  ref={(el) => {
-                    videoRefs.current[vid.id] = el;
-                  }}
-                  src={vid.src}
-                  poster={vid.poster}
-                  playsInline
-                  loop
-                  preload="metadata"
-                  onEnded={() => setPlayingId((cur) => (cur === vid.id ? null : cur))}
-                  className="w-full h-full object-cover"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
-                <span className="pointer-events-none absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
-                  {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
-                </span>
-                <span className="pointer-events-none absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-white truncate">
-                  {vid.label}
-                </span>
-              </button>
-            );
-          })}
+          {[JAMBOREE_CLIP].map(renderVideoCard)}
 
           {filtered.slice(Math.ceil(filtered.length / 2)).map((photo, offsetIdx) => {
             const idx = Math.ceil(filtered.length / 2) + offsetIdx;
@@ -373,6 +341,8 @@ export const EventGallerySection: React.FC = () => {
                 <img
                   src={photo.image}
                   alt={photo.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).src =
@@ -392,38 +362,7 @@ export const EventGallerySection: React.FC = () => {
 
           {EXTRA_EVENT_VIDEOS.filter(
             (v) => activeCategory === 'all' || v.category === activeCategory,
-          ).map((vid) => {
-            const isPlaying = playingId === vid.id;
-            return (
-              <button
-                key={vid.id}
-                type="button"
-                onClick={() => toggleVideoPlay(vid.id)}
-                aria-label={isPlaying ? `Pause ${vid.label}` : `Play ${vid.label}`}
-                className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/12 cursor-pointer group bg-black text-left"
-              >
-                <video
-                  ref={(el) => {
-                    videoRefs.current[vid.id] = el;
-                  }}
-                  src={vid.src}
-                  poster={vid.poster}
-                  playsInline
-                  loop
-                  preload="metadata"
-                  onEnded={() => setPlayingId((cur) => (cur === vid.id ? null : cur))}
-                  className="w-full h-full object-cover"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
-                <span className="pointer-events-none absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/25 flex items-center justify-center text-white">
-                  {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
-                </span>
-                <span className="pointer-events-none absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-white truncate">
-                  {vid.label}
-                </span>
-              </button>
-            );
-          })}
+          ).map(renderVideoCard)}
         </div>
       </section>
 

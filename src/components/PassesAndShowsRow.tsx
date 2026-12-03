@@ -271,8 +271,8 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
             </div>
           ) : (
             events.map((evt, index) => {
-            const remaining = getRemainingSeats(evt);
-            const isSaved = savedIds.includes(evt.id);
+              const remaining = getRemainingSeats(evt);
+              const isSaved = savedIds.includes(evt.id);
 
             return (
               <motion.article
@@ -284,85 +284,86 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                 onClick={() => onSelectEvent(evt)}
                 className={`group cursor-pointer relative w-[280px] sm:w-[310px] shrink-0 snap-start rounded-[22px] sm:rounded-[26px] overflow-hidden border bg-[#0B0C10] transition-all flex flex-col ${CARD_BORDER[evt.theme] || CARD_BORDER.plum}`}
               >
-                {/* Top 16:9 Full Poster (contained cleanly without top/bottom cropping) */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0B0C10] flex items-center justify-center">
+                {/* Top 16:9 Full Poster (no left/right cropping, no stretching, no empty bars) */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#121319]">
                   <img
                     src={evt.imageUrl}
                     alt={evt.title}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       e.currentTarget.onerror = null;
                       e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
                     }}
-                    className="w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-500"
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                   />
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/55 to-transparent" />
 
-                  {/* Top Quick Actions */}
-                  <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleSave(evt.id);
-                      }}
-                      aria-label={isSaved ? `Unsave ${evt.title}` : `Save ${evt.title}`}
-                      aria-pressed={isSaved}
-                      className={`w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${
-                        isSaved
+                    {/* Top Quick Actions */}
+                    <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleSave(evt.id);
+                        }}
+                        aria-label={isSaved ? `Unsave ${evt.title}` : `Save ${evt.title}`}
+                        aria-pressed={isSaved}
+                        className={`w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition-all ${isSaved
                           ? 'bg-white/25 border-white/50 text-white shadow-sm'
                           : 'bg-black/45 hover:bg-black/70 border-white/20 text-white/90 hover:text-white'
-                      }`}
-                    >
-                      <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
-                    </button>
+                          }`}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectEvent(evt);
-                      }}
-                      disabled={!evt.isLive || remaining === 0}
-                      aria-label={`Open tickets for ${evt.title}`}
-                      className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md hover:bg-white text-white/90 hover:text-[#07070A] border border-white/20 flex items-center justify-center transition-all disabled:opacity-40"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Bottom Clean Info Block */}
-                <div className="p-3.5 sm:p-4 text-left flex-1 flex flex-col justify-between">
-                  <div>
-                    <p className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-white/55">
-                      {evt.category.toUpperCase()} · {evt.dateLabel.toUpperCase()}
-                    </p>
-
-                    <h3 className="mt-1 text-[15px] sm:text-[16px] font-bold text-white tracking-tight leading-snug line-clamp-1 group-hover:text-white/95 transition-colors">
-                      {evt.title}
-                    </h3>
-
-                    <div className="mt-1 flex items-center gap-1.5 text-white/55">
-                      <MapPin className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                      <span className="text-[11.5px] font-medium truncate">
-                        {evt.city || evt.venue}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectEvent(evt);
+                        }}
+                        disabled={!evt.isLive || remaining === 0}
+                        aria-label={`Open tickets for ${evt.title}`}
+                        className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md hover:bg-white text-white/90 hover:text-[#07070A] border border-white/20 flex items-center justify-center transition-all disabled:opacity-40"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                      </button>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-white/10 text-xs">
-                    <span className="font-mono font-semibold text-white">
-                      ₹{Math.round(evt.basePrice).toLocaleString('en-IN')}
-                    </span>
-                    <span className="text-[11px] font-medium text-[#D8FF48] tabular-nums">
-                      {evt.isLive ? 'View Details' : 'Paused'}
-                    </span>
+                  {/* Bottom Clean Info Block */}
+                  <div className="p-3.5 sm:p-4 text-left flex-1 flex flex-col justify-between">
+                    <div>
+                      <p className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-white/55">
+                        {evt.category.toUpperCase()} · {evt.dateLabel.toUpperCase()}
+                      </p>
+
+                      <h3 className="mt-1 text-[15px] sm:text-[16px] font-bold text-white tracking-tight leading-snug line-clamp-1 group-hover:text-white/95 transition-colors">
+                        {evt.title}
+                      </h3>
+
+                      <div className="mt-1 flex items-center gap-1.5 text-white/55">
+                        <MapPin className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                        <span className="text-[11.5px] font-medium truncate">
+                          {evt.city || evt.venue}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-white/10 text-xs">
+                      <span className="font-mono font-semibold text-white">
+                        ₹{Math.round(evt.basePrice).toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-[11px] font-medium text-[#D8FF48] tabular-nums">
+                        {evt.isLive ? 'View Details' : 'Paused'}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </motion.article>
-            );
-          })
+                </motion.article>
+              );
+            })
           )}
         </div>
       </section>
@@ -402,15 +403,13 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                 transition={{ duration: 0.28, delay: Math.min(index * 0.03, 0.25) }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => (onBookUs ? onBookUs(item.title) : onViewAll())}
-                className={`cursor-pointer relative ${
-                  showAllExperiences
-                    ? 'w-full h-[250px]'
-                    : 'w-[235px] sm:w-[265px] h-[245px] sm:h-[268px] shrink-0 snap-start'
-                } rounded-[24px] sm:rounded-[28px] border transition-all overflow-hidden group ${
-                  hasBakedPosterText
+                className={`cursor-pointer relative ${showAllExperiences
+                  ? 'w-full h-[250px]'
+                  : 'w-[235px] sm:w-[265px] h-[245px] sm:h-[268px] shrink-0 snap-start'
+                  } rounded-[24px] sm:rounded-[28px] border transition-all overflow-hidden group ${hasBakedPosterText
                     ? 'border-white/20 hover:border-white/50'
                     : 'border-white/15 bg-[#0A0B10]/85 backdrop-blur-md hover:border-white/35 flex flex-col justify-between p-4 sm:p-5'
-                }`}
+                  }`}
                 style={{
                   boxShadow: `0 4px 22px -6px ${item.glow}`,
                 }}
@@ -422,7 +421,7 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                       alt={item.title}
                       loading="lazy"
                       decoding="async"
-                      className="w-full h-full object-contain bg-[#0A0B10] group-hover:scale-105 transition-transform duration-500 rounded-[24px] sm:rounded-[28px]"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-[24px] sm:rounded-[28px]"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-4 pointer-events-none">
                       <span className="text-[10px] text-white/70 uppercase tracking-wider font-semibold">
