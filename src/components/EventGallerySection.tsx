@@ -325,14 +325,22 @@ export const EventGallerySection: React.FC = () => {
           ))}
         </div>
 
-        {/* Photo & Video Strip: Videos at the start, followed by event photos */}
+        {/* Photo & Video Strip: 1st Studio Live Clip, 2nd Acoustic Duo Jam, 3rd Slow Hour Band Showcase, 4th Violin & Keys Duet, then mixed videos & photos */}
         {(() => {
-          const featuredIds = new Set(['ev-s29', 'ev-s21', 'ev-vid-651-01', 'ev-vid-724-03']);
+          const topPinnedIds = ['ev-s01', 'ev-s21', 'ev-s14'];
+          const topPinnedSet = new Set(topPinnedIds);
+
           const matchingVideos = EXTRA_EVENT_VIDEOS.filter(
             (v) => activeCategory === 'all' || v.category === activeCategory,
           );
-          const featuredStartVideos = matchingVideos.filter((v) => featuredIds.has(v.id));
-          const restVideos = matchingVideos.filter((v) => !featuredIds.has(v.id));
+          const pinnedTopVideos = topPinnedIds
+            .map((id) => matchingVideos.find((v) => v.id === id))
+            .filter((v): v is NonNullable<typeof v> => Boolean(v));
+
+          const remainingVideos = [
+            ...(activeCategory !== 'solo' ? [TOP2_JAM_CLIP, JAMBOREE_CLIP] : []),
+            ...matchingVideos.filter((v) => !topPinnedSet.has(v.id)),
+          ];
 
           const renderPhotoCard = (photo: EventPhoto, idx: number) => (
             <motion.button
@@ -364,17 +372,29 @@ export const EventGallerySection: React.FC = () => {
             </motion.button>
           );
 
+          // Mix remaining videos and photos evenly (interleaved in a varied 1-2 pattern)
+          const mixedNodes: React.ReactNode[] = [];
+          let vIdx = 0;
+          let pIdx = 0;
+          let step = 0;
+          while (vIdx < remainingVideos.length || pIdx < filtered.length) {
+            const takePhotos = step % 2 === 0 ? 1 : 2;
+            for (let k = 0; k < takePhotos && pIdx < filtered.length; k++) {
+              mixedNodes.push(renderPhotoCard(filtered[pIdx], pIdx));
+              pIdx++;
+            }
+            if (vIdx < remainingVideos.length) {
+              mixedNodes.push(renderVideoCard(remainingVideos[vIdx]));
+              vIdx++;
+            }
+            step++;
+          }
+
           return (
             <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-              {activeCategory !== 'solo' && [STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map(renderVideoCard)}
-
-              {featuredStartVideos.map(renderVideoCard)}
-
-              {activeCategory !== 'solo' && [JAMBOREE_CLIP].map(renderVideoCard)}
-
-              {restVideos.map(renderVideoCard)}
-
-              {filtered.map((photo, idx) => renderPhotoCard(photo, idx))}
+              {activeCategory !== 'solo' && renderVideoCard(STUDIO_LIVE_CLIP)}
+              {pinnedTopVideos.map(renderVideoCard)}
+              {mixedNodes}
             </div>
           );
         })()}
