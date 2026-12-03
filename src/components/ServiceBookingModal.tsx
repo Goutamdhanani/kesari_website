@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PaymentInterface } from './PaymentInterface';
+import { SpaceGalleryArea, SpaceGalleryStrip } from './SpaceGalleryStrip';
 import {
   KESARI_CONTACT,
   SERVICE_CATALOG,
@@ -213,6 +214,12 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   const [paymentRef, setPaymentRef] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<StudioBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [spacePreviewUrl, setSpacePreviewUrl] = useState<string | null>(null);
+
+  const selectSpaceId = (id: string) => {
+    setSelectedId(id);
+    setSpacePreviewUrl(null);
+  };
 
   const selectedOption =
     visibleOptions.find((o) => o.id === selectedId) ??
@@ -823,14 +830,20 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
               const activeIdx = Math.max(0, allOptions.findIndex((o) => o.id === selectedOption.id));
               const vis = SPACE_VISUALS[selectedOption.id] || SPACE_VISUALS['space-grove'];
               const goPrevSpace = () =>
-                setSelectedId(allOptions[(activeIdx - 1 + allOptions.length) % allOptions.length].id);
+                selectSpaceId(allOptions[(activeIdx - 1 + allOptions.length) % allOptions.length].id);
               const goNextSpace = () =>
-                setSelectedId(allOptions[(activeIdx + 1) % allOptions.length].id);
+                selectSpaceId(allOptions[(activeIdx + 1) % allOptions.length].id);
 
               return (
                 <div className="space-y-2.5">
                   <div className="relative rounded-[20px] overflow-hidden border border-white/15 bg-[#121319] aspect-[16/9]">
-                    {vis.images.length > 1 ? (
+                    {spacePreviewUrl ? (
+                      <img
+                        src={spacePreviewUrl}
+                        alt={vis.shortLabel}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : vis.images.length > 1 ? (
                       <div className="grid grid-cols-3 w-full h-full gap-0.5 bg-black">
                         {vis.images.map((imgSrc, i) => (
                           <img
@@ -935,7 +948,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                     type="button"
                     role="radio"
                     aria-checked={selected}
-                    onClick={() => setSelectedId(opt.id)}
+                    onClick={() => selectSpaceId(opt.id)}
                     className={`px-3 py-2.5 rounded-[14px] border text-left flex items-center gap-2 transition-all ${
                       selected
                         ? 'bg-amber-400/[0.08] border-amber-400/70 text-white shadow-[0_0_16px_rgba(251,191,36,0.12)]'
@@ -954,6 +967,22 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                 );
               })}
             </div>
+
+            {/* Respective Hall Photo Gallery */}
+            <SpaceGalleryStrip
+              area={(
+                selectedOption.id === 'space-grove'
+                  ? 'main-hall'
+                  : selectedOption.id === 'space-joy'
+                  ? 'joy-hall'
+                  : selectedOption.id === 'space-cafe'
+                  ? 'cafe'
+                  : 'all'
+              ) as SpaceGalleryArea}
+              spaceLabel={(SPACE_VISUALS[selectedOption.id] || SPACE_VISUALS['space-grove']).shortLabel}
+              activeImageUrl={spacePreviewUrl}
+              onSelectImage={setSpacePreviewUrl}
+            />
 
             {/* Space Highlights 2x2 Grid */}
             <div className="space-y-2">

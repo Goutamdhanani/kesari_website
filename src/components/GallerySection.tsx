@@ -13,7 +13,7 @@ interface VenuePhoto {
 }
 
 // ── Data ───────────────────────────────────────────────────────────────────
-const VENUE_PHOTOS: VenuePhoto[] = [
+export const VENUE_PHOTOS: VenuePhoto[] = [
   { id: 'v1',  area: 'main-hall', title: 'Main Stage & Hall',          image: '/assets/venue/IMG20260409211806.jpg' },
   { id: 'v2',  area: 'joy-hall',  title: 'Acoustic Lounge & Sofas',    image: '/assets/venue/IMG20260116215909(1).jpg' },
   { id: 'v3',  area: 'main-hall', title: 'Recording Studio',           image: '/assets/venue/IMG20260115200347.jpg' },

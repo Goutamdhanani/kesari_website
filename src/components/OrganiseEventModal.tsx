@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { KESARI_CONTACT, StudioBooking } from '../utils/studioLogic';
+import { SpaceGalleryArea, SpaceGalleryStrip } from './SpaceGalleryStrip';
 
 interface OrganiseEventModalProps {
   onClose: () => void;
@@ -98,6 +99,7 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
   const [dateAndConcept, setDateAndConcept] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<StudioBooking | null>(null);
+  const [spacePreviewUrl, setSpacePreviewUrl] = useState<string | null>(null);
 
   const selectedRoomObj = STUDIO_ROOMS.find((r) => r.id === venueRoom) || STUDIO_ROOMS[0];
   const allowedCapacityRanges = CAPACITY_OPTIONS.filter(
@@ -106,6 +108,7 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
 
   const handleSelectRoom = (roomId: string) => {
     setVenueRoom(roomId);
+    setSpacePreviewUrl(null);
     const nextRoom = STUDIO_ROOMS.find((r) => r.id === roomId) || STUDIO_ROOMS[0];
     const currentOpt = CAPACITY_OPTIONS.find((opt) => opt.label === capacityRange);
     if (!currentOpt || currentOpt.max > nextRoom.maxCapacity) {
@@ -275,7 +278,13 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
                   </span>
 
                   <div className="relative rounded-[20px] overflow-hidden border border-white/15 bg-[#121319] aspect-[16/9]">
-                    {activeRoom.images.length > 1 ? (
+                    {spacePreviewUrl ? (
+                      <img
+                        src={spacePreviewUrl}
+                        alt={activeRoom.label}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : activeRoom.images.length > 1 ? (
                       <div className="grid grid-cols-3 w-full h-full gap-0.5 bg-black">
                         {activeRoom.images.map((imgSrc, i) => (
                           <img
@@ -375,6 +384,22 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
                       );
                     })}
                   </div>
+
+                  {/* Respective Hall Photo Gallery */}
+                  <SpaceGalleryStrip
+                    area={(
+                      activeRoom.label === 'Grove Hall'
+                        ? 'main-hall'
+                        : activeRoom.label === 'Joy Hall'
+                        ? 'joy-hall'
+                        : activeRoom.label === 'Café Area'
+                        ? 'cafe'
+                        : 'all'
+                    ) as SpaceGalleryArea}
+                    spaceLabel={activeRoom.label}
+                    activeImageUrl={spacePreviewUrl}
+                    onSelectImage={setSpacePreviewUrl}
+                  />
                 </div>
               );
             })()}
