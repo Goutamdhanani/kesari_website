@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PaymentInterface } from './PaymentInterface';
-import { SpaceGalleryArea, SpaceGalleryStrip } from './SpaceGalleryStrip';
+import { VENUE_PHOTOS } from './GallerySection';
 import {
   KESARI_CONTACT,
   SERVICE_CATALOG,
@@ -214,11 +214,11 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   const [paymentRef, setPaymentRef] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<StudioBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [spacePreviewUrl, setSpacePreviewUrl] = useState<string | null>(null);
+  const [spacePhotoIndex, setSpacePhotoIndex] = useState(0);
 
   const selectSpaceId = (id: string) => {
     setSelectedId(id);
-    setSpacePreviewUrl(null);
+    setSpacePhotoIndex(0);
   };
 
   const selectedOption =
@@ -829,21 +829,33 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
             {(() => {
               const activeIdx = Math.max(0, allOptions.findIndex((o) => o.id === selectedOption.id));
               const vis = SPACE_VISUALS[selectedOption.id] || SPACE_VISUALS['space-grove'];
-              const goPrevSpace = () =>
-                selectSpaceId(allOptions[(activeIdx - 1 + allOptions.length) % allOptions.length].id);
-              const goNextSpace = () =>
-                selectSpaceId(allOptions[(activeIdx + 1) % allOptions.length].id);
+              const hallArea =
+                selectedOption.id === 'space-grove'
+                  ? 'main-hall'
+                  : selectedOption.id === 'space-joy'
+                  ? 'joy-hall'
+                  : selectedOption.id === 'space-cafe'
+                  ? 'cafe'
+                  : 'all';
+              const hallPhotos = VENUE_PHOTOS.filter(
+                (p) => !p.video && (hallArea === 'all' || p.area === hallArea),
+              ).map((p) => p.image);
+              const slidePool =
+                vis.images.length > 1
+                  ? ['__collage__', ...hallPhotos]
+                  : Array.from(new Set([...vis.images, ...hallPhotos]));
+              const safePhotoIdx = slidePool.length > 0 ? spacePhotoIndex % slidePool.length : 0;
+              const currentSlide = slidePool[safePhotoIdx] || vis.images[0];
+
+              const goPrevPhoto = () =>
+                setSpacePhotoIndex((i) => (i - 1 + slidePool.length) % slidePool.length);
+              const goNextPhoto = () =>
+                setSpacePhotoIndex((i) => (i + 1) % slidePool.length);
 
               return (
                 <div className="space-y-2.5">
                   <div className="relative rounded-[20px] overflow-hidden border border-white/15 bg-[#121319] aspect-[16/9]">
-                    {spacePreviewUrl ? (
-                      <img
-                        src={spacePreviewUrl}
-                        alt={vis.shortLabel}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : vis.images.length > 1 ? (
+                    {currentSlide === '__collage__' ? (
                       <div className="grid grid-cols-3 w-full h-full gap-0.5 bg-black">
                         {vis.images.map((imgSrc, i) => (
                           <img
@@ -856,7 +868,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                       </div>
                     ) : (
                       <img
-                        src={vis.images[0]}
+                        src={currentSlide}
                         alt={vis.shortLabel}
                         className="w-full h-full object-cover"
                       />
@@ -871,19 +883,19 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                       }}
                     />
 
-                    {/* Prev / Next Arrows */}
+                    {/* Prev / Next Arrows cycle through this hall's photos */}
                     <button
                       type="button"
-                      onClick={goPrevSpace}
-                      aria-label="Previous space"
+                      onClick={goPrevPhoto}
+                      aria-label="Previous hall photo"
                       className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={goNextSpace}
-                      aria-label="Next space"
+                      onClick={goNextPhoto}
+                      aria-label="Next hall photo"
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -967,22 +979,6 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                 );
               })}
             </div>
-
-            {/* Respective Hall Photo Gallery */}
-            <SpaceGalleryStrip
-              area={(
-                selectedOption.id === 'space-grove'
-                  ? 'main-hall'
-                  : selectedOption.id === 'space-joy'
-                  ? 'joy-hall'
-                  : selectedOption.id === 'space-cafe'
-                  ? 'cafe'
-                  : 'all'
-              ) as SpaceGalleryArea}
-              spaceLabel={(SPACE_VISUALS[selectedOption.id] || SPACE_VISUALS['space-grove']).shortLabel}
-              activeImageUrl={spacePreviewUrl}
-              onSelectImage={setSpacePreviewUrl}
-            />
 
             {/* Space Highlights 2x2 Grid */}
             <div className="space-y-2">
