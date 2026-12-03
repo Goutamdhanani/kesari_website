@@ -274,31 +274,31 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
               const remaining = getRemainingSeats(evt);
               const isSaved = savedIds.includes(evt.id);
 
-            return (
-              <motion.article
-                key={evt.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.28, delay: Math.min(index * 0.05, 0.2) }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => onSelectEvent(evt)}
-                className={`group cursor-pointer relative w-[280px] sm:w-[310px] shrink-0 snap-start rounded-[22px] sm:rounded-[26px] overflow-hidden border bg-[#0B0C10] transition-all flex flex-col ${CARD_BORDER[evt.theme] || CARD_BORDER.plum}`}
-              >
-                {/* Top 16:9 Full Poster (no left/right cropping, no stretching, no empty bars) */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#121319]">
-                  <img
-                    src={evt.imageUrl}
-                    alt={evt.title}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
-                    }}
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-                  />
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/55 to-transparent" />
+              return (
+                <motion.article
+                  key={evt.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.28, delay: Math.min(index * 0.05, 0.2) }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => onSelectEvent(evt)}
+                  className={`group cursor-pointer relative w-[280px] sm:w-[310px] shrink-0 snap-start rounded-[22px] sm:rounded-[26px] overflow-hidden border bg-[#0B0C10] transition-all flex flex-col ${CARD_BORDER[evt.theme] || CARD_BORDER.plum}`}
+                >
+                  {/* Top 16:9 Full Poster (no left/right cropping, no stretching, no empty bars) */}
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#121319]">
+                    <img
+                      src={evt.imageUrl}
+                      alt={evt.title}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/55 to-transparent" />
 
                     {/* Top Quick Actions */}
                     <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
@@ -352,10 +352,7 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-white/10 text-xs">
-                      <span className="text-[11px] font-medium text-white/55">
-                        {evt.timeLabel}
-                      </span>
+                    <div className="mt-3 flex items-center justify-end pt-2.5 border-t border-white/10 text-xs">
                       <span className="text-[11px] font-medium text-[#D8FF48] tabular-nums">
                         {evt.isLive ? 'View Details' : 'Paused'}
                       </span>
