@@ -325,7 +325,7 @@ export const EventGallerySection: React.FC = () => {
           ))}
         </div>
 
-        {/* Photo & Video Strip: Top 2 videos -> best shoots -> few highlight videos -> remaining photos & videos */}
+        {/* Photo & Video Strip: Videos at the start, followed by event photos */}
         {(() => {
           const featuredIds = new Set(['ev-s29', 'ev-s21', 'ev-vid-651-01', 'ev-vid-724-03']);
           const matchingVideos = EXTRA_EVENT_VIDEOS.filter(
@@ -333,7 +333,6 @@ export const EventGallerySection: React.FC = () => {
           );
           const featuredStartVideos = matchingVideos.filter((v) => featuredIds.has(v.id));
           const restVideos = matchingVideos.filter((v) => !featuredIds.has(v.id));
-          const midIndex = Math.max(4, Math.ceil(filtered.length / 2));
 
           const renderPhotoCard = (photo: EventPhoto, idx: number) => (
             <motion.button
@@ -369,17 +368,13 @@ export const EventGallerySection: React.FC = () => {
             <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
               {activeCategory !== 'solo' && [STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map(renderVideoCard)}
 
-              {filtered.slice(0, 4).map((photo, idx) => renderPhotoCard(photo, idx))}
-
               {featuredStartVideos.map(renderVideoCard)}
-
-              {filtered.slice(4, midIndex).map((photo, offsetIdx) => renderPhotoCard(photo, 4 + offsetIdx))}
 
               {activeCategory !== 'solo' && [JAMBOREE_CLIP].map(renderVideoCard)}
 
-              {filtered.slice(midIndex).map((photo, offsetIdx) => renderPhotoCard(photo, midIndex + offsetIdx))}
-
               {restVideos.map(renderVideoCard)}
+
+              {filtered.map((photo, idx) => renderPhotoCard(photo, idx))}
             </div>
           );
         })()}
