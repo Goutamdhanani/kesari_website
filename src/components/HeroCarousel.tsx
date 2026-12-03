@@ -198,15 +198,14 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                       'linear-gradient(90deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.06) 60%, transparent 100%)',
                   }}
                 />
-                {/* Price Display */}
+                {/* Event Entry Label (price revealed on click) */}
                 <div className="flex flex-col shrink-0">
                   <span className="text-[9px] sm:text-[10px] uppercase tracking-wider text-white/50 font-semibold leading-none">
-                    FROM
+                    PASSES
                   </span>
-                  <div className="flex items-baseline gap-1 text-white font-bold text-lg sm:text-2xl mt-0.5">
-                    <span>₹{Math.round(activeEvent.basePrice).toLocaleString('en-IN')}</span>
-                    <span className="text-[10px] sm:text-xs text-white/50 font-normal">/ pass</span>
-                  </div>
+                  <span className="text-xs sm:text-sm text-white/85 font-medium mt-1">
+                    {activeEvent.isLive ? 'Tap to view details' : 'Currently paused'}
+                  </span>
                 </div>
 
                 {/* Navigation Arrows + White Ticket Button */}

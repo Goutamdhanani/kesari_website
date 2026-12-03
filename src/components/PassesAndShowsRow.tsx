@@ -353,8 +353,8 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                     </div>
 
                     <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-white/10 text-xs">
-                      <span className="font-mono font-semibold text-white">
-                        ₹{Math.round(evt.basePrice).toLocaleString('en-IN')}
+                      <span className="text-[11px] font-medium text-white/55">
+                        {evt.timeLabel}
                       </span>
                       <span className="text-[11px] font-medium text-[#D8FF48] tabular-nums">
                         {evt.isLive ? 'View Details' : 'Paused'}
