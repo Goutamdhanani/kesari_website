@@ -5,26 +5,36 @@ import { Maximize2, ChevronLeft, ChevronRight, X, Sparkles, Play, Pause } from '
 
 interface EventPhoto {
   id: string;
-  category: 'all' | 'openmic' | 'music' | 'concert' | 'workshop';
+  category: 'all' | 'solo' | 'openmic' | 'music' | 'concert' | 'workshop';
   title: string;
   image: string;
 }
 
 const EVENT_PHOTOS: EventPhoto[] = [
-  { id: 'ev-m02', category: 'concert',  title: 'Full House Live Concert Crowd',    image: '/assets/gallery/kesari_moment_02.jpg' },
-  { id: 'ev-m03', category: 'openmic',  title: 'Audience Moments & Smiles',        image: '/assets/gallery/kesari_moment_03.jpg' },
-  { id: 'ev-m04', category: 'concert',  title: 'Packed Evening Showtime',          image: '/assets/gallery/kesari_moment_04.jpg' },
-  { id: 'ev-m05', category: 'music',    title: 'Acoustic Trio & Tabla Jam',        image: '/assets/gallery/kesari_moment_05.jpg' },
-  { id: 'ev-open1', category: 'openmic', title: 'Stand-Up & Open Mic Night',       image: '/assets/gallery/kesari_ev_openmic_new1.jpg' },
-  { id: 'ev-open2', category: 'openmic', title: 'Live Stage & Audience Evening',   image: '/assets/gallery/kesari_ev_openmic_new2.jpg' },
+  { id: 'ev-m02', category: 'concert',  title: 'Full House Live Concert Crowd',         image: '/assets/gallery/kesari_moment_02.jpg' },
+  { id: 'ev-m03', category: 'openmic',  title: 'Audience Moments & Smiles',             image: '/assets/gallery/kesari_moment_03.jpg' },
+  { id: 'ev-m04', category: 'concert',  title: 'Packed Evening Showtime',               image: '/assets/gallery/kesari_moment_04.jpg' },
+  { id: 'ev-m05', category: 'music',    title: 'Acoustic Trio & Tabla Jam',             image: '/assets/gallery/kesari_moment_05.jpg' },
+  { id: 'ev-m06', category: 'solo',     title: 'Spotlight Vocal Performance',           image: '/assets/gallery/kesari_moment_06.jpg' },
+  { id: 'ev-m07', category: 'solo',     title: 'Acoustic Guitar Solo Session',          image: '/assets/gallery/kesari_moment_07.jpg' },
+  { id: 'ev-m08', category: 'solo',     title: 'Solo Keys & Vocals Showcase',           image: '/assets/gallery/kesari_moment_08.jpg' },
+  { id: 'ev-m09', category: 'solo',     title: 'Classical Tabla Solo Set',              image: '/assets/gallery/kesari_moment_09.jpg' },
+  { id: 'ev-m10', category: 'solo',     title: 'Candlelight Mehfil Solo Vocal',         image: '/assets/gallery/kesari_moment_10.jpg' },
+  { id: 'ev-m11', category: 'solo',     title: 'Unplugged Guitar Solo at Kesari',       image: '/assets/gallery/kesari_moment_11.jpg' },
+  { id: 'ev-s04', category: 'music',    title: 'Devotional & Folk Acoustic Trio',       image: '/assets/gallery/kesari_s_04.jpg' },
+  { id: 'ev-s09', category: 'music',    title: 'Group Acoustic & Jam Circle',           image: '/assets/gallery/kesari_s_09.jpg' },
+  { id: 'ev-s12', category: 'solo',     title: 'Solo Violin Spotlight',                 image: '/assets/gallery/kesari_s_12.jpg' },
+  { id: 'ev-s16', category: 'workshop', title: 'Studio Celebration & Gathering',        image: '/assets/gallery/kesari_s_16.jpg' },
+  { id: 'ev-open1', category: 'openmic', title: 'Stand-Up & Open Mic Night',            image: '/assets/gallery/kesari_ev_openmic_new1.jpg' },
+  { id: 'ev-open2', category: 'openmic', title: 'Live Stage & Audience Evening',        image: '/assets/gallery/kesari_ev_openmic_new2.jpg' },
   { id: 'ev-stage-live', category: 'concert', title: 'Live Band & Full House Audience', image: '/assets/venue/kesari_main_stage_live.png' },
   { id: 'ev-floor-mehfil', category: 'music', title: 'Floor-Seated Acoustic & Bhajan Mehfil', image: '/assets/venue/IMG20260718173645.jpg' },
-  { id: 'ev-top-z01', category: 'music',   title: 'Devotional & Acoustic Mehfil',    image: '/assets/gallery/kesari_ev_top_z01.jpg' },
-  { id: 'ev-top-z02', category: 'concert', title: 'Packed Full House Audience',      image: '/assets/gallery/kesari_ev_top_z02.jpg' },
-  { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',         image: '/assets/gallery/kesari_slow_hour.jpg' },
-  { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',       image: '/assets/gallery/kesari_dowithlit.jpg' },
-  { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',       image: '/assets/gallery/kesari_live_vibe.jpg' },
-  { id: 'ev1', category: 'openmic',     title: 'Qala Open Mic & Poetry',           image: '/assets/gallery/kesari_ev_01.jpg' },
+  { id: 'ev-top-z01', category: 'music',   title: 'Devotional & Acoustic Mehfil',       image: '/assets/gallery/kesari_ev_top_z01.jpg' },
+  { id: 'ev-top-z02', category: 'concert', title: 'Packed Full House Audience',         image: '/assets/gallery/kesari_ev_top_z02.jpg' },
+  { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',              image: '/assets/gallery/kesari_slow_hour.jpg' },
+  { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',            image: '/assets/gallery/kesari_dowithlit.jpg' },
+  { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',            image: '/assets/gallery/kesari_live_vibe.jpg' },
+  { id: 'ev1', category: 'openmic',     title: 'Qala Open Mic & Poetry',                image: '/assets/gallery/kesari_ev_01.jpg' },
 ];
 
 const EXTRA_EVENT_VIDEOS: Array<{
@@ -40,6 +50,31 @@ const EXTRA_EVENT_VIDEOS: Array<{
   { id: 'ev-vid-724-03', category: 'concert', src: '/assets/gallery/kesari_ev_724_03.mp4', poster: '/assets/gallery/kesari_ev_724_03_poster.jpg', label: 'Hip Hop Cypher Crowd Energy' },
   { id: 'ev-vid-724-04', category: 'concert', src: '/assets/gallery/kesari_ev_724_04.mp4', poster: '/assets/gallery/kesari_ev_724_04_poster.jpg', label: 'Wild Stone Cypher Showcase' },
   { id: 'ev-vid-724-05', category: 'openmic', src: '/assets/gallery/kesari_ev_724_05.mp4', poster: '/assets/gallery/kesari_ev_724_05_poster.jpg', label: 'Cypher Stage & Artist Spotlight' },
+  { id: 'ev-s01', category: 'music',    src: '/assets/gallery/kesari_s_01.mp4', poster: '/assets/gallery/kesari_s_01_poster.jpg', label: 'Acoustic Duo Jam' },
+  { id: 'ev-s02', category: 'music',    src: '/assets/gallery/kesari_s_02.mp4', poster: '/assets/gallery/kesari_s_02_poster.jpg', label: 'Acoustic Trio & Audience' },
+  { id: 'ev-s03', category: 'concert',  src: '/assets/gallery/kesari_s_03.mp4', poster: '/assets/gallery/kesari_s_03_poster.jpg', label: 'Full House Crowd Energy' },
+  { id: 'ev-s05', category: 'solo',     src: '/assets/gallery/kesari_s_05.mp4', poster: '/assets/gallery/kesari_s_05_poster.jpg', label: 'Solo Tabla Performance' },
+  { id: 'ev-s06', category: 'solo',     src: '/assets/gallery/kesari_s_06.mp4', poster: '/assets/gallery/kesari_s_06_poster.jpg', label: 'Solo Keyboard Performance' },
+  { id: 'ev-s07', category: 'solo',     src: '/assets/gallery/kesari_s_07.mp4', poster: '/assets/gallery/kesari_s_07_poster.jpg', label: 'Solo Cajon Rhythm Set' },
+  { id: 'ev-s08', category: 'concert',  src: '/assets/gallery/kesari_s_08.mp4', poster: '/assets/gallery/kesari_s_08_poster.jpg', label: 'Packed Hall Under KESARI Sign' },
+  { id: 'ev-s10', category: 'music',    src: '/assets/gallery/kesari_s_10.mp4', poster: '/assets/gallery/kesari_s_10_poster.jpg', label: 'Qawwali & Sufi Ensemble' },
+  { id: 'ev-s11', category: 'music',    src: '/assets/gallery/kesari_s_11.mp4', poster: '/assets/gallery/kesari_s_11_poster.jpg', label: 'Mehfil & Acoustic Group Jam' },
+  { id: 'ev-s13', category: 'solo',     src: '/assets/gallery/kesari_s_13.mp4', poster: '/assets/gallery/kesari_s_13_poster.jpg', label: 'Solo Keys Close-Up' },
+  { id: 'ev-s14', category: 'music',    src: '/assets/gallery/kesari_s_14.mp4', poster: '/assets/gallery/kesari_s_14_poster.jpg', label: 'Violin & Keys Duet' },
+  { id: 'ev-s15', category: 'solo',     src: '/assets/gallery/kesari_s_15.mp4', poster: '/assets/gallery/kesari_s_15_poster.jpg', label: 'Solo Violin Performance' },
+  { id: 'ev-s17', category: 'workshop', src: '/assets/gallery/kesari_s_17.mp4', poster: '/assets/gallery/kesari_s_17_poster.jpg', label: 'Group Drum Circle' },
+  { id: 'ev-s18', category: 'solo',     src: '/assets/gallery/kesari_s_18.mp4', poster: '/assets/gallery/kesari_s_18_poster.jpg', label: 'Solo Guitar & Vocals' },
+  { id: 'ev-s19', category: 'solo',     src: '/assets/gallery/kesari_s_19.mp4', poster: '/assets/gallery/kesari_s_19_poster.jpg', label: 'Solo Vocalist Spotlight' },
+  { id: 'ev-s20', category: 'openmic',  src: '/assets/gallery/kesari_s_20.mp4', poster: '/assets/gallery/kesari_s_20_poster.jpg', label: 'Artist & Crowd Backstage' },
+  { id: 'ev-s21', category: 'music',    src: '/assets/gallery/kesari_s_21.mp4', poster: '/assets/gallery/kesari_s_21_poster.jpg', label: 'Slow Hour Band Showcase' },
+  { id: 'ev-s22', category: 'openmic',  src: '/assets/gallery/kesari_s_22.mp4', poster: '/assets/gallery/kesari_s_22_poster.jpg', label: 'Spoken Word & Storytelling' },
+  { id: 'ev-s23', category: 'solo',     src: '/assets/gallery/kesari_s_23.mp4', poster: '/assets/gallery/kesari_s_23_poster.jpg', label: 'Solo Spoken Word & Mic' },
+  { id: 'ev-s24', category: 'workshop', src: '/assets/gallery/kesari_s_24.mp4', poster: '/assets/gallery/kesari_s_24_poster.jpg', label: 'Bengaluru CJP Meetup' },
+  { id: 'ev-s25', category: 'openmic',  src: '/assets/gallery/kesari_s_25.mp4', poster: '/assets/gallery/kesari_s_25_poster.jpg', label: 'Poetry & Crowd Spotlight' },
+  { id: 'ev-s26', category: 'openmic',  src: '/assets/gallery/kesari_s_26.mp4', poster: '/assets/gallery/kesari_s_26_poster.jpg', label: 'Acoustic Open Mic Night' },
+  { id: 'ev-s27', category: 'workshop', src: '/assets/gallery/kesari_s_27.mp4', poster: '/assets/gallery/kesari_s_27_poster.jpg', label: 'Dance Showcase' },
+  { id: 'ev-s28', category: 'solo',     src: '/assets/gallery/kesari_s_28.mp4', poster: '/assets/gallery/kesari_s_28_poster.jpg', label: 'Solo Harmonium & Vocal' },
+  { id: 'ev-s29', category: 'concert',  src: '/assets/gallery/kesari_s_29.mp4', poster: '/assets/gallery/kesari_s_29_poster.jpg', label: 'Packed Evening Live Show' },
 ];
 
 const STUDIO_LIVE_CLIP = {
@@ -63,10 +98,11 @@ const JAMBOREE_CLIP = {
   label: 'Jamboree Live (0:30)',
 };
 
-type CategoryFilter = 'all' | 'openmic' | 'music' | 'concert' | 'workshop';
+type CategoryFilter = 'all' | 'solo' | 'openmic' | 'music' | 'concert' | 'workshop';
 
 const FILTERS: { key: CategoryFilter; label: string }[] = [
   { key: 'all',      label: 'All Memories' },
+  { key: 'solo',     label: 'Solo Artists' },
   { key: 'openmic',  label: 'Open Mic & Poetry' },
   { key: 'music',    label: 'Live Music & Jams' },
   { key: 'concert',  label: 'Concerts & Gigs' },
@@ -291,7 +327,7 @@ export const EventGallerySection: React.FC = () => {
 
         {/* Photo & Video Strip: Studio Live Clip 1st, Group Jam Clip 2nd, first half of photos, Jamboree Live in middle, remaining photos & videos */}
         <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {[STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map(renderVideoCard)}
+          {activeCategory !== 'solo' && [STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map(renderVideoCard)}
 
           {filtered.slice(0, Math.ceil(filtered.length / 2)).map((photo, idx) => (
             <motion.button
@@ -324,7 +360,7 @@ export const EventGallerySection: React.FC = () => {
             </motion.button>
           ))}
 
-          {[JAMBOREE_CLIP].map(renderVideoCard)}
+          {activeCategory !== 'solo' && [JAMBOREE_CLIP].map(renderVideoCard)}
 
           {filtered.slice(Math.ceil(filtered.length / 2)).map((photo, offsetIdx) => {
             const idx = Math.ceil(filtered.length / 2) + offsetIdx;
