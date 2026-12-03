@@ -11,30 +11,30 @@ interface EventPhoto {
 }
 
 const EVENT_PHOTOS: EventPhoto[] = [
-  { id: 'ev-m02', category: 'concert',  title: 'Full House Live Concert Crowd',         image: '/assets/gallery/kesari_moment_02.jpg' },
-  { id: 'ev-m03', category: 'openmic',  title: 'Audience Moments & Smiles',             image: '/assets/gallery/kesari_moment_03.jpg' },
-  { id: 'ev-m04', category: 'concert',  title: 'Packed Evening Showtime',               image: '/assets/gallery/kesari_moment_04.jpg' },
-  { id: 'ev-m05', category: 'music',    title: 'Acoustic Trio & Tabla Jam',             image: '/assets/gallery/kesari_moment_05.jpg' },
-  { id: 'ev-m06', category: 'solo',     title: 'Spotlight Vocal Performance',           image: '/assets/gallery/kesari_moment_06.jpg' },
-  { id: 'ev-m07', category: 'solo',     title: 'Acoustic Guitar Solo Session',          image: '/assets/gallery/kesari_moment_07.jpg' },
-  { id: 'ev-m08', category: 'solo',     title: 'Solo Keys & Vocals Showcase',           image: '/assets/gallery/kesari_moment_08.jpg' },
-  { id: 'ev-m09', category: 'solo',     title: 'Classical Tabla Solo Set',              image: '/assets/gallery/kesari_moment_09.jpg' },
-  { id: 'ev-m10', category: 'solo',     title: 'Candlelight Mehfil Solo Vocal',         image: '/assets/gallery/kesari_moment_10.jpg' },
-  { id: 'ev-m11', category: 'solo',     title: 'Unplugged Guitar Solo at Kesari',       image: '/assets/gallery/kesari_moment_11.jpg' },
-  { id: 'ev-s04', category: 'music',    title: 'Devotional & Folk Acoustic Trio',       image: '/assets/gallery/kesari_s_04.jpg' },
-  { id: 'ev-s09', category: 'music',    title: 'Group Acoustic & Jam Circle',           image: '/assets/gallery/kesari_s_09.jpg' },
-  { id: 'ev-s12', category: 'solo',     title: 'Solo Violin Spotlight',                 image: '/assets/gallery/kesari_s_12.jpg' },
-  { id: 'ev-s16', category: 'workshop', title: 'Studio Celebration & Gathering',        image: '/assets/gallery/kesari_s_16.jpg' },
-  { id: 'ev-open1', category: 'openmic', title: 'Stand-Up & Open Mic Night',            image: '/assets/gallery/kesari_ev_openmic_new1.jpg' },
-  { id: 'ev-open2', category: 'openmic', title: 'Live Stage & Audience Evening',        image: '/assets/gallery/kesari_ev_openmic_new2.jpg' },
-  { id: 'ev-stage-live', category: 'concert', title: 'Live Band & Full House Audience', image: '/assets/venue/kesari_main_stage_live.png' },
+  { id: 'ev-stage-live', category: 'concert', title: 'Live Band & Full House Audience',     image: '/assets/venue/kesari_main_stage_live.png' },
+  { id: 'ev-m02', category: 'concert',        title: 'Full House Live Concert Crowd',       image: '/assets/gallery/kesari_moment_02.jpg' },
+  { id: 'ev-top-z02', category: 'concert',    title: 'Packed Full House Audience',          image: '/assets/gallery/kesari_ev_top_z02.jpg' },
+  { id: 'ev-m04', category: 'concert',        title: 'Packed Evening Showtime',             image: '/assets/gallery/kesari_moment_04.jpg' },
+  { id: 'ev-slow', category: 'music',         title: 'Slow Hour Acoustic Night',            image: '/assets/gallery/kesari_slow_hour.jpg' },
+  { id: 'ev-s04', category: 'music',          title: 'Devotional & Folk Acoustic Trio',     image: '/assets/gallery/kesari_s_04.jpg' },
+  { id: 'ev-m05', category: 'music',          title: 'Acoustic Trio & Tabla Jam',           image: '/assets/gallery/kesari_moment_05.jpg' },
   { id: 'ev-floor-mehfil', category: 'music', title: 'Floor-Seated Acoustic & Bhajan Mehfil', image: '/assets/venue/IMG20260718173645.jpg' },
-  { id: 'ev-top-z01', category: 'music',   title: 'Devotional & Acoustic Mehfil',       image: '/assets/gallery/kesari_ev_top_z01.jpg' },
-  { id: 'ev-top-z02', category: 'concert', title: 'Packed Full House Audience',         image: '/assets/gallery/kesari_ev_top_z02.jpg' },
-  { id: 'ev-slow', category: 'music',   title: 'Slow Hour Acoustic Night',              image: '/assets/gallery/kesari_slow_hour.jpg' },
-  { id: 'ev-lit',  category: 'openmic', title: 'Do.With.Lit Open Mic & Jam',            image: '/assets/gallery/kesari_dowithlit.jpg' },
-  { id: 'ev-vibe', category: 'concert', title: 'Live Vocals & Crowd Energy',            image: '/assets/gallery/kesari_live_vibe.jpg' },
-  { id: 'ev1', category: 'openmic',     title: 'Qala Open Mic & Poetry',                image: '/assets/gallery/kesari_ev_01.jpg' },
+  { id: 'ev-vibe', category: 'concert',       title: 'Live Vocals & Crowd Energy',          image: '/assets/gallery/kesari_live_vibe.jpg' },
+  { id: 'ev-lit',  category: 'openmic',       title: 'Do.With.Lit Open Mic & Jam',          image: '/assets/gallery/kesari_dowithlit.jpg' },
+  { id: 'ev-m03', category: 'openmic',        title: 'Audience Moments & Smiles',           image: '/assets/gallery/kesari_moment_03.jpg' },
+  { id: 'ev-open1', category: 'openmic',      title: 'Stand-Up & Open Mic Night',           image: '/assets/gallery/kesari_ev_openmic_new1.jpg' },
+  { id: 'ev-open2', category: 'openmic',      title: 'Live Stage & Audience Evening',       image: '/assets/gallery/kesari_ev_openmic_new2.jpg' },
+  { id: 'ev-top-z01', category: 'music',      title: 'Devotional & Acoustic Mehfil',        image: '/assets/gallery/kesari_ev_top_z01.jpg' },
+  { id: 'ev-s09', category: 'music',          title: 'Group Acoustic & Jam Circle',         image: '/assets/gallery/kesari_s_09.jpg' },
+  { id: 'ev-s16', category: 'workshop',       title: 'Studio Celebration & Gathering',      image: '/assets/gallery/kesari_s_16.jpg' },
+  { id: 'ev1', category: 'openmic',           title: 'Qala Open Mic & Poetry',              image: '/assets/gallery/kesari_ev_01.jpg' },
+  { id: 'ev-m06', category: 'solo',           title: 'Spotlight Vocal Performance',         image: '/assets/gallery/kesari_moment_06.jpg' },
+  { id: 'ev-m07', category: 'solo',           title: 'Acoustic Guitar Solo Session',        image: '/assets/gallery/kesari_moment_07.jpg' },
+  { id: 'ev-m08', category: 'solo',           title: 'Solo Keys & Vocals Showcase',         image: '/assets/gallery/kesari_moment_08.jpg' },
+  { id: 'ev-m09', category: 'solo',           title: 'Classical Tabla Solo Set',            image: '/assets/gallery/kesari_moment_09.jpg' },
+  { id: 'ev-m10', category: 'solo',           title: 'Candlelight Mehfil Solo Vocal',       image: '/assets/gallery/kesari_moment_10.jpg' },
+  { id: 'ev-m11', category: 'solo',           title: 'Unplugged Guitar Solo at Kesari',     image: '/assets/gallery/kesari_moment_11.jpg' },
+  { id: 'ev-s12', category: 'solo',           title: 'Solo Violin Spotlight',               image: '/assets/gallery/kesari_s_12.jpg' },
 ];
 
 const EXTRA_EVENT_VIDEOS: Array<{
@@ -325,18 +325,24 @@ export const EventGallerySection: React.FC = () => {
           ))}
         </div>
 
-        {/* Photo & Video Strip: Studio Live Clip 1st, Group Jam Clip 2nd, first half of photos, Jamboree Live in middle, remaining photos & videos */}
-        <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {activeCategory !== 'solo' && [STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map(renderVideoCard)}
+        {/* Photo & Video Strip: Top 2 videos -> best shoots -> few highlight videos -> remaining photos & videos */}
+        {(() => {
+          const featuredIds = new Set(['ev-s29', 'ev-s21', 'ev-vid-651-01', 'ev-vid-724-03']);
+          const matchingVideos = EXTRA_EVENT_VIDEOS.filter(
+            (v) => activeCategory === 'all' || v.category === activeCategory,
+          );
+          const featuredStartVideos = matchingVideos.filter((v) => featuredIds.has(v.id));
+          const restVideos = matchingVideos.filter((v) => !featuredIds.has(v.id));
+          const midIndex = Math.max(4, Math.ceil(filtered.length / 2));
 
-          {filtered.slice(0, Math.ceil(filtered.length / 2)).map((photo, idx) => (
+          const renderPhotoCard = (photo: EventPhoto, idx: number) => (
             <motion.button
               key={photo.id}
               type="button"
               className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/8 cursor-pointer group"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.04, duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
+              transition={{ delay: Math.min(idx, 8) * 0.04, duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
               onClick={() => handleOpen(idx)}
             >
               <img
@@ -350,7 +356,6 @@ export const EventGallerySection: React.FC = () => {
                     'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"%3E%3Crect fill="%230A0B10" width="400" height="300"/%3E%3Ctext fill="%23ffffff20" font-family="sans-serif" font-size="14" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EEvent Photo%3C/text%3E%3C/svg%3E';
                 }}
               />
-              {/* Hover overlay */}
               <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5 p-3">
                 <Maximize2 size={18} className="text-white" />
                 <span className="text-white text-[11px] font-medium text-center leading-tight">
@@ -358,48 +363,26 @@ export const EventGallerySection: React.FC = () => {
                 </span>
               </div>
             </motion.button>
-          ))}
+          );
 
-          {activeCategory !== 'solo' && [JAMBOREE_CLIP].map(renderVideoCard)}
+          return (
+            <div className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+              {activeCategory !== 'solo' && [STUDIO_LIVE_CLIP, TOP2_JAM_CLIP].map(renderVideoCard)}
 
-          {filtered.slice(Math.ceil(filtered.length / 2)).map((photo, offsetIdx) => {
-            const idx = Math.ceil(filtered.length / 2) + offsetIdx;
-            return (
-              <motion.button
-                key={photo.id}
-                type="button"
-                className="shrink-0 relative w-[165px] sm:w-[200px] h-[125px] sm:h-[150px] rounded-[20px] sm:rounded-[22px] overflow-hidden border border-white/8 cursor-pointer group"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.04, duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
-                onClick={() => handleOpen(idx)}
-              >
-                <img
-                  src={photo.image}
-                  alt={photo.title}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src =
-                      'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"%3E%3Crect fill="%230A0B10" width="400" height="300"/%3E%3Ctext fill="%23ffffff20" font-family="sans-serif" font-size="14" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EEvent Photo%3C/text%3E%3C/svg%3E';
-                  }}
-                />
-                {/* Hover overlay */}
-                <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5 p-3">
-                  <Maximize2 size={18} className="text-white" />
-                  <span className="text-white text-[11px] font-medium text-center leading-tight">
-                    {photo.title}
-                  </span>
-                </div>
-              </motion.button>
-            );
-          })}
+              {filtered.slice(0, 4).map((photo, idx) => renderPhotoCard(photo, idx))}
 
-          {EXTRA_EVENT_VIDEOS.filter(
-            (v) => activeCategory === 'all' || v.category === activeCategory,
-          ).map(renderVideoCard)}
-        </div>
+              {featuredStartVideos.map(renderVideoCard)}
+
+              {filtered.slice(4, midIndex).map((photo, offsetIdx) => renderPhotoCard(photo, 4 + offsetIdx))}
+
+              {activeCategory !== 'solo' && [JAMBOREE_CLIP].map(renderVideoCard)}
+
+              {filtered.slice(midIndex).map((photo, offsetIdx) => renderPhotoCard(photo, midIndex + offsetIdx))}
+
+              {restVideos.map(renderVideoCard)}
+            </div>
+          );
+        })()}
       </section>
 
       {/* Lightbox */}
