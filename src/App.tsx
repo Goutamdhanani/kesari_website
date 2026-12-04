@@ -180,10 +180,7 @@ export default function App() {
   const [initialNav] = useState(() =>
     parsePathToNav(typeof window !== 'undefined' ? window.location.pathname : '')
   );
-  const [events, setEvents] = useState<StudioEvent[]>(() => {
-    const stored = sanitizeEvents(loadStoredArray(EVENTS_STORAGE_KEY, []));
-    return stored.length > 0 ? stored : sanitizeEvents(INITIAL_EVENTS);
-  });
+  const [events, setEvents] = useState<StudioEvent[]>([]);
   const [artists, setArtists] = useState<StudioArtist[]>(() =>
     loadStoredArray('kesari_artists_v1', [])
   );
@@ -217,7 +214,7 @@ export default function App() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (cancelled) return;
-        if (data && Array.isArray(data.events) && data.events.length > 0) {
+        if (data && Array.isArray(data.events)) {
           setEvents(sanitizeEvents(data.events));
         }
         if (Array.isArray(data?.cafeMenu) && data.cafeMenu.length > 0) {
@@ -225,12 +222,13 @@ export default function App() {
         } else if (data?.settings?.cafeMenu && Array.isArray(data.settings.cafeMenu) && data.settings.cafeMenu.length > 0) {
           setCafeMenu(data.settings.cafeMenu);
         }
+        if (!cancelled) setIsContentLoading(false);
       } catch {
         if (!cancelled && attempt < 2) {
           retryTimer = window.setTimeout(() => void loadContent(attempt + 1), 1500);
+        } else if (!cancelled) {
+          setIsContentLoading(false);
         }
-      } finally {
-        if (!cancelled) setIsContentLoading(false);
       }
     };
 

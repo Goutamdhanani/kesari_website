@@ -148,6 +148,7 @@ app.get('/network-qr.png', async (req, res, next) => {
 // Public Content (strips private admin fields such as checkinWebhookUrl)
 app.get('/api/content', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     const events = await dbService.getEvents();
     const rawSettings = await dbService.getSettings();
     const { checkinWebhookUrl: _privateWebhook, ...publicSettings } = rawSettings || {};

@@ -291,7 +291,13 @@ class DatabaseService {
     this.mongoDb = null;
     this.isUsingMongo = false;
     this.localData = null;
-    this.init();
+    this.initPromise = this.init();
+  }
+
+  async ensureReady() {
+    if (this.initPromise) {
+      await this.initPromise;
+    }
   }
 
   loadLocalFile() {
@@ -383,6 +389,7 @@ class DatabaseService {
   }
 
   async getEvents() {
+    await this.ensureReady();
     if (this.isUsingMongo) {
       try {
         const items = await this.mongoDb.collection('events').find({}).toArray();
@@ -401,6 +408,7 @@ class DatabaseService {
   }
 
   async getEventById(eventId) {
+    await this.ensureReady();
     const cleanId = String(eventId || '').trim();
     if (!cleanId) return null;
     if (this.isUsingMongo) {
@@ -822,6 +830,7 @@ class DatabaseService {
 
   // --- SETTINGS ---
   async getSettings() {
+    await this.ensureReady();
     if (this.isUsingMongo) {
       try {
         const settings = await this.mongoDb.collection('settings').findOne({ _id: 'main' });
@@ -866,6 +875,7 @@ class DatabaseService {
   }
 
   async getArtists() {
+    await this.ensureReady();
     if (this.isUsingMongo) {
       try {
         const list = await this.mongoDb.collection('artists').find({}).sort({ createdAt: -1 }).toArray();
@@ -946,6 +956,7 @@ class DatabaseService {
 
   // --- CAFE MENU ---
   async getCafeMenu() {
+    await this.ensureReady();
     if (this.isUsingMongo) {
       try {
         const list = await this.mongoDb.collection('cafe_menu').find({}).toArray();
