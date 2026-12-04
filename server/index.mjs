@@ -897,6 +897,63 @@ app.post('/api/admin/cafe-menu/reset', async (req, res) => {
   }
 });
 
+app.post('/api/admin/cafe-menu/set-default', async (req, res) => {
+  try {
+    const summary = await dbService.setCafeDefault();
+    res.json({ ok: true, ...summary });
+  } catch (err) {
+    console.error('[POST /api/admin/cafe-menu/set-default]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.get('/api/admin/cafe-menu/profiles', async (req, res) => {
+  try {
+    const profiles = await dbService.getCafeProfiles();
+    res.json({ ok: true, profiles });
+  } catch (err) {
+    console.error('[GET /api/admin/cafe-menu/profiles]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/cafe-menu/profiles', async (req, res) => {
+  try {
+    const cleanName = String(req.body?.name || '').trim();
+    if (!cleanName || cleanName.length > 60) {
+      return res.status(400).json({ ok: false, error: 'Profile name (1-60 chars) is required.' });
+    }
+    const result = await dbService.saveCafeProfile(cleanName);
+    res.status(201).json({ ok: true, ...result });
+  } catch (err) {
+    console.error('[POST /api/admin/cafe-menu/profiles]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/cafe-menu/profiles/:id/apply', async (req, res) => {
+  try {
+    const result = await dbService.applyCafeProfile(req.params.id);
+    if (!result) {
+      return res.status(404).json({ ok: false, error: 'Profile not found.' });
+    }
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('[POST /api/admin/cafe-menu/profiles/:id/apply]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.delete('/api/admin/cafe-menu/profiles/:id', async (req, res) => {
+  try {
+    const profiles = await dbService.deleteCafeProfile(req.params.id);
+    res.json({ ok: true, profiles });
+  } catch (err) {
+    console.error('[DELETE /api/admin/cafe-menu/profiles/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
 // Admin Artists Review & Delete
 app.post('/api/admin/artists/:id/review', async (req, res) => {
   try {
