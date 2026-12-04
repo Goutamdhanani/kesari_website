@@ -147,11 +147,14 @@ function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string; even
 }
 
 const LEGACY_EVENT_IMAGE_MAP: Record<string, string> = {
-  '/assets/events/book_us_01_live_music.jpg': '/assets/events/ev_sukoon.jpg',
-  '/assets/events/book_us_02_spoken_word.jpg': '/assets/events/ev_openmic.jpg',
-  '/assets/book-us/book_us_03_concerts.jpg': '/assets/events/ev_rock.jpg',
-  '/assets/book-us/book_us_05_comedy.jpg': '/assets/events/ev_comedy_kesari.jpg',
-  '/assets/book-us/book_us_06_dance.jpg': '/assets/events/ev_dance_kesari.jpg',
+  '/assets/events/book_us_01_live_music.jpg': '/assets/events/kesari_stage_inside.jpg',
+  '/assets/events/book_us_02_spoken_word.jpg': '/assets/events/kesari_stage_inside.jpg',
+  '/assets/book-us/book_us_03_concerts.jpg': '/assets/events/kesari_stage_inside.jpg',
+  '/assets/book-us/book_us_05_comedy.jpg': '/assets/events/kesari_stage_inside.jpg',
+  '/assets/book-us/book_us_06_dance.jpg': '/assets/events/kesari_stage_inside.jpg',
+  '/assets/events/ev_openmic.jpg': '/assets/events/kesari_stage_inside.jpg',
+  '/assets/events/kesari_lounge_inside.jpg': '/assets/events/kesari_stage_inside.jpg',
+  '/assets/events/kesari_gear_inside.jpg': '/assets/events/kesari_stage_inside.jpg',
 };
 
 function sanitizeEvents(list: StudioEvent[]): StudioEvent[] {

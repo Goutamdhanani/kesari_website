@@ -951,9 +951,9 @@ export function incrementEventCheckInOrSold(
 
 const THEME_DEFAULT_IMAGE: Record<GradientTheme, string> = {
   plum: '/assets/events/kesari_stage_inside.jpg',
-  indigo: '/assets/events/kesari_lounge_inside.jpg',
-  cerulean: '/assets/events/kesari_gear_inside.jpg',
-  ember: '/assets/events/ev_openmic.jpg',
+  indigo: '/assets/events/kesari_stage_inside.jpg',
+  cerulean: '/assets/events/kesari_stage_inside.jpg',
+  ember: '/assets/events/kesari_stage_inside.jpg',
 };
 
 export function createStudioEvent(
