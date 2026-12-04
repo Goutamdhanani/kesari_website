@@ -156,12 +156,23 @@ const LEGACY_EVENT_IMAGE_MAP: Record<string, string> = {
 
 function sanitizeEvents(list: StudioEvent[]): StudioEvent[] {
   return list.map((evt) => {
+    const normalizedLineup =
+      (evt.lineup as string) === 'live-gigs'
+        ? evt.id === 'laadla'
+          ? 'comedy-show'
+          : 'jam-sessions'
+        : evt.lineup;
     const mapped = LEGACY_EVENT_IMAGE_MAP[evt.imageUrl];
-    if (mapped) return { ...evt, imageUrl: mapped };
-    if (evt.imageUrl && evt.imageUrl.includes('book_us_')) {
-      return { ...evt, imageUrl: '/assets/events/kesari_stage_inside.jpg' };
-    }
-    return evt;
+    const nextUrl = mapped
+      ? mapped
+      : evt.imageUrl && evt.imageUrl.includes('book_us_')
+        ? '/assets/events/kesari_stage_inside.jpg'
+        : evt.imageUrl;
+    return {
+      ...evt,
+      lineup: normalizedLineup,
+      imageUrl: nextUrl || '/assets/events/kesari_stage_inside.jpg',
+    };
   });
 }
 
@@ -169,9 +180,10 @@ export default function App() {
   const [initialNav] = useState(() =>
     parsePathToNav(typeof window !== 'undefined' ? window.location.pathname : '')
   );
-  const [events, setEvents] = useState<StudioEvent[]>(() =>
-    sanitizeEvents(loadStoredArray(EVENTS_STORAGE_KEY, []))
-  );
+  const [events, setEvents] = useState<StudioEvent[]>(() => {
+    const stored = sanitizeEvents(loadStoredArray(EVENTS_STORAGE_KEY, []));
+    return stored.length > 0 ? stored : sanitizeEvents(INITIAL_EVENTS);
+  });
   const [artists, setArtists] = useState<StudioArtist[]>(() =>
     loadStoredArray('kesari_artists_v1', [])
   );
@@ -196,11 +208,16 @@ export default function App() {
   const [isContentLoading, setIsContentLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    // Sync with backend API if running
-    fetch('/api/content')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && Array.isArray(data.events)) {
+    let cancelled = false;
+    let retryTimer: number | undefined;
+
+    const loadContent = async (attempt = 0) => {
+      try {
+        const res = await fetch('/api/content');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (data && Array.isArray(data.events) && data.events.length > 0) {
           setEvents(sanitizeEvents(data.events));
         }
         if (Array.isArray(data?.cafeMenu) && data.cafeMenu.length > 0) {
@@ -208,9 +225,20 @@ export default function App() {
         } else if (data?.settings?.cafeMenu && Array.isArray(data.settings.cafeMenu) && data.settings.cafeMenu.length > 0) {
           setCafeMenu(data.settings.cafeMenu);
         }
-      })
-      .catch(() => {})
-      .finally(() => setIsContentLoading(false));
+      } catch {
+        if (!cancelled && attempt < 2) {
+          retryTimer = window.setTimeout(() => void loadContent(attempt + 1), 1500);
+        }
+      } finally {
+        if (!cancelled) setIsContentLoading(false);
+      }
+    };
+
+    void loadContent(0);
+    return () => {
+      cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+    };
   }, []);
 
   const [activeTab, setActiveTab] = useState<NavTab>(initialNav.tab);

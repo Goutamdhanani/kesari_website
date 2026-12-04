@@ -37,7 +37,7 @@ export const DEFAULT_EVENTS = [
     title: 'AMOUR – A Yash Raj Films Instrumental Tribute',
     artistOrHost: 'Amour String Ensemble',
     category: 'nightlife',
-    lineup: 'live-gigs',
+    lineup: 'jam-sessions',
     dateBucket: 'week',
     theme: 'plum',
     venue: 'Kesari - The Memory Studio, Koramangala, Bangalore',
@@ -60,7 +60,7 @@ export const DEFAULT_EVENTS = [
     title: 'Maa Da Laadla by Parminder',
     artistOrHost: 'Amour String Quartet Live',
     category: 'music',
-    lineup: 'live-gigs',
+    lineup: 'comedy-show',
     dateBucket: 'tonight',
     theme: 'cerulean',
     venue: 'Kesari - The Memory Studio, Bangalore',
@@ -105,7 +105,7 @@ export const DEFAULT_EVENTS = [
     title: 'Rock Legends Reunion',
     artistOrHost: 'The Velvet Echoes',
     category: 'nightlife',
-    lineup: 'live-gigs',
+    lineup: 'jam-sessions',
     dateBucket: 'tonight',
     theme: 'plum',
     venue: 'Kesari - The Memory Studio, Bangalore',
@@ -177,7 +177,7 @@ export const DEFAULT_EVENTS = [
     title: 'Modular Synth & Ambient Night',
     artistOrHost: 'Klangwelt Collective',
     category: 'nightlife',
-    lineup: 'live-gigs',
+    lineup: 'jam-sessions',
     dateBucket: 'week',
     theme: 'cerulean',
     venue: 'Kesari - The Memory Studio, Bangalore',
@@ -384,10 +384,20 @@ class DatabaseService {
 
   async getEvents() {
     if (this.isUsingMongo) {
-      const items = await this.mongoDb.collection('events').find({}).toArray();
-      return items.map(({ _id, ...rest }) => this.normalizeEventImage({ id: _id.toString(), ...rest }));
+      try {
+        const items = await this.mongoDb.collection('events').find({}).toArray();
+        if (items.length > 0) {
+          return items.map(({ _id, ...rest }) => this.normalizeEventImage({ id: _id.toString(), ...rest }));
+        }
+      } catch (err) {
+        console.warn('[DB] getEvents Mongo fallback:', err.message);
+      }
     }
-    return (this.localData.events || []).map((e) => this.normalizeEventImage(e));
+    const local = this.localData.events || [];
+    if (local.length > 0) {
+      return local.map((e) => this.normalizeEventImage(e));
+    }
+    return DEFAULT_EVENTS.map((e) => this.normalizeEventImage({ ...e }));
   }
 
   async getEventById(eventId) {
@@ -813,10 +823,14 @@ class DatabaseService {
   // --- SETTINGS ---
   async getSettings() {
     if (this.isUsingMongo) {
-      const settings = await this.mongoDb.collection('settings').findOne({ _id: 'main' });
-      if (settings) {
-        const { _id, ...rest } = settings;
-        return rest;
+      try {
+        const settings = await this.mongoDb.collection('settings').findOne({ _id: 'main' });
+        if (settings) {
+          const { _id, ...rest } = settings;
+          return rest;
+        }
+      } catch (err) {
+        console.warn('[DB] getSettings Mongo fallback:', err.message);
       }
     }
     return this.localData.settings || DEFAULT_SETTINGS;
@@ -853,8 +867,12 @@ class DatabaseService {
 
   async getArtists() {
     if (this.isUsingMongo) {
-      const list = await this.mongoDb.collection('artists').find({}).sort({ createdAt: -1 }).toArray();
-      return list.map(({ _id, ...rest }) => rest);
+      try {
+        const list = await this.mongoDb.collection('artists').find({}).sort({ createdAt: -1 }).toArray();
+        return list.map(({ _id, ...rest }) => rest);
+      } catch (err) {
+        console.warn('[DB] getArtists Mongo fallback:', err.message);
+      }
     }
     return this.localData.artists || [];
   }
@@ -929,9 +947,13 @@ class DatabaseService {
   // --- CAFE MENU ---
   async getCafeMenu() {
     if (this.isUsingMongo) {
-      const list = await this.mongoDb.collection('cafe_menu').find({}).toArray();
-      if (list.length > 0) return list.map(({ _id, ...rest }) => rest);
-      return DEFAULT_CAFE_MENU;
+      try {
+        const list = await this.mongoDb.collection('cafe_menu').find({}).toArray();
+        if (list.length > 0) return list.map(({ _id, ...rest }) => rest);
+        return DEFAULT_CAFE_MENU;
+      } catch (err) {
+        console.warn('[DB] getCafeMenu Mongo fallback:', err.message);
+      }
     }
     if (!Array.isArray(this.localData.cafeMenu) || this.localData.cafeMenu.length === 0) {
       this.localData.cafeMenu = DEFAULT_CAFE_MENU;
