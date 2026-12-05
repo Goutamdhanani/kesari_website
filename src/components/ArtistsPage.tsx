@@ -135,6 +135,20 @@ function validateIndianPhone(raw: string): string | null {
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 }
 
+const LOCAL_DEMO_ARTIST: StudioArtist = {
+  id: 'demo-artist-local',
+  name: 'Aarav Mehta',
+  genre: 'Singer / Vocalist',
+  city: 'Bangalore',
+  photoUrl: '/assets/concert_crowd.jpg',
+  instagram: '@aaravmehtamusic',
+  previousEvents:
+    'Performed at Kesari Studio Unplugged, Indiranagar Social, and 25+ intimate acoustic & corporate showcases across Bangalore.',
+  achievements: 'Indie Acoustic & Bollywood Unplugged · 90-min live setlist',
+  costPerEvent: 12000,
+  openMic: true,
+};
+
 export const ArtistsPage: React.FC<ArtistsPageProps> = ({
   artists,
   loading = false,
@@ -188,8 +202,13 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
   const [generalError, setGeneralError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const displayRoster = useMemo(
+    () => (artists.length > 0 ? artists : [LOCAL_DEMO_ARTIST]),
+    [artists],
+  );
+
   const filteredArtists = useMemo(() => {
-    return artists.filter((artist) => {
+    return displayRoster.filter((artist) => {
       if (activeFilter !== 'All') {
         const cat = FILTER_CATEGORIES.find((c) => c.id === activeFilter);
         if (cat?.match) {
@@ -211,7 +230,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
       }
       return true;
     });
-  }, [artists, activeFilter, openMicOnly, searchQuery]);
+  }, [displayRoster, activeFilter, openMicOnly, searchQuery]);
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -402,15 +421,15 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
 
         <div>
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">
-            {mode === 'register' ? 'ARTIST APPLICATION' : 'KESARI TALENT ROSTER'}
+            {mode === 'register' ? 'ARTIST APPLICATION' : 'BOOK AN ARTIST · KESARI TALENT ROSTER'}
           </p>
           <h2 className="text-2xl sm:text-[28px] font-bold text-white tracking-tight mt-1">
-            {mode === 'register' ? 'Join the Kesari Roster.' : 'Artists & Performers'}
+            {mode === 'register' ? 'Join the Kesari Roster.' : 'Book Artists & Performers'}
           </h2>
           <p className="text-xs sm:text-sm text-white/55 mt-1">
             {mode === 'register'
               ? 'Submit your profile, reel, and performance fee. Approved artists appear in our directory & search.'
-              : 'Browse vocalists, live bands, DJs, stand-up comics, and poets available for showcases & bookings.'}
+              : 'Browse vocalists, live bands, DJs, stand-up comics, and poets for studio showcases, private gigs, and curated events.'}
           </p>
         </div>
 
@@ -514,6 +533,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
               {filteredArtists.map((artist) => {
                 const displayName = getArtistDisplayName(artist);
                 const embedUrl = getEmbedVideoUrl(artist.videoUrl);
+                const isLocalDemo = artist.id === LOCAL_DEMO_ARTIST.id;
                 return (
                   <article
                     key={artist.id}
@@ -525,7 +545,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                           <img
                             src={artist.photoUrl}
                             alt={displayName}
-                            className="w-14 h-14 rounded-2xl object-cover border border-white/10 shrink-0"
+                            className="w-14 h-14 rounded-2xl object-cover border border-white/15 shrink-0"
                           />
                         ) : (
                           <div className="w-14 h-14 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-base font-bold text-white shrink-0">
@@ -537,20 +557,27 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                             <h3 className="text-base font-semibold text-white truncate">
                               {displayName}
                             </h3>
-                            {artist.openMic && (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wider bg-[#D8FF48]/15 text-[#D8FF48] border border-[#D8FF48]/25 shrink-0">
-                                Open Mic
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isLocalDemo && (
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wider bg-white/[0.08] text-white/75 border border-white/15">
+                                  Demo
+                                </span>
+                              )}
+                              {artist.openMic && (
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wider bg-[#D8FF48]/15 text-[#D8FF48] border border-[#D8FF48]/25">
+                                  Open Mic
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <p className="text-xs text-white/60 truncate">{artist.genre}</p>
+                          <p className="text-xs text-white/65 truncate">{artist.genre}</p>
                           <p className="text-[11px] text-white/45 flex items-center gap-1 mt-0.5">
                             <MapPin className="w-3 h-3" />
                             <span>{artist.city}</span>
                             {artist.costPerEvent > 0 && (
                               <>
                                 <span>·</span>
-                                <span className="text-white/80 font-medium">
+                                <span className="text-white/85 font-medium">
                                   {formatCurrencyINR(artist.costPerEvent)}/gig
                                 </span>
                               </>
@@ -558,6 +585,12 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                           </p>
                         </div>
                       </div>
+
+                      {artist.achievements && (
+                        <p className="text-[11px] text-[#D8FF48]/85 bg-[#D8FF48]/[0.06] border border-[#D8FF48]/15 rounded-xl px-2.5 py-1.5 line-clamp-1">
+                          {artist.achievements}
+                        </p>
+                      )}
 
                       {artist.previousEvents && (
                         <p className="text-xs text-white/65 line-clamp-2 leading-relaxed">
@@ -607,7 +640,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                         }}
                         className="flex-1 h-9 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 transition-colors"
                       >
-                        Enquire / Book
+                        Book Artist
                       </button>
                     </div>
                   </article>
@@ -1047,19 +1080,31 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                 />
                 {enquiryErrors.email && <p className="text-[11px] text-rose-300">{enquiryErrors.email}</p>}
 
+                <select
+                  value={enquiryData.eventType}
+                  onChange={(e) => setEnquiryData((p) => ({ ...p, eventType: e.target.value }))}
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#111218] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                >
+                  <option value="Concert / Live Gig">Concert / Live Gig</option>
+                  <option value="Private Party / House Gig">Private Party / House Gig</option>
+                  <option value="Corporate Event">Corporate Event</option>
+                  <option value="Studio Showcase">Studio Showcase</option>
+                  <option value="Wedding / Sangeet">Wedding / Sangeet</option>
+                </select>
+
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="date"
                     value={enquiryData.date}
                     onChange={(e) => setEnquiryData((p) => ({ ...p, date: e.target.value }))}
-                    className="h-10 px-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white"
+                    className="h-10 px-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white [color-scheme:dark] focus:outline-none focus:border-white/35"
                   />
                   <input
                     type="text"
                     placeholder="City / Venue"
                     value={enquiryData.venue}
                     onChange={(e) => setEnquiryData((p) => ({ ...p, venue: e.target.value }))}
-                    className="h-10 px-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white"
+                    className="h-10 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
                   />
                 </div>
                 {enquiryErrors.date && <p className="text-[11px] text-rose-300">{enquiryErrors.date}</p>}
