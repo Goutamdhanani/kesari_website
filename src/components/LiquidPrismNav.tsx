@@ -8,6 +8,7 @@ export type NavTab =
   | 'schedule'
   | 'passes'
   | 'artists'
+  | 'extras'
   | 'gifts'
   | 'menu'
   | 'checkin'

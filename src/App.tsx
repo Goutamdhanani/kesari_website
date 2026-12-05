@@ -58,6 +58,7 @@ import { SearchEventsView } from './components/SearchEventsView';
 import { EventDetailPage } from './components/EventDetailPage';
 import { GiftsHampersPage } from './components/GiftsHampersPage';
 import { ArtistsPage, StudioArtist } from './components/ArtistsPage';
+import { EventExtrasPage } from './components/EventExtrasPage';
 import { CheckInPage } from './components/CheckInPage';
 import { LiquidPrismNav, NavTab } from './components/LiquidPrismNav';
 import {
@@ -119,6 +120,7 @@ function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string; even
   if (clean === 'schedule') return { tab: 'schedule' };
   if (clean === 'passes') return { tab: 'passes' };
   if (clean === 'gifts' || clean === 'hampers') return { tab: 'gifts' };
+  if (clean === 'extras' || clean === 'activities') return { tab: 'extras' };
   if (clean === 'menu' || clean === 'cafe' || clean === 'qr' || clean === 'qr/cafe') {
     return { tab: 'menu' };
   }
@@ -946,7 +948,7 @@ export default function App() {
                           onSelectCategory={setSelectedCategory}
                           onOpenOrganise={() => setOrganiseOpen(true)}
                           onOpenAccessories={() => handleSelectTab('artists')}
-                          onOpenArtist={() => handleSelectTab('artists')}
+                          onOpenArtist={() => handleSelectTab('extras')}
                           onOpenEvents={() => {
                             setSelectedCategory('all');
                             const el = document.getElementById('studio-lineup-strip');
@@ -1147,6 +1149,13 @@ export default function App() {
 
             {activeTab === 'gifts' && (
               <GiftsHampersPage onBack={() => handleSelectTab('explore')} />
+            )}
+
+            {activeTab === 'extras' && (
+              <EventExtrasPage
+                onBack={() => handleSelectTab('explore')}
+                onOpenAudioRental={() => setActiveServiceKind('gear')}
+              />
             )}
 
             {(activeTab === 'about' || activeTab === 'connect' || activeTab === 'help') && (
