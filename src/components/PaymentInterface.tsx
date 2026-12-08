@@ -79,7 +79,7 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
     try {
       const backendOrderId = createBackendOrder ? await createBackendOrder() : null;
       const orderResp = await createRazorpayOrder({
-        amount,
+        amount: backendOrderId ? amount : Math.round(amount * 100),
         receipt: `kesari_${Date.now()}`,
         notes: {
           title,
@@ -89,7 +89,14 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
         orderId: backendOrderId || undefined,
       });
 
-      if (orderResp.mode === 'live' && orderResp.keyId) {
+      if (!orderResp.ok) {
+        setError(orderResp.error || 'Could not create payment order. Please try again.');
+        setIsProcessing(false);
+        return;
+      }
+
+      const checkoutKey = orderResp.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || '';
+      if (orderResp.mode === 'live' && checkoutKey) {
         const loaded = await loadRazorpayScript();
         if (!loaded || !window.Razorpay) {
           setError('Unable to load Razorpay Checkout SDK. Please try Reserve instead.');
@@ -98,7 +105,7 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
         }
 
         const rzp = new window.Razorpay({
-          key: orderResp.keyId,
+          key: checkoutKey,
           amount: orderResp.razorpayOrder.amount,
           currency: orderResp.razorpayOrder.currency,
           name: 'Kesari – The Memory Studio',
