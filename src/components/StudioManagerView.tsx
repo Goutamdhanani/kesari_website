@@ -387,7 +387,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
         >
           <UtensilsCrossed className="w-3.5 h-3.5" />
           <span>
-            Food Orders ({cafeOrders.filter((o) => ['active', 'preparing', 'ready'].includes(o.status)).length})
+            Food Orders ({cafeOrders.filter((o) => o.paymentStatus === 'paid' && ['active', 'preparing', 'ready'].includes(o.status)).length})
           </span>
         </button>
 

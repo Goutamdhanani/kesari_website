@@ -1272,6 +1272,18 @@ class DatabaseService {
     this.saveLocalFile();
     return order;
   }
+
+  async deleteCafeOrder(orderId) {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return { ok: false };
+    if (this.isUsingMongo) {
+      await this.mongoDb.collection('cafe_orders').deleteOne({ id: cleanId });
+      return { ok: true };
+    }
+    this.localData.cafeOrders = (this.localData.cafeOrders || []).filter((o) => o.id !== cleanId);
+    this.saveLocalFile();
+    return { ok: true };
+  }
 }
 
 export const dbService = new DatabaseService();

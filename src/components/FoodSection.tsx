@@ -114,6 +114,10 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
   const [specialNote, setSpecialNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [isPaying, setIsPaying] = useState(false);
+  const [pendingOrderCache, setPendingOrderCache] = useState<{
+    signature: string;
+    order: { id: string; orderCode: string; totalAmount: number; customerName: string; customerPhone: string };
+  } | null>(null);
   const [paidReceipt, setPaidReceipt] = useState<{
     orderCode: string;
     paymentId: string;
@@ -123,6 +127,9 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
     items: Array<{ id: string; name: string; qty: number; itemTotal: number }>;
   } | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const isLocalhost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
   const orderSectionId = useId();
 
   // Café operating hours: 10:00 AM – 11:30 PM daily (30-min slots)
@@ -206,6 +213,96 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
     return `${dayText} · ${selectedTimeSlot}`;
   };
 
+  const createOrReuseCafeOrder = async (
+    slotLabel: string,
+    snapshotItems: Array<{ id: string; name: string; price: number; qty: number; itemTotal: number }>,
+    phoneDigits: string,
+  ) => {
+    const signature = JSON.stringify({
+      name: customerName.trim(),
+      phone: phoneDigits.slice(-10),
+      seating: seatingLocation.trim(),
+      slotLabel,
+      note: specialNote.trim(),
+      items: snapshotItems,
+    });
+    if (pendingOrderCache && pendingOrderCache.signature === signature) {
+      return pendingOrderCache.order;
+    }
+
+    const saveRes = await fetch('/api/cafe-orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customerName: customerName.trim(),
+        customerPhone: phoneDigits.slice(-10),
+        seatingLocation: seatingLocation.trim(),
+        slotLabel,
+        specialNote: specialNote.trim(),
+        items: snapshotItems,
+      }),
+    });
+    const saveData = await saveRes.json();
+    if (!saveRes.ok || !saveData?.ok || !saveData?.order?.id) {
+      throw new Error(saveData?.error || 'Could not save order. Please try again.');
+    }
+    setPendingOrderCache({ signature, order: saveData.order });
+    return saveData.order;
+  };
+
+  const handleLocalTestOrder = async () => {
+    if (cartEntries.length === 0) {
+      setFormError('Please add at least one item to order.');
+      return;
+    }
+    if (!customerName.trim() || customerName.trim().length < 2) {
+      setFormError('Please enter your name.');
+      return;
+    }
+    const phoneDigits = customerPhone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      setFormError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    setFormError(null);
+    setIsPaying(true);
+    const slotLabel = resolveSlotLabel();
+    const snapshotItems = cartEntries.map((it) => ({
+      id: it.id,
+      name: it.name,
+      price: it.price,
+      qty: it.qty,
+      itemTotal: it.itemTotal,
+    }));
+
+    try {
+      const savedOrder = await createOrReuseCafeOrder(slotLabel, snapshotItems, phoneDigits);
+      const confirmRes = await fetch(`/api/cafe-orders/${encodeURIComponent(savedOrder.id)}/test-confirm`, {
+        method: 'POST',
+      });
+      const confirmData = await confirmRes.json();
+      setIsPaying(false);
+      if (!confirmRes.ok || !confirmData?.ok) {
+        setFormError(confirmData?.error || 'Local test confirmation failed.');
+        return;
+      }
+      setPendingOrderCache(null);
+      setPaidReceipt({
+        orderCode: savedOrder.orderCode,
+        paymentId: confirmData.paymentId || 'LOCAL-TEST',
+        totalAmount: savedOrder.totalAmount,
+        slotLabel,
+        seatingLocation: seatingLocation.trim(),
+        items: snapshotItems,
+      });
+      setCart({});
+    } catch (err: any) {
+      setIsPaying(false);
+      setFormError(err?.message || 'Unable to complete local test order.');
+    }
+  };
+
   const handleRazorpayOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cartEntries.length === 0) {
@@ -234,27 +331,8 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
     }));
 
     try {
-      // 1. Save full food order to backend before opening Razorpay
-      const saveRes = await fetch('/api/cafe-orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: customerName.trim(),
-          customerPhone: phoneDigits.slice(-10),
-          seatingLocation: seatingLocation.trim(),
-          slotLabel,
-          specialNote: specialNote.trim(),
-          items: snapshotItems,
-        }),
-      });
-      const saveData = await saveRes.json();
-      if (!saveRes.ok || !saveData?.ok || !saveData?.order?.id) {
-        setFormError(saveData?.error || 'Could not save order. Please try again.');
-        setIsPaying(false);
-        return;
-      }
-
-      const savedOrder = saveData.order;
+      // 1. Save (or reuse) food order before opening Razorpay
+      const savedOrder = await createOrReuseCafeOrder(slotLabel, snapshotItems, phoneDigits);
 
       // 2. Create Razorpay order linked to this cafe order
       const rzpOrderResp = await createRazorpayOrder({
@@ -312,6 +390,7 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
           });
           setIsPaying(false);
           if (verifyRes.ok && verifyRes.verified) {
+            setPendingOrderCache(null);
             setPaidReceipt({
               orderCode: savedOrder.orderCode,
               paymentId: response.razorpay_payment_id,
@@ -990,6 +1069,18 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
                 <Lock className="w-4 h-4" />
                 <span>{isPaying ? 'Opening Razorpay...' : `Pay ₹${totalAmount} with Razorpay`}</span>
               </button>
+
+              {isLocalhost && (
+                <button
+                  type="button"
+                  disabled={isPaying}
+                  onClick={handleLocalTestOrder}
+                  className="w-full h-10 px-4 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] disabled:opacity-50 text-[#07070A] font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Complete Test Order (Localhost Only · No Charge)</span>
+                </button>
+              )}
 
               <p className="text-[11px] text-center text-white/45">
                 Secured by Razorpay · Cards, UPI, Netbanking &amp; Wallets · Order saved directly to Kesari Cafe.

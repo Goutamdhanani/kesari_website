@@ -402,6 +402,29 @@ app.post('/api/cafe-orders', publicPostRateLimiter, async (req, res) => {
   }
 });
 
+// Localhost-only test completion for cafe orders (never active on production domain)
+app.post('/api/cafe-orders/:id/test-confirm', publicPostRateLimiter, async (req, res) => {
+  try {
+    const host = String(req.hostname || '').toLowerCase();
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+      return res.status(403).json({ ok: false, error: 'Test confirm is only available on localhost.' });
+    }
+    const order = await dbService.getCafeOrderById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ ok: false, error: 'Food order not found.' });
+    }
+    const testPaymentId = `pay_local_test_${Date.now().toString(36)}`;
+    const updated = await dbService.markCafeOrderPaid(order.id, {
+      razorpayOrderId: order.razorpayOrderId || `order_local_test_${Date.now().toString(36)}`,
+      razorpayPaymentId: testPaymentId,
+    });
+    res.json({ ok: true, order: updated, paymentId: testPaymentId });
+  } catch (err) {
+    console.error('[POST /api/cafe-orders/:id/test-confirm]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
 async function handleCreateRazorpayOrder(req, res) {
   try {
     const { amount, currency = 'INR', receipt, notes, orderId } = req.body || {};
@@ -992,6 +1015,16 @@ app.patch('/api/admin/cafe-orders/:id', async (req, res) => {
     res.json({ ok: true, order: updated });
   } catch (err) {
     console.error('[PATCH /api/admin/cafe-orders/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.delete('/api/admin/cafe-orders/:id', async (req, res) => {
+  try {
+    await dbService.deleteCafeOrder(req.params.id);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[DELETE /api/admin/cafe-orders/:id]', err);
     res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });

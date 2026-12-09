@@ -7,6 +7,7 @@ import {
   Phone,
   RefreshCw,
   Search,
+  Trash2,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
@@ -167,13 +168,36 @@ export const FoodOrdersAdminTab: React.FC<FoodOrdersAdminTabProps> = ({
     }
   };
 
+  const deleteOrder = async (orderId: string, orderCode: string) => {
+    setBusyId(orderId);
+    try {
+      const res = await fetch(`/api/admin/cafe-orders/${encodeURIComponent(orderId)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        setOrders((prev) => {
+          const next = prev.filter((o) => o.id !== orderId);
+          onOrdersChange?.(next);
+          return next;
+        });
+        notify(`Removed #${orderCode}`);
+      }
+    } catch {
+      notify('Could not delete order.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const counts = useMemo(() => {
     let active = 0;
     let delivered = 0;
     let cancelled = 0;
     for (const o of orders) {
-      if (ACTIVE_STATUSES.has(o.status)) active += 1;
-      else if (o.status === 'delivered') delivered += 1;
+      const isPaid = o.paymentStatus === 'paid';
+      if (isPaid && ACTIVE_STATUSES.has(o.status)) active += 1;
+      else if (isPaid && o.status === 'delivered') delivered += 1;
       else if (o.status === 'cancelled') cancelled += 1;
     }
     return { active, delivered, cancelled, all: orders.length };
@@ -182,8 +206,9 @@ export const FoodOrdersAdminTab: React.FC<FoodOrdersAdminTabProps> = ({
   const visibleOrders = useMemo(() => {
     const q = search.toLowerCase().trim();
     return orders.filter((o) => {
-      if (filterTab === 'active' && !ACTIVE_STATUSES.has(o.status)) return false;
-      if (filterTab === 'delivered' && o.status !== 'delivered') return false;
+      const isPaid = o.paymentStatus === 'paid';
+      if (filterTab === 'active' && (!isPaid || !ACTIVE_STATUSES.has(o.status))) return false;
+      if (filterTab === 'delivered' && (!isPaid || o.status !== 'delivered')) return false;
       if (filterTab === 'cancelled' && o.status !== 'cancelled') return false;
       if (!q) return true;
       return (
@@ -510,6 +535,16 @@ export const FoodOrdersAdminTab: React.FC<FoodOrdersAdminTabProps> = ({
                     >
                       <Edit3 className="w-3 h-3" />
                       <span>Change</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => deleteOrder(order.id, order.orderCode)}
+                      aria-label={`Delete order ${order.orderCode}`}
+                      className="h-8 w-8 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 flex items-center justify-center"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
