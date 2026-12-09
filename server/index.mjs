@@ -334,14 +334,85 @@ app.get('/api/payments/config', async (req, res) => {
   }
 });
 
+app.post('/api/cafe-orders', publicPostRateLimiter, async (req, res) => {
+  try {
+    const {
+      customerName,
+      customerPhone,
+      seatingLocation,
+      slotLabel,
+      specialNote,
+      items,
+    } = req.body || {};
+
+    const cleanName = String(customerName || '').trim();
+    const digits = String(customerPhone || '').replace(/\D/g, '');
+    if (cleanName.length < 2) {
+      return res.status(400).json({ ok: false, error: 'Please enter your name.' });
+    }
+    if (digits.length < 10) {
+      return res.status(400).json({ ok: false, error: 'Please enter a valid 10-digit mobile number.' });
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ ok: false, error: 'Cart is empty.' });
+    }
+
+    const menu = await dbService.getCafeMenu();
+    const menuById = new Map((menu || []).map((m) => [m.id, m]));
+    const normalizedItems = [];
+    let totalAmount = 0;
+
+    for (const entry of items) {
+      const qty = Math.max(1, Math.min(50, Math.round(Number(entry?.qty || 0))));
+      const menuItem = menuById.get(String(entry?.id || ''));
+      const price = menuItem ? Number(menuItem.price) : Number(entry?.price || 0);
+      const name = menuItem ? menuItem.name : String(entry?.name || '').trim();
+      if (!name || !Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) {
+        return res.status(400).json({ ok: false, error: 'Invalid item in cart.' });
+      }
+      const itemTotal = price * qty;
+      totalAmount += itemTotal;
+      normalizedItems.push({
+        id: String(entry?.id || menuItem?.id || name),
+        name,
+        price,
+        qty,
+        itemTotal,
+      });
+    }
+
+    if (totalAmount < 1) {
+      return res.status(400).json({ ok: false, error: 'Order total must be at least ₹1.' });
+    }
+
+    const order = await dbService.createCafeOrder({
+      customerName: cleanName,
+      customerPhone: digits.slice(-10),
+      seatingLocation: String(seatingLocation || '').trim(),
+      slotLabel: String(slotLabel || 'ASAP').trim(),
+      specialNote: String(specialNote || '').trim(),
+      items: normalizedItems,
+      totalAmount,
+    });
+
+    res.status(201).json({ ok: true, order });
+  } catch (err) {
+    console.error('[POST /api/cafe-orders]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
 async function handleCreateRazorpayOrder(req, res) {
   try {
     const { amount, currency = 'INR', receipt, notes, orderId } = req.body || {};
     const cleanOrderId = typeof orderId === 'string' ? orderId.trim() : '';
+    const isCafeOrder = cleanOrderId.startsWith('CAFE-');
 
     let amountPaise = 0;
     if (cleanOrderId) {
-      const linked = await dbService.getOrderById(cleanOrderId);
+      const linked = isCafeOrder
+        ? await dbService.getCafeOrderById(cleanOrderId)
+        : await dbService.getOrderById(cleanOrderId);
       if (!linked) {
         return res.status(404).json({ ok: false, error: 'Referenced order not found.' });
       }
@@ -388,7 +459,11 @@ async function handleCreateRazorpayOrder(req, res) {
           notes: safeNotes,
         });
         if (cleanOrderId) {
-          await dbService.setRazorpayOrderId(cleanOrderId, rzpData.id);
+          if (isCafeOrder) {
+            await dbService.setCafeOrderRazorpayOrderId(cleanOrderId, rzpData.id);
+          } else {
+            await dbService.setRazorpayOrderId(cleanOrderId, rzpData.id);
+          }
         }
         return res.status(201).json({
           ok: true,
@@ -417,7 +492,11 @@ async function handleCreateRazorpayOrder(req, res) {
     // Awaiting Final Razorpay Keys: Return structured pending-integration order
     const pendingRzpOrderId = `order_kesari_pending_${crypto.randomBytes(6).toString('hex')}`;
     if (cleanOrderId) {
-      await dbService.setRazorpayOrderId(cleanOrderId, pendingRzpOrderId);
+      if (isCafeOrder) {
+        await dbService.setCafeOrderRazorpayOrderId(cleanOrderId, pendingRzpOrderId);
+      } else {
+        await dbService.setRazorpayOrderId(cleanOrderId, pendingRzpOrderId);
+      }
     }
     return res.status(201).json({
       ok: true,
@@ -472,8 +551,12 @@ async function handleVerifyRazorpayPayment(req, res) {
       });
     }
 
+    const isCafeOrder = cleanOrderId.startsWith('CAFE-');
+
     if (cleanOrderId) {
-      const order = await dbService.getOrderById(cleanOrderId);
+      const order = isCafeOrder
+        ? await dbService.getCafeOrderById(cleanOrderId)
+        : await dbService.getOrderById(cleanOrderId);
       if (!order) {
         return res.status(404).json({
           ok: false,
@@ -507,10 +590,15 @@ async function handleVerifyRazorpayPayment(req, res) {
     }
 
     const verifiedOrder = cleanOrderId
-      ? await dbService.verifyOrder(cleanOrderId, {
-          utr: String(razorpay_payment_id).trim(),
-          autoVerified: true,
-        })
+      ? isCafeOrder
+        ? await dbService.markCafeOrderPaid(cleanOrderId, {
+            razorpayOrderId: String(razorpay_order_id),
+            razorpayPaymentId: String(razorpay_payment_id).trim(),
+          })
+        : await dbService.verifyOrder(cleanOrderId, {
+            utr: String(razorpay_payment_id).trim(),
+            autoVerified: true,
+          })
       : null;
 
     return res.json({
@@ -871,14 +959,39 @@ app.get('/api/admin/data', async (req, res) => {
     const events = await dbService.getEvents();
     const artists = await dbService.getArtists();
     const orders = await dbService.getOrders();
+    const cafeOrders = await dbService.getCafeOrders();
     const bookings = await dbService.getBookings();
     const enquiries = await dbService.getEnquiries();
     const cafeMenu = await dbService.getCafeMenu();
     const settings = await dbService.getSettings();
     const health = dbService.getHealth();
-    res.json({ ok: true, events, artists, orders, bookings, enquiries, cafeMenu, settings, health });
+    res.json({ ok: true, events, artists, orders, cafeOrders, bookings, enquiries, cafeMenu, settings, health });
   } catch (err) {
     console.error('[GET /api/admin/data]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Admin Food / Cafe Orders Management
+app.get('/api/admin/cafe-orders', async (req, res) => {
+  try {
+    const cafeOrders = await dbService.getCafeOrders();
+    res.json({ ok: true, cafeOrders });
+  } catch (err) {
+    console.error('[GET /api/admin/cafe-orders]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.patch('/api/admin/cafe-orders/:id', async (req, res) => {
+  try {
+    const updated = await dbService.updateCafeOrder(req.params.id, req.body || {});
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Food order not found.' });
+    }
+    res.json({ ok: true, order: updated });
+  } catch (err) {
+    console.error('[PATCH /api/admin/cafe-orders/:id]', err);
     res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });

@@ -16,6 +16,7 @@ import {
   Trash2,
   Unlock,
   UserPlus,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import {
@@ -34,8 +35,9 @@ import {
 import { StudioArtist } from './ArtistsPage';
 import { QrStudioTab } from './QrStudioTab';
 import { CafeAdminTab } from './CafeAdminTab';
+import { CafeOrderRecord, FoodOrdersAdminTab } from './FoodOrdersAdminTab';
 
-type AdminTab = 'events' | 'cafe' | 'artists' | 'orders' | 'enquiries' | 'qr' | 'settings';
+type AdminTab = 'events' | 'cafe' | 'food_orders' | 'artists' | 'orders' | 'enquiries' | 'qr' | 'settings';
 
 interface StudioManagerViewProps {
   events: StudioEvent[];
@@ -56,6 +58,8 @@ interface StudioManagerViewProps {
   }>;
   initialSettings?: Record<string, any>;
   artists?: Array<StudioArtist & { status?: string; phone?: string; email?: string }>;
+  cafeOrders?: CafeOrderRecord[];
+  onCafeOrdersChange?: (orders: CafeOrderRecord[]) => void;
   openCreateOnMount?: boolean;
   onConsumeOpenCreate?: () => void;
   onToggleLive: (eventId: string) => void;
@@ -84,6 +88,8 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   enquiries = [],
   initialSettings,
   artists = [],
+  cafeOrders = [],
+  onCafeOrdersChange,
   openCreateOnMount,
   onConsumeOpenCreate,
   onToggleLive,
@@ -368,6 +374,21 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
           }`}
         >
           <span>Café Menu</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('food_orders')}
+          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            activeTab === 'food_orders'
+              ? 'bg-[#D8FF48] text-black'
+              : 'bg-white/5 text-white/70 hover:text-white'
+          }`}
+        >
+          <UtensilsCrossed className="w-3.5 h-3.5" />
+          <span>
+            Food Orders ({cafeOrders.filter((o) => ['active', 'preparing', 'ready'].includes(o.status)).length})
+          </span>
         </button>
 
         <button
@@ -663,6 +684,13 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
       )}
 
       {activeTab === 'cafe' && <CafeAdminTab />}
+
+      {activeTab === 'food_orders' && (
+        <FoodOrdersAdminTab
+          initialOrders={cafeOrders}
+          onOrdersChange={onCafeOrdersChange}
+        />
+      )}
 
       {activeTab === 'qr' && <QrStudioTab />}
 

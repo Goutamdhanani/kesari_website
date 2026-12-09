@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { StudioManagerView } from './components/StudioManagerView';
 import { StudioArtist } from './components/ArtistsPage';
+import { CafeOrderRecord } from './components/FoodOrdersAdminTab';
 import {
   CreateEventInput,
   INITIAL_EVENTS,
@@ -48,6 +49,7 @@ export const AdminApp: React.FC = () => {
   const [enquiries, setEnquiries] = useState<any[]>([]);
   const [studioSettings, setStudioSettings] = useState<Record<string, any> | undefined>(undefined);
   const [artists, setArtists] = useState<Array<StudioArtist & { status?: string; phone?: string; email?: string }>>([]);
+  const [cafeOrders, setCafeOrders] = useState<CafeOrderRecord[]>([]);
 
   // Compute live metrics
   const metrics: StudioMetrics = computeStudioMetrics(events, passes);
@@ -100,6 +102,9 @@ export const AdminApp: React.FC = () => {
         }
         if (data && data.artists && Array.isArray(data.artists)) {
           setArtists(data.artists);
+        }
+        if (data && data.cafeOrders && Array.isArray(data.cafeOrders)) {
+          setCafeOrders(data.cafeOrders);
         }
         setIsAuthenticated(true);
       })
@@ -162,6 +167,9 @@ export const AdminApp: React.FC = () => {
           if (adminData && adminData.bookings) setBookings(adminData.bookings);
           if (adminData && adminData.enquiries) setEnquiries(adminData.enquiries);
           if (adminData && adminData.settings) setStudioSettings(adminData.settings);
+          if (adminData && adminData.cafeOrders && Array.isArray(adminData.cafeOrders)) {
+            setCafeOrders(adminData.cafeOrders);
+          }
           if (adminData && adminData.orders) {
             const mappedPasses: TicketPass[] = adminData.orders.map((o: any) => ({
               id: o.id,
@@ -485,6 +493,8 @@ export const AdminApp: React.FC = () => {
           enquiries={enquiries}
           initialSettings={studioSettings}
           artists={artists}
+          cafeOrders={cafeOrders}
+          onCafeOrdersChange={setCafeOrders}
           onToggleLive={handleToggleEventLive}
           onDoorSale={handleDoorSale}
           onCreateEvent={handleCreateEvent}

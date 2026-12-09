@@ -313,6 +313,7 @@ class DatabaseService {
       events: [],
       artists: [],
       orders: [],
+      cafeOrders: [],
       bookings: [],
       enquiries: [],
       cafeMenu: DEFAULT_CAFE_MENU,
@@ -1118,6 +1119,158 @@ class DatabaseService {
     this.localData.artists = (this.localData.artists || []).filter((a) => a.id !== artistId);
     this.saveLocalFile();
     return { ok: true };
+  }
+
+  // --- CAFE / FOOD ORDERS ---
+  async getCafeOrders() {
+    if (this.isUsingMongo) {
+      const list = await this.mongoDb.collection('cafe_orders').find({}).sort({ createdAt: -1 }).toArray();
+      return list.map(({ _id, ...rest }) => rest);
+    }
+    return this.localData.cafeOrders || [];
+  }
+
+  async getCafeOrderById(orderId) {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return null;
+    if (this.isUsingMongo) {
+      const doc = await this.mongoDb.collection('cafe_orders').findOne({ id: cleanId });
+      if (!doc) return null;
+      const { _id, ...clean } = doc;
+      return clean;
+    }
+    return (this.localData.cafeOrders || []).find((o) => o.id === cleanId) || null;
+  }
+
+  async createCafeOrder(orderData) {
+    const id = generateServerCode('CAFE', 6);
+    const orderCode = generateServerCode('CF', 4);
+    const now = new Date().toISOString();
+    const record = {
+      id,
+      orderCode,
+      customerName: String(orderData.customerName || 'Guest').trim(),
+      customerPhone: String(orderData.customerPhone || '').trim(),
+      seatingLocation: String(orderData.seatingLocation || '').trim(),
+      slotLabel: String(orderData.slotLabel || 'ASAP').trim(),
+      specialNote: String(orderData.specialNote || '').trim(),
+      items: Array.isArray(orderData.items) ? orderData.items : [],
+      totalAmount: Number(orderData.totalAmount) || 0,
+      paymentMethod: 'razorpay',
+      paymentStatus: 'pending',
+      razorpayOrderId: null,
+      razorpayPaymentId: null,
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (this.isUsingMongo) {
+      await this.mongoDb.collection('cafe_orders').insertOne({ ...record });
+    } else {
+      if (!Array.isArray(this.localData.cafeOrders)) {
+        this.localData.cafeOrders = [];
+      }
+      this.localData.cafeOrders.unshift(record);
+      this.saveLocalFile();
+    }
+    return record;
+  }
+
+  async setCafeOrderRazorpayOrderId(orderId, razorpayOrderId) {
+    const cleanId = String(orderId || '').trim();
+    const cleanRzpId = String(razorpayOrderId || '').trim();
+    if (!cleanId || !cleanRzpId) return null;
+    const now = new Date().toISOString();
+
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('cafe_orders').findOneAndUpdate(
+        { id: cleanId },
+        { $set: { razorpayOrderId: cleanRzpId, updatedAt: now } },
+        { returnDocument: 'after' }
+      );
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
+    }
+
+    const order = (this.localData.cafeOrders || []).find((o) => o.id === cleanId);
+    if (!order) return null;
+    order.razorpayOrderId = cleanRzpId;
+    order.updatedAt = now;
+    this.saveLocalFile();
+    return order;
+  }
+
+  async markCafeOrderPaid(orderId, { razorpayOrderId, razorpayPaymentId } = {}) {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return null;
+    const now = new Date().toISOString();
+
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('cafe_orders').findOneAndUpdate(
+        { id: cleanId },
+        {
+          $set: {
+            paymentStatus: 'paid',
+            ...(razorpayOrderId ? { razorpayOrderId: String(razorpayOrderId) } : {}),
+            ...(razorpayPaymentId ? { razorpayPaymentId: String(razorpayPaymentId) } : {}),
+            updatedAt: now,
+          },
+        },
+        { returnDocument: 'after' }
+      );
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
+    }
+
+    const order = (this.localData.cafeOrders || []).find((o) => o.id === cleanId);
+    if (!order) return null;
+    order.paymentStatus = 'paid';
+    if (razorpayOrderId) order.razorpayOrderId = String(razorpayOrderId);
+    if (razorpayPaymentId) order.razorpayPaymentId = String(razorpayPaymentId);
+    order.updatedAt = now;
+    this.saveLocalFile();
+    return order;
+  }
+
+  async updateCafeOrder(orderId, patch = {}) {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return null;
+    const now = new Date().toISOString();
+    const allowedStatuses = new Set(['active', 'preparing', 'ready', 'delivered', 'cancelled']);
+    const updates = { updatedAt: now };
+
+    if (typeof patch.status === 'string' && allowedStatuses.has(patch.status)) {
+      updates.status = patch.status;
+    }
+    if (typeof patch.seatingLocation === 'string') {
+      updates.seatingLocation = patch.seatingLocation.trim().slice(0, 80);
+    }
+    if (typeof patch.slotLabel === 'string') {
+      updates.slotLabel = patch.slotLabel.trim().slice(0, 120);
+    }
+    if (typeof patch.specialNote === 'string') {
+      updates.specialNote = patch.specialNote.trim().slice(0, 240);
+    }
+
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('cafe_orders').findOneAndUpdate(
+        { id: cleanId },
+        { $set: updates },
+        { returnDocument: 'after' }
+      );
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
+    }
+
+    const order = (this.localData.cafeOrders || []).find((o) => o.id === cleanId);
+    if (!order) return null;
+    Object.assign(order, updates);
+    this.saveLocalFile();
+    return order;
   }
 }
 

@@ -7,9 +7,9 @@ import {
   Plus,
   Minus,
   Check,
-  MessageSquare,
+  CheckCircle2,
+  Lock,
   Trash2,
-  Send,
   AlertCircle,
   Receipt,
   Search,
@@ -22,6 +22,11 @@ import {
   X,
 } from 'lucide-react';
 import { StudioEvent } from '../utils/studioLogic';
+import {
+  createRazorpayOrder,
+  loadRazorpayScript,
+  verifyRazorpayPayment,
+} from '../utils/razorpay';
 
 import {
   DEFAULT_CAFE_MENU,
@@ -67,7 +72,6 @@ function getCafeItemImage(item: MenuItem): string {
 }
 
 export const CAFE_MENU_ITEMS = DEFAULT_CAFE_MENU;
-const CAFE_WHATSAPP_NUMBER = '917795777263'; // Target: 77957 77263
 
 type MenuFilter = 'all' | MenuCategoryId;
 
@@ -109,7 +113,15 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
   const [showOptionalDetails, setShowOptionalDetails] = useState(false);
   const [specialNote, setSpecialNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
-  const [orderSent, setOrderSent] = useState(false);
+  const [isPaying, setIsPaying] = useState(false);
+  const [paidReceipt, setPaidReceipt] = useState<{
+    orderCode: string;
+    paymentId: string;
+    totalAmount: number;
+    slotLabel: string;
+    seatingLocation: string;
+    items: Array<{ id: string; name: string; qty: number; itemTotal: number }>;
+  } | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const orderSectionId = useId();
 
@@ -159,7 +171,7 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
   const clearCart = () => {
     setCart({});
     setFormError(null);
-    setOrderSent(false);
+    setPaidReceipt(null);
   };
 
   // Cart summary calculations
@@ -173,11 +185,7 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
   const totalItemsCount = cartEntries.reduce((sum, it) => sum + it.qty, 0);
   const totalAmount = cartEntries.reduce((sum, it) => sum + it.itemTotal, 0);
 
-  const buildWhatsAppMessage = () => {
-    const itemsListText = cartEntries
-      .map((item) => `• ${item.qty}x ${item.name} - ₹${item.itemTotal}`)
-      .join('\n');
-
+  const resolveSlotLabel = () => {
     const pickedEvent = events.find((ev) => ev.id === selectedEventId);
     const resolvedEvent =
       selectedEventId === '__custom__'
@@ -186,42 +194,19 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
           ? `${pickedEvent.title} (${pickedEvent.dateLabel} · ${pickedEvent.timeLabel})`
           : customEventName.trim();
 
-    const slotText =
-      slotMode === 'event'
-        ? resolvedEvent
-          ? `*Event Slot:* ${resolvedEvent}`
-          : '*Slot:* At an Event'
-        : `*Slot:* ${
-            dateChoice === 'today'
-              ? `Today (${formattedDateLabel})`
-              : dateChoice === 'tomorrow'
-                ? `Tomorrow (${formattedDateLabel})`
-                : formattedDateLabel
-          } · ${selectedTimeSlot}`;
-
-    return [
-      `*KESARI CAFE ORDER*`,
-      slotText,
-      customerName.trim() ? `*Name:* ${customerName.trim()}` : null,
-      customerPhone.trim() ? `*Phone:* ${customerPhone.trim()}` : null,
-      seatingLocation.trim() ? `*Table / Seating:* ${seatingLocation.trim()}` : null,
-      `---------------------------------`,
-      itemsListText,
-      `---------------------------------`,
-      `*Total:* ₹${totalAmount}`,
-      specialNote.trim() ? `*Note:* ${specialNote.trim()}` : null,
-      `Please confirm my order.`,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    if (slotMode === 'event') {
+      return resolvedEvent ? `Event: ${resolvedEvent}` : 'At an Event';
+    }
+    const dayText =
+      dateChoice === 'today'
+        ? `Today (${formattedDateLabel})`
+        : dateChoice === 'tomorrow'
+          ? `Tomorrow (${formattedDateLabel})`
+          : formattedDateLabel;
+    return `${dayText} · ${selectedTimeSlot}`;
   };
 
-  const whatsappUrl =
-    cartEntries.length > 0
-      ? `https://wa.me/${CAFE_WHATSAPP_NUMBER}?text=${encodeURIComponent(buildWhatsAppMessage())}`
-      : '';
-
-  const handleSendWhatsAppOrder = (e: React.FormEvent) => {
+  const handleRazorpayOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cartEntries.length === 0) {
       setFormError('Please add at least one item to order.');
@@ -231,14 +216,129 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
       setFormError('Please enter your name.');
       return;
     }
-    if (!customerPhone.trim() || customerPhone.replace(/\D/g, '').length < 10) {
+    const phoneDigits = customerPhone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
       setFormError('Please enter a valid 10-digit mobile number.');
       return;
     }
 
     setFormError(null);
-    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-    setOrderSent(true);
+    setIsPaying(true);
+    const slotLabel = resolveSlotLabel();
+    const snapshotItems = cartEntries.map((it) => ({
+      id: it.id,
+      name: it.name,
+      price: it.price,
+      qty: it.qty,
+      itemTotal: it.itemTotal,
+    }));
+
+    try {
+      // 1. Save full food order to backend before opening Razorpay
+      const saveRes = await fetch('/api/cafe-orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: customerName.trim(),
+          customerPhone: phoneDigits.slice(-10),
+          seatingLocation: seatingLocation.trim(),
+          slotLabel,
+          specialNote: specialNote.trim(),
+          items: snapshotItems,
+        }),
+      });
+      const saveData = await saveRes.json();
+      if (!saveRes.ok || !saveData?.ok || !saveData?.order?.id) {
+        setFormError(saveData?.error || 'Could not save order. Please try again.');
+        setIsPaying(false);
+        return;
+      }
+
+      const savedOrder = saveData.order;
+
+      // 2. Create Razorpay order linked to this cafe order
+      const rzpOrderResp = await createRazorpayOrder({
+        amount: Math.round(savedOrder.totalAmount * 100),
+        receipt: savedOrder.orderCode || savedOrder.id,
+        notes: {
+          orderType: 'cafe',
+          orderCode: savedOrder.orderCode,
+          customerName: savedOrder.customerName,
+          customerPhone: savedOrder.customerPhone,
+        },
+        orderId: savedOrder.id,
+      });
+
+      if (!rzpOrderResp.ok) {
+        setFormError(rzpOrderResp.error || 'Could not initialize Razorpay checkout.');
+        setIsPaying(false);
+        return;
+      }
+
+      const checkoutKey = rzpOrderResp.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || '';
+      if (rzpOrderResp.mode !== 'live' || !checkoutKey) {
+        setFormError('Razorpay gateway keys are not configured on the server.');
+        setIsPaying(false);
+        return;
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        setFormError('Unable to load Razorpay Checkout SDK. Please refresh and try again.');
+        setIsPaying(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: checkoutKey,
+        amount: rzpOrderResp.razorpayOrder.amount,
+        currency: rzpOrderResp.razorpayOrder.currency,
+        name: 'Kesari Cafe · The Memory Studio',
+        description: `Cafe Order ${savedOrder.orderCode} (${snapshotItems.length} items)`,
+        order_id: rzpOrderResp.razorpayOrder.id,
+        prefill: {
+          name: savedOrder.customerName,
+          contact: savedOrder.customerPhone,
+        },
+        theme: { color: '#D8FF48' },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          const verifyRes = await verifyRazorpayPayment({
+            ...response,
+            orderId: savedOrder.id,
+          });
+          setIsPaying(false);
+          if (verifyRes.ok && verifyRes.verified) {
+            setPaidReceipt({
+              orderCode: savedOrder.orderCode,
+              paymentId: response.razorpay_payment_id,
+              totalAmount: savedOrder.totalAmount,
+              slotLabel,
+              seatingLocation: seatingLocation.trim(),
+              items: snapshotItems,
+            });
+            setCart({});
+          } else {
+            setFormError(verifyRes.error || 'Payment signature verification failed.');
+          }
+        },
+        modal: {
+          ondismiss: () => setIsPaying(false),
+        },
+      });
+
+      rzp.on('payment.failed', (resp) => {
+        setIsPaying(false);
+        setFormError(resp?.error?.description || 'Payment failed. Please retry.');
+      });
+      rzp.open();
+    } catch {
+      setIsPaying(false);
+      setFormError('Unable to process Razorpay payment. Please try again.');
+    }
   };
 
   const renderCard = (item: MenuItem, index: number, gridMode = false) => {
@@ -610,8 +710,56 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
               </span>
             </div>
 
-            {/* Tap-to-Select Slot / Event Scheduler */}
-            <form onSubmit={handleSendWhatsAppOrder} className="space-y-4 pt-1">
+            {/* Tap-to-Select Slot / Event Scheduler or Paid Receipt */}
+            {paidReceipt ? (
+              <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-4 text-center">
+                <div className="mx-auto w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-300">
+                    Order Confirmed &amp; Paid
+                  </p>
+                  <h4 className="text-xl font-bold text-white mt-1">
+                    Order #{paidReceipt.orderCode}
+                  </h4>
+                  <p className="text-xs text-white/60 mt-1">
+                    {paidReceipt.slotLabel}
+                    {paidReceipt.seatingLocation ? ` · ${paidReceipt.seatingLocation}` : ''}
+                  </p>
+                </div>
+
+                <div className="text-left rounded-xl bg-black/35 border border-white/10 p-3 space-y-1.5 text-xs">
+                  {paidReceipt.items.map((it) => (
+                    <div key={it.id} className="flex justify-between text-white/85">
+                      <span>
+                        {it.qty}× {it.name}
+                      </span>
+                      <span className="font-semibold">₹{it.itemTotal}</span>
+                    </div>
+                  ))}
+                  <div className="pt-2 border-t border-white/10 flex justify-between font-bold text-[#D8FF48]">
+                    <span>Total Paid (Razorpay)</span>
+                    <span>₹{paidReceipt.totalAmount}</span>
+                  </div>
+                  <div className="text-[10px] text-white/45 font-mono pt-1">
+                    Payment ID: {paidReceipt.paymentId}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaidReceipt(null);
+                    setCheckoutOpen(false);
+                  }}
+                  className="w-full h-11 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] font-bold text-xs transition-colors"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+            <form onSubmit={handleRazorpayOrderSubmit} className="space-y-4 pt-1">
               <div className="space-y-2.5">
                 <span className="text-xs font-semibold text-white/80 flex items-center gap-1.5">
                   <Calendar size={13} className="text-[#D8FF48]" />
@@ -836,17 +984,18 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
               {/* Submit CTA */}
               <button
                 type="submit"
-                className="w-full h-12 px-4 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] active:scale-[0.98] text-[#07070A] font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                disabled={isPaying}
+                className="w-full h-12 px-4 rounded-full bg-[#3395FF] hover:bg-[#2584EB] disabled:opacity-50 active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_0_20px_rgba(51,149,255,0.3)]"
               >
-                <MessageSquare className="w-4 h-4" />
-                <span>Send Order on WhatsApp</span>
-                <Send className="w-4 h-4" />
+                <Lock className="w-4 h-4" />
+                <span>{isPaying ? 'Opening Razorpay...' : `Pay ₹${totalAmount} with Razorpay`}</span>
               </button>
 
               <p className="text-[11px] text-center text-white/45">
-                Opens WhatsApp with your items, pickup date/time, event &amp; total (₹{totalAmount}) pre-filled.
+                Secured by Razorpay · Cards, UPI, Netbanking &amp; Wallets · Order saved directly to Kesari Cafe.
               </p>
             </form>
+            )}
             </motion.div>
           </div>
         )}
@@ -881,7 +1030,7 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
               className="shrink-0 h-10 px-4 rounded-xl bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
             >
               <Receipt className="w-3.5 h-3.5" />
-              <span>Select Slot &amp; Send</span>
+              <span>Checkout &amp; Pay</span>
             </button>
           </motion.div>
         )}
