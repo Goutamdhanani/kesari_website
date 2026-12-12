@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookmarkPlus, Coffee, Layers, Plus, RotateCcw, Save, Search, Trash2, X } from 'lucide-react';
+import { BookmarkPlus, Coffee, Layers, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from 'lucide-react';
 import {
   DEFAULT_CAFE_MENU,
   MENU_CATEGORIES,
@@ -30,6 +30,13 @@ export const CafeAdminTab: React.FC = () => {
   const [newPrice, setNewPrice] = useState('120');
   const [newCategoryId, setNewCategoryId] = useState<MenuCategoryId>('mains');
   const [newBadge, setNewBadge] = useState('');
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{
+    name: string;
+    price: string;
+    categoryId: MenuCategoryId;
+    badge: string;
+  }>({ name: '', price: '', categoryId: 'mains', badge: '' });
 
   const getAuthHeaders = () => {
     const token = window.sessionStorage.getItem('kesari_admin_token');
@@ -483,6 +490,96 @@ export const CafeAdminTab: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[520px] overflow-y-auto pr-1">
             {filteredItems.map((item) => {
               const isAvailable = item.available !== false;
+              const isEditing = editingItemId === item.id;
+              if (isEditing) {
+                return (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-2xl border border-[#D8FF48]/45 bg-[#10130B] space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#D8FF48]">
+                        Edit Food Item
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingItemId(null)}
+                        aria-label="Cancel edit"
+                        className="text-white/55 hover:text-white"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={editDraft.name}
+                        onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
+                        placeholder="Item name"
+                        className="sm:col-span-2 h-9 px-3 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-[#D8FF48]"
+                      />
+                      <select
+                        value={editDraft.categoryId}
+                        onChange={(e) =>
+                          setEditDraft((d) => ({ ...d, categoryId: e.target.value as MenuCategoryId }))
+                        }
+                        className="h-9 px-2.5 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-[#D8FF48]"
+                      >
+                        {MENU_CATEGORIES.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min="1"
+                        value={editDraft.price}
+                        onChange={(e) => setEditDraft((d) => ({ ...d, price: e.target.value }))}
+                        placeholder="Price ₹"
+                        className="h-9 px-3 rounded-lg bg-black/50 border border-white/15 text-xs font-mono text-white focus:outline-none focus:border-[#D8FF48]"
+                      />
+                      <input
+                        type="text"
+                        value={editDraft.badge}
+                        onChange={(e) => setEditDraft((d) => ({ ...d, badge: e.target.value }))}
+                        placeholder="Badge (optional)"
+                        className="sm:col-span-2 h-9 px-3 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-[#D8FF48]"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={async () => {
+                          const cat = MENU_CATEGORIES.find((c) => c.id === editDraft.categoryId);
+                          const updated: MenuItem = {
+                            ...item,
+                            name: editDraft.name.trim() || item.name,
+                            price: Math.max(1, Number(editDraft.price) || item.price),
+                            categoryId: editDraft.categoryId,
+                            category: cat?.label || item.category,
+                            badge: editDraft.badge.trim() || undefined,
+                          };
+                          setItems((prev) => prev.map((it) => (it.id === item.id ? updated : it)));
+                          setEditingItemId(null);
+                          await handleSaveItemPrice(updated);
+                        }}
+                        className="flex-1 h-8 rounded-lg bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-xs font-bold"
+                      >
+                        Save Changes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingItemId(null)}
+                        className="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
               return (
               <div
                 key={item.id}
@@ -538,6 +635,22 @@ export const CafeAdminTab: React.FC = () => {
                       className="w-12 bg-transparent text-xs font-mono font-bold text-white focus:outline-none"
                     />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingItemId(item.id);
+                      setEditDraft({
+                        name: item.name,
+                        price: String(item.price),
+                        categoryId: item.categoryId,
+                        badge: item.badge || '',
+                      });
+                    }}
+                    aria-label={`Edit ${item.name}`}
+                    className="w-8 h-8 rounded-lg bg-white/8 hover:bg-[#D8FF48] text-white/75 hover:text-black flex items-center justify-center transition-colors"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => void handleSaveItemPrice(item)}

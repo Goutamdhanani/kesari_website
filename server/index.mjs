@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import Razorpay from 'razorpay';
@@ -146,15 +147,127 @@ app.get('/network-qr.png', async (req, res, next) => {
   }
 });
 
-// Public Content (strips private admin fields such as checkinWebhookUrl)
+// High-speed in-memory cache for /api/content + extracted event images
+const CONTENT_CACHE_TTL_MS = 60_000;
+let contentCache = null; // { jsonBuffer, gzipBuffer, etag, expiresAt }
+let contentCacheInflight = null;
+const eventImageCache = new Map(); // eventId -> { buffer, contentType, etag }
+
+function invalidateContentCache() {
+  contentCache = null;
+  eventImageCache.clear();
+}
+
+function extractInlineEventImage(evt) {
+  if (!evt || typeof evt.imageUrl !== 'string' || !evt.imageUrl.startsWith('data:image/')) {
+    return evt;
+  }
+  const match = evt.imageUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) return evt;
+  try {
+    const contentType = match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+    const etag = crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 12);
+    eventImageCache.set(evt.id, { buffer, contentType, etag });
+    return {
+      ...evt,
+      imageUrl: `/api/events/${encodeURIComponent(evt.id)}/image?v=${etag}`,
+    };
+  } catch {
+    return evt;
+  }
+}
+
+async function getCachedContentPayload() {
+  const now = Date.now();
+  if (contentCache && contentCache.expiresAt > now) {
+    return contentCache;
+  }
+  if (contentCacheInflight) {
+    return contentCacheInflight;
+  }
+  contentCacheInflight = (async () => {
+    const [events, rawSettings, cafeMenu] = await Promise.all([
+      dbService.getEvents(),
+      dbService.getSettings(),
+      dbService.getCafeMenu(),
+    ]);
+    const { checkinWebhookUrl: _privateWebhook, ...publicSettings } = rawSettings || {};
+    const lightEvents = (events || []).map(extractInlineEventImage);
+    const payload = JSON.stringify({
+      ok: true,
+      events: lightEvents,
+      settings: publicSettings,
+      cafeMenu,
+    });
+    const jsonBuffer = Buffer.from(payload, 'utf8');
+    const gzipBuffer = zlib.gzipSync(jsonBuffer, { level: 6 });
+    const etag = `"${crypto.createHash('sha1').update(jsonBuffer).digest('hex').slice(0, 16)}"`;
+    contentCache = {
+      jsonBuffer,
+      gzipBuffer,
+      etag,
+      expiresAt: Date.now() + CONTENT_CACHE_TTL_MS,
+    };
+    return contentCache;
+  })().finally(() => {
+    contentCacheInflight = null;
+  });
+  return contentCacheInflight;
+}
+
+// Serve extracted event cover images with long browser caching
+app.get('/api/events/:id/image', async (req, res) => {
+  try {
+    const eventId = req.params.id;
+    let cached = eventImageCache.get(eventId);
+    if (!cached) {
+      await getCachedContentPayload();
+      cached = eventImageCache.get(eventId);
+    }
+    if (!cached) {
+      const evt = await dbService.getEventById(eventId);
+      if (evt) extractInlineEventImage(evt);
+      cached = eventImageCache.get(eventId);
+    }
+    if (!cached) {
+      return res.status(404).end();
+    }
+    const quotedEtag = `"${cached.etag}"`;
+    if (req.headers['if-none-match'] === quotedEtag) {
+      return res.status(304).end();
+    }
+    res.set({
+      'Content-Type': cached.contentType,
+      'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+      ETag: quotedEtag,
+    });
+    res.send(cached.buffer);
+  } catch (err) {
+    console.error('[GET /api/events/:id/image]', err);
+    res.status(500).end();
+  }
+});
+
+// Public Content (cached, gzipped, strips private admin fields & inline base64 images)
 app.get('/api/content', async (req, res) => {
   try {
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-    const events = await dbService.getEvents();
-    const rawSettings = await dbService.getSettings();
-    const { checkinWebhookUrl: _privateWebhook, ...publicSettings } = rawSettings || {};
-    const cafeMenu = await dbService.getCafeMenu();
-    res.json({ ok: true, events, settings: publicSettings, cafeMenu });
+    const entry = await getCachedContentPayload();
+    if (req.headers['if-none-match'] === entry.etag) {
+      return res.status(304).end();
+    }
+    res.set({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=30, stale-while-revalidate=120',
+      ETag: entry.etag,
+      Vary: 'Accept-Encoding',
+    });
+    const acceptsGzip = String(req.headers['accept-encoding'] || '').includes('gzip');
+    if (acceptsGzip) {
+      res.set('Content-Encoding', 'gzip');
+      return res.send(entry.gzipBuffer);
+    }
+    res.send(entry.jsonBuffer);
   } catch (err) {
     console.error('[GET /api/content]', err);
     res.status(500).json({ ok: false, error: 'Internal server error.' });
@@ -164,6 +277,7 @@ app.get('/api/content', async (req, res) => {
 // Public Cafe Menu
 app.get('/api/cafe-menu', async (req, res) => {
   try {
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
     const items = await dbService.getCafeMenu();
     res.json({ ok: true, items, categories: MENU_CATEGORIES });
   } catch (err) {
@@ -1037,6 +1151,7 @@ app.post('/api/admin/cafe-menu', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Valid item name and price required.' });
     }
     const item = await dbService.saveCafeItem(req.body);
+    invalidateContentCache();
     res.status(201).json({ ok: true, item });
   } catch (err) {
     console.error('[POST /api/admin/cafe-menu]', err);
@@ -1047,6 +1162,7 @@ app.post('/api/admin/cafe-menu', async (req, res) => {
 app.put('/api/admin/cafe-menu/:id', async (req, res) => {
   try {
     const item = await dbService.saveCafeItem(req.body || {}, req.params.id);
+    invalidateContentCache();
     res.json({ ok: true, item });
   } catch (err) {
     console.error('[PUT /api/admin/cafe-menu/:id]', err);
@@ -1057,6 +1173,7 @@ app.put('/api/admin/cafe-menu/:id', async (req, res) => {
 app.delete('/api/admin/cafe-menu/:id', async (req, res) => {
   try {
     await dbService.deleteCafeItem(req.params.id);
+    invalidateContentCache();
     res.json({ ok: true });
   } catch (err) {
     console.error('[DELETE /api/admin/cafe-menu/:id]', err);
@@ -1067,6 +1184,7 @@ app.delete('/api/admin/cafe-menu/:id', async (req, res) => {
 app.post('/api/admin/cafe-menu/reset', async (req, res) => {
   try {
     const items = await dbService.resetCafeMenu();
+    invalidateContentCache();
     res.json({ ok: true, items });
   } catch (err) {
     console.error('[POST /api/admin/cafe-menu/reset]', err);
@@ -1114,6 +1232,7 @@ app.post('/api/admin/cafe-menu/profiles/:id/apply', async (req, res) => {
     if (!result) {
       return res.status(404).json({ ok: false, error: 'Profile not found.' });
     }
+    invalidateContentCache();
     res.json({ ok: true, ...result });
   } catch (err) {
     console.error('[POST /api/admin/cafe-menu/profiles/:id/apply]', err);
@@ -1160,6 +1279,7 @@ app.delete('/api/admin/artists/:id', async (req, res) => {
 app.put('/api/admin/events/:id', async (req, res) => {
   try {
     const saved = await dbService.saveEvent(req.body, req.params.id);
+    invalidateContentCache();
     res.json({ ok: true, event: saved });
   } catch (err) {
     console.error('[PUT /api/admin/events/:id]', err);
@@ -1170,6 +1290,7 @@ app.put('/api/admin/events/:id', async (req, res) => {
 app.delete('/api/admin/events/:id', async (req, res) => {
   try {
     await dbService.deleteEvent(req.params.id);
+    invalidateContentCache();
     res.json({ ok: true });
   } catch (err) {
     console.error('[DELETE /api/admin/events/:id]', err);
@@ -1730,6 +1851,11 @@ const server = isPortNumber
   : app.listen(PORT, () => {
       console.log(`[Kesari Studio Server] Listening on socket ${PORT}`);
     });
+
+// Warm /api/content cache shortly after startup so first visitor is instant
+setTimeout(() => {
+  getCachedContentPayload().catch(() => {});
+}, 2500);
 
 export { app, server };
 export default app;

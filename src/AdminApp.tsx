@@ -270,6 +270,21 @@ export const AdminApp: React.FC = () => {
     return { ok: true, created: res.created };
   };
 
+  const handleUpdateEvent = (updatedEvent: StudioEvent) => {
+    setEvents((prev) =>
+      prev.map((e) => (e.id === updatedEvent.id ? updatedEvent : e))
+    );
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    fetch(`/api/admin/events/${updatedEvent.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(updatedEvent),
+    }).catch(() => {});
+  };
+
   const handleDeleteEvent = (eventId: string) => {
     setEvents((prev) => prev.filter((e) => e.id !== eventId));
     const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
@@ -498,6 +513,7 @@ export const AdminApp: React.FC = () => {
           onToggleLive={handleToggleEventLive}
           onDoorSale={handleDoorSale}
           onCreateEvent={handleCreateEvent}
+          onUpdateEvent={handleUpdateEvent}
           onDeleteEvent={handleDeleteEvent}
           onReviewOrder={handleReviewOrder}
           onReviewArtist={(artistId, status) => {

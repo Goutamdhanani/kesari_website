@@ -8,6 +8,7 @@ import {
   Key,
   Layers,
   Lock,
+  Pencil,
   Plus,
   QrCode,
   RefreshCw,
@@ -67,6 +68,7 @@ interface StudioManagerViewProps {
   onCreateEvent: (
     input: CreateEventInput
   ) => { ok: true; created: StudioEvent } | { ok: false; error: string };
+  onUpdateEvent?: (event: StudioEvent) => void;
   onDeleteEvent?: (eventId: string) => void;
   onReviewOrder?: (passId: string, status: 'confirmed' | 'rejected') => void;
   onReviewArtist?: (artistId: string, status: 'approved' | 'rejected') => void;
@@ -95,6 +97,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   onToggleLive,
   onDoorSale,
   onCreateEvent,
+  onUpdateEvent,
   onDeleteEvent,
   onReviewOrder,
   onReviewArtist,
@@ -103,6 +106,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>('events');
 
   const [showCreateModal, setShowCreateModal] = useState(Boolean(openCreateOnMount));
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Form State
@@ -274,8 +278,65 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     setTimeout(() => setSettingsSaved(false), 3000);
   };
 
+  const openEditEvent = (evt: StudioEvent) => {
+    setEditingEventId(evt.id);
+    setTitle(evt.title || '');
+    setArtistOrHost(evt.artistOrHost || '');
+    setVenue(evt.venue || 'Kesari - The Memory Studio, Koramangala');
+    setCity(evt.city || 'Bangalore');
+    setDateLabel(evt.dateLabel || '');
+    setTimeLabel(evt.timeLabel || '');
+    setBasePrice(String(evt.basePrice ?? 0));
+    setCapacity(String(evt.capacity ?? 40));
+    setCategory(evt.category || 'nightlife');
+    setTheme(evt.theme || 'plum');
+    setDescription(evt.description || '');
+    setImageUrl(evt.imageUrl || '');
+    setBadge(evt.badge || '');
+    setFormError(null);
+    setShowCreateModal(true);
+  };
+
+  const closeEventModal = () => {
+    setShowCreateModal(false);
+    setEditingEventId(null);
+    setFormError(null);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingEventId && onUpdateEvent) {
+      const existing = events.find((ev) => ev.id === editingEventId);
+      if (existing) {
+        if (!title.trim()) {
+          setFormError('Event title is required.');
+          return;
+        }
+        onUpdateEvent({
+          ...existing,
+          title: title.trim(),
+          artistOrHost: artistOrHost.trim(),
+          venue: venue.trim(),
+          city: city.trim(),
+          dateLabel: dateLabel.trim(),
+          timeLabel: timeLabel.trim(),
+          basePrice: Number(basePrice) || 0,
+          capacity: Math.max(1, Number(capacity) || existing.capacity),
+          category,
+          theme,
+          description: description.trim(),
+          imageUrl: imageUrl.trim() || undefined,
+          badge: badge.trim() || undefined,
+        });
+        setTitle('');
+        setArtistOrHost('');
+        setDescription('');
+        setImageUrl('');
+        closeEventModal();
+        return;
+      }
+    }
+
     const res = onCreateEvent({
       title,
       artistOrHost,
@@ -300,6 +361,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     setArtistOrHost('');
     setDescription('');
     setImageUrl('');
+    setEditingEventId(null);
     setShowCreateModal(false);
   };
 
@@ -551,6 +613,17 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       Base {formatCurrencyINR(evt.basePrice)}
                     </span>
                     <div className="flex items-center gap-2">
+                      {onUpdateEvent && (
+                        <button
+                          type="button"
+                          onClick={() => openEditEvent(evt)}
+                          aria-label={`Edit event ${evt.title}`}
+                          className="h-9 px-3 rounded-full bg-white/10 hover:bg-[#D8FF48] text-white/85 hover:text-[#07070A] text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      )}
                       {onDeleteEvent && (
                         <button
                           type="button"
@@ -984,12 +1057,14 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 <span className="text-xs font-bold text-[#D8FF48] uppercase tracking-wider">
                   Kesari Studio
                 </span>
-                <h3 className="text-lg font-semibold text-white">Launch New Event Drop</h3>
+                <h3 className="text-lg font-semibold text-white">
+                  {editingEventId ? 'Edit Event Drop' : 'Launch New Event Drop'}
+                </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setShowCreateModal(false)}
-                aria-label="Close create event dialog"
+                onClick={closeEventModal}
+                aria-label="Close event dialog"
                 className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
               >
                 <X className="w-4 h-4" />
@@ -1185,7 +1260,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 type="submit"
                 className="w-full h-11 rounded-full bg-[#D8FF48] text-[#07070A] font-bold text-xs hover:bg-[#C8EE38] transition-colors"
               >
-                Publish Live Drop
+                {editingEventId ? 'Save Event Changes' : 'Publish Live Drop'}
               </button>
             </form>
           </div>
