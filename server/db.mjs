@@ -1028,12 +1028,42 @@ class DatabaseService {
     }));
     if (cleaned.length === 0) return this.getCafeMenu();
 
-    if (this.isUsingMongo) {
-      await this.mongoDb.collection('cafe_menu').deleteMany({});
-      await this.mongoDb.collection('cafe_menu').insertMany(cleaned);
-      return cleaned;
+    // Never delete existing or extra-added menu items.
+    // Only turn ON items that were ON in the snapshot; every other item
+    // (including any extra items added later) stays in the menu and turns OFF.
+    const current = await this.getCafeMenu();
+    const onIds = new Set(cleaned.filter((i) => i.available !== false).map((i) => i.id));
+    const currentById = new Map(current.map((item) => [item.id, item]));
+
+    const merged = current.map(({ _id, ...rest }) => ({
+      ...rest,
+      available: onIds.has(rest.id),
+    }));
+
+    for (const snapItem of cleaned) {
+      if (!currentById.has(snapItem.id)) {
+        merged.push({
+          ...snapItem,
+          available: snapItem.available !== false,
+        });
+      }
     }
-    this.localData.cafeMenu = cleaned;
+
+    if (this.isUsingMongo) {
+      const ops = merged.map((item) => ({
+        updateOne: {
+          filter: { id: item.id },
+          update: { $set: item },
+          upsert: true,
+        },
+      }));
+      if (ops.length > 0) {
+        await this.mongoDb.collection('cafe_menu').bulkWrite(ops);
+      }
+      return merged;
+    }
+
+    this.localData.cafeMenu = merged;
     this.saveLocalFile();
     return this.localData.cafeMenu;
   }
