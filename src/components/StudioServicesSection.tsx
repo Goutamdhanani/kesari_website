@@ -18,22 +18,22 @@ const SERVICE_ROWS: Array<{
 }> = [
   {
     kind: 'gear',
-    title: 'Rent Sound Gear',
-    subtitle: '13 Official Items · Speakers, Mics, Mixers',
+    title: 'Rent Sound',
+    subtitle: 'Speakers, Mics & Mixers',
     Icon: Speaker,
     accentBg: 'bg-[#6F78E8]/25 text-[#A5ADFF]',
   },
   {
     kind: 'membership',
-    title: 'Studio Memberships',
-    subtitle: '3 Tiers from ₹3,000 · Coworking & 60 Coffees',
+    title: 'Membership',
+    subtitle: 'From ₹3,000 · Work & Coffee',
     Icon: CreditCard,
     accentBg: 'bg-[#E052A6]/25 text-[#FF9ED8]',
   },
   {
     kind: 'space',
-    title: 'Rent Out Studio Space',
-    subtitle: 'Grove Hall, Joy Hall, Café Area & Full Studio · From ₹1,000/hr',
+    title: 'Rent Space',
+    subtitle: 'Halls, Café & Full Studio · From ₹1,000/hr',
     Icon: Building2,
     accentBg: 'bg-[#3F8796]/30 text-[#8FE3F4]',
   },
@@ -66,15 +66,15 @@ export const StudioServicesSection: React.FC<StudioServicesSectionProps> = ({
           <div className="absolute inset-x-3.5 bottom-3 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-white">Grove Hall &amp; Joy Hall</span>
             <span className="text-[11px] font-medium text-white/80">
-              Explore Spaces &gt;
+              View Spaces &gt;
             </span>
           </div>
         </button>
 
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-sm font-semibold text-white">Studio Services &amp; Gear</h2>
+          <h2 className="text-sm font-semibold text-white">Rent &amp; Services</h2>
           <span className="text-[11px] text-white/60 tabular-nums">
-            {bookingsCount > 0 ? `${bookingsCount} Booked` : 'Official Catalog'}
+            {bookingsCount > 0 ? `${bookingsCount} Booked` : 'See Prices'}
           </span>
         </div>
 
@@ -131,10 +131,10 @@ export const StudioServicesSection: React.FC<StudioServicesSectionProps> = ({
 
         <div className="relative z-10 my-5">
           <h2 className="text-2xl sm:text-[26px] font-bold text-white tracking-tight text-balance">
-            Organise Your Event
+            Book Your Event
           </h2>
           <p className="mt-2 text-sm text-white/75 leading-relaxed max-w-sm">
-            Host live gigs, acoustic sets, and workshops inside our treated acoustic hall or lounge with Yamaha PA &amp; pro audio engineer.
+            Host gigs, open mics, workshops &amp; parties with sound and lights included.
           </p>
         </div>
 
@@ -145,7 +145,7 @@ export const StudioServicesSection: React.FC<StudioServicesSectionProps> = ({
             onClick={onPlanEvent}
             className="w-full h-12 px-5 rounded-full bg-white text-[#07070A] font-semibold text-sm flex items-center justify-between hover:bg-white/90 transition-colors shadow-[0_12px_30px_rgba(0,0,0,0.45)]"
           >
-            <span>Plan Your Event</span>
+            <span>Book Now</span>
             <ChevronRight className="w-4 h-4" />
           </motion.button>
         </div>

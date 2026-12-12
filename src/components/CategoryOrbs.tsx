@@ -24,8 +24,8 @@ const FEATURE_ORBS: FeatureOrb[] = [
   {
     // Sphere 1: Electric Blue / Neon Sapphire (Matches Reference Image 1)
     id: 'events',
-    title: 'Discover',
-    badge: 'Upcoming Events',
+    title: 'Events',
+    badge: 'Live Shows',
     badgeColor: 'text-[#93C5FD] bg-[#1E40AF]/20 border border-[#3B82F6]/35',
     glowColor: 'rgba(37, 99, 235, 0.55)',
     gifFilter: 'contrast(115%) brightness(1.2) saturate(160%)',
@@ -34,8 +34,8 @@ const FEATURE_ORBS: FeatureOrb[] = [
   {
     // Sphere 2: Warm Amber / Sunset Gold (Matches Reference Image 1)
     id: 'organise',
-    title: 'Host With Us',
-    badge: 'Event Bookings',
+    title: 'Rent Space',
+    badge: 'Book Venue',
     badgeColor: 'text-[#FDE68A] bg-[#B45309]/20 border border-[#F59E0B]/35',
     glowColor: 'rgba(245, 158, 11, 0.50)',
     gifFilter: 'hue-rotate(152deg) contrast(115%) brightness(1.15) saturate(165%)',
@@ -44,8 +44,8 @@ const FEATURE_ORBS: FeatureOrb[] = [
   {
     // Sphere 3: Mint Cyan / Emerald Teal (Matches Reference Image 1)
     id: 'accessories',
-    title: 'Book Talent',
-    badge: 'Artist Management',
+    title: 'Book Artist',
+    badge: 'Singers & DJs',
     badgeColor: 'text-[#99F6E4] bg-[#0F766E]/20 border border-[#14B8A6]/35',
     glowColor: 'rgba(20, 184, 166, 0.50)',
     gifFilter: 'hue-rotate(240deg) contrast(118%) brightness(1.2) saturate(180%)',
@@ -54,8 +54,8 @@ const FEATURE_ORBS: FeatureOrb[] = [
   {
     // Sphere 4: Radiant Violet / Royal Purple (Matches Reference Image 1)
     id: 'artist',
-    title: 'Event Extra',
-    badge: 'Audio & Activity',
+    title: 'Extras',
+    badge: 'Sound & Games',
     badgeColor: 'text-[#E9D5FF] bg-[#6B21A8]/20 border border-[#A855F7]/35',
     glowColor: 'rgba(168, 85, 247, 0.55)',
     gifFilter: 'hue-rotate(55deg) contrast(118%) brightness(1.22) saturate(185%)',

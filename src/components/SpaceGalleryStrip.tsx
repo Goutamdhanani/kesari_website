@@ -29,7 +29,7 @@ export const SpaceGalleryStrip: React.FC<SpaceGalleryStripProps> = ({
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
           {spaceLabel} Gallery ({photos.length})
         </span>
-        <span className="text-[10px] text-white/40">Tap photo to preview</span>
+        <span className="text-[10px] text-white/40">Tap to view</span>
       </div>
 
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">

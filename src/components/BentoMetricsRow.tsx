@@ -93,7 +93,7 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
             <Crown className="w-3.5 h-3.5" />
           </span>
           <span className="text-[11.5px] sm:text-[13px] font-medium text-white/90 truncate">
-            {activeMembership ? 'Your Membership' : 'Studio Membership'}
+            {activeMembership ? 'Your Plan' : 'Membership'}
           </span>
         </div>
 
@@ -128,7 +128,7 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
 
         <div className="flex items-center justify-between pt-2 border-t border-white/[0.08]">
           <span className="text-[11px] sm:text-xs font-medium text-violet-200 group-hover:text-white transition-colors truncate">
-            {activeMembership ? 'Manage Membership' : 'Explore Plans'}
+            {activeMembership ? 'Manage Plan' : 'View Plans'}
           </span>
           <ChevronRight className="w-3.5 h-3.5 text-violet-300/80 group-hover:translate-x-0.5 group-hover:text-white transition-all shrink-0" />
         </div>
@@ -160,7 +160,7 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
           <div className="relative z-10 p-2.5 flex items-center">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[10.5px] sm:text-xs font-medium text-white">
               <Gift className="w-3.5 h-3.5 text-[#D8FF48] shrink-0" />
-              <span className="truncate">Custom Gifts</span>
+              <span className="truncate">Gifts</span>
             </span>
           </div>
         </div>
@@ -168,12 +168,12 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
         {/* Minimal Bottom Content */}
         <div className="px-3.5 sm:px-4 pb-3 sm:pb-3.5 pt-1 flex flex-col gap-1.5 w-full min-w-0 shrink-0">
           <h3 className="text-[15px] sm:text-[17px] font-bold text-white leading-tight tracking-tight truncate">
-            Gifts &amp; Hampers
+            Gift Hampers
           </h3>
 
           <div className="flex items-center justify-between pt-1.5 border-t border-white/[0.1]">
             <span className="text-[11px] sm:text-xs font-semibold text-[#D8FF48] group-hover:text-white transition-colors truncate">
-              Explore &amp; Book
+              Order Now
             </span>
             <ChevronRight className="w-3.5 h-3.5 text-[#D8FF48] group-hover:translate-x-0.5 group-hover:text-white transition-all shrink-0" />
           </div>

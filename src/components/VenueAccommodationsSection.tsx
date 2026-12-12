@@ -163,28 +163,38 @@ export const VenueAccommodationsSection: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#22C55E] shadow-[0_0_10px_rgba(34,197,94,0.85)] shrink-0" />
             <h2 className="text-base sm:text-lg font-semibold text-white tracking-tight">
-              Venue Amenities &amp; Services
+              Amenities
             </h2>
           </div>
           <p className="text-xs text-white/55 pl-5">
-            On-site facilities for artists, audiences &amp; hosts.
+            Available at Kesari.
           </p>
         </div>
       </div>
 
       {/* Row of 6 icon + short label tiles (no click-to-open description) */}
       <div className="flex items-stretch gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-        {AMENITIES.map((item) => (
-          <div
-            key={item.id}
-            className="shrink-0 min-w-[96px] sm:min-w-[112px] px-3 py-3 rounded-[18px] sm:rounded-[20px] bg-white/[0.04] border border-white/10 flex flex-col items-center justify-center gap-2 text-center"
-          >
-            {item.renderIcon()}
-            <span className="text-[11px] font-medium text-white/85 leading-tight whitespace-nowrap">
-              {item.id === 'lift' ? 'Lift Access' : item.name}
-            </span>
-          </div>
-        ))}
+        {AMENITIES.map((item) => {
+          const shortLabels: Record<string, string> = {
+            'changing-room': 'Changing Room',
+            washroom: 'Washrooms',
+            cafe: 'Café',
+            drinks: 'Drinks',
+            gifting: 'Gifts',
+            lift: 'Lift',
+          };
+          return (
+            <div
+              key={item.id}
+              className="shrink-0 min-w-[96px] sm:min-w-[112px] px-3 py-3 rounded-[18px] sm:rounded-[20px] bg-white/[0.04] border border-white/10 flex flex-col items-center justify-center gap-2 text-center"
+            >
+              {item.renderIcon()}
+              <span className="text-[11px] font-medium text-white/85 leading-tight whitespace-nowrap">
+                {shortLabels[item.id] || item.name}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
