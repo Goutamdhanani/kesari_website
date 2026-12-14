@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  Coffee,
   Database,
   DownloadCloud,
   FileText,
   Key,
   Layers,
   Lock,
+  MessageSquare,
   Pencil,
   Phone,
   Plus,
@@ -54,7 +56,18 @@ interface StudioManagerViewProps {
     name?: string;
     phone?: string;
     email?: string;
+    customerName?: string;
+    customerPhone?: string;
+    customerEmail?: string;
+    eventType?: string;
+    preferredDate?: string;
+    guestCount?: string;
+    budget?: string;
+    quantityTier?: string;
+    brandingStyle?: string;
+    companyOrOccasion?: string;
     message?: string;
+    notes?: string;
     bookingCode?: string;
     createdAt?: string;
   }>;
@@ -105,6 +118,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   onDeleteArtist,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('events');
+  const [enquiryFilter, setEnquiryFilter] = useState<'all' | 'corporate' | 'space' | 'gifts' | 'bookings'>('all');
 
   const [showCreateModal, setShowCreateModal] = useState(Boolean(openCreateOnMount));
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -413,167 +427,197 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
         </div>
       </section>
 
-      {/* Corporate Callback / New Enquiries Spotlight Banner */}
+      {/* Main Restructured Admin Shell: Grouped Sidebar (Desktop) + Scrollable Pills (Mobile) */}
       {(() => {
+        const activeFoodCount = cafeOrders.filter(
+          (o) => o.paymentStatus === 'paid' && ['active', 'preparing', 'ready'].includes(o.status),
+        ).length;
+        const totalInquiriesCount = bookings.length + enquiries.length;
         const corporateCallbacks = enquiries.filter(
           (eq) => eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || '')),
         );
-        if (corporateCallbacks.length === 0 || activeTab === 'enquiries') return null;
-        const latest = corporateCallbacks[0];
-        const latestPhone = latest?.phone || '';
+        const latestCallback = corporateCallbacks[0];
+        const latestCallbackPhone = latestCallback?.customerPhone || latestCallback?.phone || '';
+
+        const navGroups: Array<{
+          label: string;
+          items: Array<{
+            id: AdminTab;
+            label: string;
+            count?: number;
+            highlight?: boolean;
+            Icon: React.ComponentType<{ className?: string }>;
+          }>;
+        }> = [
+          {
+            label: 'Operations',
+            items: [
+              { id: 'events', label: 'Events', count: events.length, Icon: Layers },
+              {
+                id: 'food_orders',
+                label: 'Food Orders',
+                count: activeFoodCount,
+                highlight: activeFoodCount > 0,
+                Icon: UtensilsCrossed,
+              },
+              {
+                id: 'enquiries',
+                label: 'Inquiries',
+                count: totalInquiriesCount,
+                highlight: enquiries.length > 0,
+                Icon: Phone,
+              },
+              { id: 'orders', label: 'Ticket Orders', count: passes.length, Icon: FileText },
+            ],
+          },
+          {
+            label: 'Catalog & Studio',
+            items: [
+              { id: 'cafe', label: 'Café Menu', Icon: Coffee },
+              { id: 'artists', label: 'Artists', count: artists.length, Icon: UserPlus },
+              { id: 'qr', label: 'QR Links', Icon: QrCode },
+              { id: 'settings', label: 'Settings', Icon: Settings },
+            ],
+          },
+        ];
+
+        const allNavItems = navGroups.flatMap((g) => g.items);
+
         return (
-          <div className="rounded-2xl bg-[#D8FF48]/12 border border-[#D8FF48]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-[#D8FF48] text-[#07070A] flex items-center justify-center shrink-0">
-                <Phone className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#D8FF48] uppercase tracking-wider">
-                  {corporateCallbacks.length} Corporate Callback{corporateCallbacks.length === 1 ? '' : 's'}
-                </p>
-                <p className="text-xs text-white/85 truncate">
-                  Latest:{' '}
-                  {latestPhone ? (
-                    <a href={`tel:${latestPhone}`} className="font-mono font-bold underline">
-                      {latestPhone}
+          <div className="space-y-5">
+            {/* Corporate Callback / New Enquiries Spotlight Banner */}
+            {corporateCallbacks.length > 0 && activeTab !== 'enquiries' && (
+              <div className="rounded-2xl bg-[#D8FF48]/12 border border-[#D8FF48]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-[#D8FF48] text-[#07070A] flex items-center justify-center shrink-0">
+                    <Phone className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#D8FF48] uppercase tracking-wider">
+                      {corporateCallbacks.length} Corporate Callback
+                      {corporateCallbacks.length === 1 ? '' : 's'}
+                    </p>
+                    <p className="text-xs text-white/90 truncate">
+                      {latestCallback?.customerName || latestCallback?.name || 'Callback'}{' '}
+                      {latestCallbackPhone && (
+                        <>
+                          ·{' '}
+                          <a
+                            href={`tel:${latestCallbackPhone}`}
+                            className="font-mono font-bold text-white underline decoration-[#D8FF48]"
+                          >
+                            {latestCallbackPhone}
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {latestCallbackPhone && (
+                    <a
+                      href={`tel:${latestCallbackPhone}`}
+                      className="h-8 px-3.5 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3 h-3" />
+                      <span>Call Now</span>
                     </a>
-                  ) : (
-                    latest?.title || 'Callback Request'
                   )}
-                </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('enquiries')}
+                    className="h-8 px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
+                  >
+                    View All ({enquiries.length})
+                  </button>
+                </div>
               </div>
+            )}
+
+            {/* Mobile Horizontal Pill Nav */}
+            <div className="flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+              {allNavItems.map(({ id, label, count, highlight, Icon }) => {
+                const isActive = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    className={`h-9 px-3.5 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 border ${
+                      isActive
+                        ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                        : highlight
+                          ? 'bg-[#D8FF48]/12 text-[#D8FF48] border-[#D8FF48]/35'
+                          : 'bg-white/5 text-white/75 border-white/10 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                    {typeof count === 'number' && (
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
+                          isActive ? 'bg-black/15 text-black' : 'bg-white/10 text-white/80'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {latestPhone && (
-                <a
-                  href={`tel:${latestPhone}`}
-                  className="h-8 px-3.5 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-xs font-bold inline-flex items-center gap-1.5"
-                >
-                  <Phone className="w-3 h-3" />
-                  <span>Call Now</span>
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={() => setActiveTab('enquiries')}
-                className="h-8 px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
+
+            {/* Desktop 2-Column Sidebar + Content Workspace */}
+            <div className="lg:grid lg:grid-cols-[224px_1fr] lg:gap-6 items-start">
+              <aside
+                aria-label="Admin navigation"
+                className="hidden lg:block sticky top-24 surface-charcoal rounded-[24px] p-3.5 border border-white/10 space-y-5"
               >
-                View All ({enquiries.length})
-              </button>
-            </div>
-          </div>
-        );
-      })()}
+                {navGroups.map((group) => (
+                  <div key={group.label} className="space-y-1">
+                    <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/40">
+                      {group.label}
+                    </p>
+                    {group.items.map(({ id, label, count, highlight, Icon }) => {
+                      const isActive = activeTab === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setActiveTab(id)}
+                          className={`w-full h-10 px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-between gap-2 ${
+                            isActive
+                              ? 'bg-[#D8FF48] text-[#07070A]'
+                              : highlight
+                                ? 'text-[#D8FF48] bg-[#D8FF48]/10 hover:bg-[#D8FF48]/18'
+                                : 'text-white/75 hover:bg-white/[0.06] hover:text-white'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Icon className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{label}</span>
+                          </span>
+                          {typeof count === 'number' && (
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                                isActive
+                                  ? 'bg-black/15 text-black'
+                                  : highlight
+                                    ? 'bg-[#D8FF48]/20 text-[#D8FF48]'
+                                    : 'bg-white/10 text-white/70'
+                              }`}
+                            >
+                              {count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </aside>
 
-      {/* Admin Sub-Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-white/10 pb-3 overflow-x-auto scrollbar-none">
-        <button
-          type="button"
-          onClick={() => setActiveTab('events')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            activeTab === 'events'
-              ? 'bg-white text-black'
-              : 'bg-white/5 text-white/70 hover:text-white'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          <span>Events ({events.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('cafe')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            activeTab === 'cafe'
-              ? 'bg-white text-black'
-              : 'bg-white/5 text-white/70 hover:text-white'
-          }`}
-        >
-          <span>Café Menu</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('food_orders')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            activeTab === 'food_orders'
-              ? 'bg-[#D8FF48] text-black'
-              : 'bg-white/5 text-white/70 hover:text-white'
-          }`}
-        >
-          <UtensilsCrossed className="w-3.5 h-3.5" />
-          <span>
-            Food Orders ({cafeOrders.filter((o) => o.paymentStatus === 'paid' && ['active', 'preparing', 'ready'].includes(o.status)).length})
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('artists')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            activeTab === 'artists'
-              ? 'bg-white text-black'
-              : 'bg-white/5 text-white/70 hover:text-white'
-          }`}
-        >
-          <UserPlus className="w-3.5 h-3.5" />
-          <span>Artists Roster ({artists.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('orders')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-            activeTab === 'orders'
-              ? 'bg-white text-black'
-              : 'bg-white/5 text-white/70 hover:text-white'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          <span>UPI Orders &amp; Passes ({passes.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('enquiries')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            activeTab === 'enquiries'
-              ? 'bg-white text-black'
-              : enquiries.length > 0
-                ? 'bg-[#D8FF48]/15 text-[#D8FF48] border border-[#D8FF48]/35 hover:bg-[#D8FF48]/25'
-                : 'bg-white/5 text-white/70 hover:text-white'
-          }`}
-        >
-          <UserPlus className="w-3.5 h-3.5" />
-          <span>Bookings &amp; Inquiries ({bookings.length + enquiries.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('qr')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            activeTab === 'qr'
-              ? 'bg-white text-black'
-              : 'bg-white/5 text-white/70 hover:text-white'
-          }`}
-        >
-          <QrCode className="w-3.5 h-3.5" />
-          <span>QR Menu &amp; Links</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('settings')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-            activeTab === 'settings'
-              ? 'bg-white text-black'
-              : 'bg-white/5 text-white/70 hover:text-white'
-          }`}
-        >
-          <Settings className="w-3.5 h-3.5" />
-          <span>Studio &amp; MongoDB Settings</span>
-        </button>
-      </div>
+              <div className="min-w-0 space-y-5">
 
       {/* TAB 1: Events Inventory */}
       {activeTab === 'events' && (
@@ -909,108 +953,217 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
       )}
 
       {/* TAB 3: Enquiries & Service Bookings */}
-      {activeTab === 'enquiries' && (
-        <section aria-label="Bookings and Enquiries" className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-base font-semibold text-white">
-              Studio Service &amp; Space Inquiries
-            </h3>
-          </div>
+      {activeTab === 'enquiries' && (() => {
+        const filteredEnquiries = enquiries.filter((eq) => {
+          if (enquiryFilter === 'bookings') return false;
+          if (enquiryFilter === 'corporate') {
+            return eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
+          }
+          if (enquiryFilter === 'space') {
+            return eq.type === 'space' || /space|venue|hall/i.test(String(eq.title || ''));
+          }
+          if (enquiryFilter === 'gifts') {
+            return eq.type === 'gift' || eq.type === 'hamper' || /gift|hamper/i.test(String(eq.title || ''));
+          }
+          return true;
+        });
+        const filteredBookings =
+          enquiryFilter === 'all' || enquiryFilter === 'bookings' ? bookings : [];
 
-          {bookings.length === 0 && enquiries.length === 0 ? (
-            <div className="surface-charcoal rounded-[26px] p-8 text-center text-white/60 text-xs">
-              No service or space inquiries yet. Inquiries from the website will appear here.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {enquiries.map((eq) => {
-                const isCallback =
-                  eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
-                return (
-                  <div
-                    key={eq.id}
-                    className={`surface-charcoal rounded-[22px] p-4 flex flex-wrap items-center justify-between gap-3 border ${
-                      isCallback ? 'border-[#D8FF48]/45 bg-[#11140A]' : 'border-[#D8FF48]/20'
+        return (
+          <section aria-label="Bookings and Enquiries" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+              <div>
+                <h3 className="text-base font-semibold text-white">
+                  Bookings &amp; Inquiries ({bookings.length + enquiries.length})
+                </h3>
+                <p className="text-xs text-white/50">
+                  All corporate callbacks, space rental queries, gift enquiries, and service bookings.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {[
+                  { id: 'all', label: `All (${bookings.length + enquiries.length})` },
+                  { id: 'corporate', label: 'Corporate' },
+                  { id: 'space', label: 'Space Rental' },
+                  { id: 'gifts', label: 'Gifts' },
+                  { id: 'bookings', label: `Service (${bookings.length})` },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setEnquiryFilter(f.id as typeof enquiryFilter)}
+                    className={`h-8 px-3 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors ${
+                      enquiryFilter === f.id
+                        ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                        : 'bg-white/5 text-white/65 border-white/10 hover:text-white'
                     }`}
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
-                        {eq.type === 'corporate_callback'
-                          ? 'Corporate Callback'
-                          : eq.type === 'space'
-                            ? 'Space Rental Enquiry'
-                            : eq.type || 'Event Enquiry'}
-                      </span>
-                      <h4 className="text-sm font-semibold text-white truncate">
-                        {eq.title || eq.name || 'Studio Enquiry'}
-                      </h4>
-                      {(eq.detail || eq.message) && (
-                        <p className="text-xs text-white/70">{eq.detail || eq.message}</p>
-                      )}
-                      <div className="text-[11px] font-mono text-white/55 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5">
-                        {eq.phone && (
-                          <a
-                            href={`tel:${eq.phone}`}
-                            className="text-white font-bold underline decoration-[#D8FF48]/60 hover:text-[#D8FF48]"
-                          >
-                            {eq.phone}
-                          </a>
-                        )}
-                        {eq.email && <span>{eq.email}</span>}
-                        {eq.bookingCode && <span>#{eq.bookingCode}</span>}
-                        {eq.createdAt && (
-                          <span className="text-white/40">
-                            {new Date(eq.createdAt).toLocaleString('en-IN', {
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredEnquiries.length === 0 && filteredBookings.length === 0 ? (
+              <div className="surface-charcoal rounded-[26px] p-8 text-center text-white/55 text-xs border border-white/10">
+                No enquiries or bookings match this filter yet.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {filteredEnquiries.map((eq) => {
+                  const displayName = eq.customerName || eq.name || eq.title || 'Studio Enquiry';
+                  const displayPhone = (eq.customerPhone || eq.phone || '').trim();
+                  const displayEmail = (eq.customerEmail || eq.email || '').trim();
+                  const cleanDigits = displayPhone.replace(/\D/g, '').slice(-10);
+                  const displayDetail = [eq.detail, eq.message, eq.notes].filter(Boolean).join(' · ');
+                  const isCallback =
+                    eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
+                  const typeLabel =
+                    eq.type === 'corporate_callback'
+                      ? 'Corporate Callback'
+                      : eq.type === 'space'
+                        ? 'Space Rental Enquiry'
+                        : eq.type || 'Event Enquiry';
+                  const metaTags = [
+                    eq.eventType,
+                    eq.preferredDate,
+                    eq.guestCount ? `${eq.guestCount} guests` : '',
+                    eq.budget,
+                    eq.companyOrOccasion,
+                    eq.quantityTier,
+                    eq.brandingStyle,
+                  ].filter(Boolean);
+
+                  return (
+                    <div
+                      key={eq.id}
+                      className={`surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border ${
+                        isCallback ? 'border-[#D8FF48]/45 bg-[#11140A]' : 'border-white/12'
+                      }`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider">
+                            {typeLabel}
                           </span>
+                          {eq.createdAt && (
+                            <span className="text-[10px] text-white/40 whitespace-nowrap">
+                              {new Date(eq.createdAt).toLocaleString('en-IN', {
+                                day: 'numeric',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          )}
+                        </div>
+
+                        <div>
+                          <h4 className="text-sm font-bold text-white leading-snug">
+                            {eq.title || displayName}
+                          </h4>
+                          {displayName && displayName !== eq.title && (
+                            <p className="text-xs text-white/75 mt-0.5">{displayName}</p>
+                          )}
+                        </div>
+
+                        {/* Highlighted Contact Number & Email */}
+                        {(displayPhone || displayEmail) && (
+                          <div className="rounded-xl bg-black/40 border border-white/10 px-3 py-2 space-y-1">
+                            {displayPhone && (
+                              <a
+                                href={`tel:${displayPhone}`}
+                                className="flex items-center gap-2 text-sm font-mono font-bold text-white hover:text-[#D8FF48]"
+                              >
+                                <Phone className="w-3.5 h-3.5 text-[#D8FF48] shrink-0" />
+                                <span>{displayPhone}</span>
+                              </a>
+                            )}
+                            {displayEmail && (
+                              <p className="text-[11px] text-white/60 truncate">{displayEmail}</p>
+                            )}
+                          </div>
+                        )}
+
+                        {displayDetail && (
+                          <p className="text-xs text-white/75 leading-relaxed">{displayDetail}</p>
+                        )}
+
+                        {metaTags.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {metaTags.map((tag, i) => (
+                              <span
+                                key={i}
+                                className="px-2 py-0.5 rounded-full text-[10px] bg-white/8 text-white/75 border border-white/10"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
+
+                      <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono text-white/40">
+                          {eq.bookingCode ? `#${eq.bookingCode}` : eq.id}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {cleanDigits.length === 10 && (
+                            <>
+                              <a
+                                href={`tel:+91${cleanDigits}`}
+                                className="h-8 px-3 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-[11px] font-bold inline-flex items-center gap-1"
+                              >
+                                <Phone className="w-3 h-3" />
+                                <span>Call</span>
+                              </a>
+                              <a
+                                href={KESARI_CONTACT.whatsappUrl(
+                                  `Hi${displayName && displayName !== 'Corporate Callback' ? ` ${displayName}` : ''}, reaching out from Kesari Studio regarding your enquiry (${typeLabel}).`,
+                                )}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                              >
+                                <MessageSquare className="w-3 h-3" />
+                                <span>WhatsApp</span>
+                              </a>
+                            </>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {eq.phone && (
-                        <a
-                          href={`tel:${eq.phone}`}
-                          className="h-8 px-3.5 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-xs font-bold inline-flex items-center gap-1.5"
-                        >
-                          <Phone className="w-3 h-3" />
-                          <span>Call Now</span>
-                        </a>
-                      )}
-                      <span className="text-[11px] font-semibold text-[#D8FF48] px-2.5 py-1 rounded-full bg-[#D8FF48]/10">
-                        {isCallback ? 'Callback' : 'Enquiry'}
+                  );
+                })}
+
+                {filteredBookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className="surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border border-white/10"
+                  >
+                    <div className="space-y-1">
+                      <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
+                        {b.kind} Booking
+                      </span>
+                      <h4 className="text-sm font-semibold text-white">{b.title}</h4>
+                      <p className="text-xs text-white/65">{b.detail}</p>
+                    </div>
+                    <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono text-white/45">
+                        #{b.bookingCode} · {formatCurrencyINR(b.totalPaid)}
+                      </span>
+                      <span className="text-[11px] font-semibold text-white/80 px-2.5 py-0.5 rounded-full bg-white/10">
+                        Confirmed
                       </span>
                     </div>
                   </div>
-                );
-              })}
-              {bookings.map((b) => (
-                <div
-                  key={b.id}
-                  className="surface-charcoal rounded-[22px] p-4 flex items-center justify-between gap-3 border border-white/10"
-                >
-                  <div className="min-w-0">
-                    <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
-                      {b.kind}
-                    </span>
-                    <h4 className="text-sm font-semibold text-white truncate">{b.title}</h4>
-                    <p className="text-xs text-white/65 mt-0.5">{b.detail}</p>
-                    <span className="text-[11px] font-mono text-white/45 mt-1 block">
-                      Code: {b.bookingCode} · Total {formatCurrencyINR(b.totalPaid)}
-                    </span>
-                  </div>
-                  <span className="text-xs font-semibold text-white/80 px-2.5 py-1 rounded-full bg-white/10 shrink-0">
-                    Confirmed
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* TAB 4: Studio Settings & MongoDB Atlas Status */}
       {activeTab === 'settings' && (
@@ -1143,6 +1296,11 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
           </form>
         </section>
       )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Ticket Buyers Modal (opened by clicking sold tickets count) */}
       {buyersModalEvent && (() => {

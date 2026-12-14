@@ -482,7 +482,7 @@ export const AdminApp: React.FC = () => {
     <div className="min-h-screen obsidian-dot-canvas bg-[#050507] text-[#F4F5F8] pb-16">
       {/* Top Header Bar */}
       <header className="sticky top-0 z-40 bg-[#050507]/90 backdrop-blur-xl border-b border-white/10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <img
               src="/assets/kesari-logo-colour-long.png"
@@ -515,7 +515,7 @@ export const AdminApp: React.FC = () => {
       </header>
 
       {/* Main Operations Body */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7">
         <StudioManagerView
           events={events}
           metrics={metrics}
