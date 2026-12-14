@@ -107,6 +107,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
 
   const [showCreateModal, setShowCreateModal] = useState(Boolean(openCreateOnMount));
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [buyersModalEvent, setBuyersModalEvent] = useState<StudioEvent | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Form State
@@ -592,12 +593,17 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Capacity Bar */}
+                  {/* Capacity Bar — Click sold count to view ticket buyers */}
                   <div>
                     <div className="flex items-center justify-between text-xs text-white/65 tabular-nums mb-1.5">
-                      <span>
+                      <button
+                        type="button"
+                        onClick={() => setBuyersModalEvent(evt)}
+                        title="Click to see who bought tickets"
+                        className="underline decoration-dotted underline-offset-4 hover:text-[#D8FF48] transition-colors text-left"
+                      >
                         {evt.sold} / {evt.capacity} sold ({pct}%)
-                      </span>
+                      </button>
                       <span>{formatCurrencyINR(evt.sold * evt.basePrice)}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
@@ -1042,6 +1048,119 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
           </form>
         </section>
       )}
+
+      {/* Ticket Buyers Modal (opened by clicking sold tickets count) */}
+      {buyersModalEvent && (() => {
+        const eventBuyers = passes.filter((p) => p.eventId === buyersModalEvent.id);
+        const totalTickets = eventBuyers.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+        const totalCollected = eventBuyers.reduce((sum, p) => sum + (Number(p.totalPaid) || 0), 0);
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Ticket buyers for ${buyersModalEvent.title}`}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
+          >
+            <div className="surface-charcoal w-full sm:max-w-[600px] rounded-t-[30px] sm:rounded-[30px] p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto border border-white/10 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#D8FF48]">
+                    Ticket Buyers
+                  </span>
+                  <h3 className="text-lg font-semibold text-white truncate mt-0.5">
+                    {buyersModalEvent.title}
+                  </h3>
+                  <p className="text-xs text-white/55 mt-0.5 tabular-nums">
+                    {eventBuyers.length} {eventBuyers.length === 1 ? 'person' : 'people'} · {totalTickets} tickets · {formatCurrencyINR(totalCollected)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBuyersModalEvent(null)}
+                  aria-label="Close ticket buyers dialog"
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {eventBuyers.length === 0 ? (
+                <div className="rounded-2xl bg-black/35 border border-white/10 p-8 text-center text-xs text-white/50">
+                  No ticket orders recorded yet for this event.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {eventBuyers.map((buyer) => (
+                    <div
+                      key={buyer.id}
+                      className="rounded-2xl bg-black/40 border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-white">
+                            {buyer.customerName || 'Studio Patron'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D8FF48]/15 text-[#D8FF48] border border-[#D8FF48]/30">
+                            {buyer.quantity} {buyer.quantity === 1 ? 'ticket' : 'tickets'}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              buyer.status === 'confirmed'
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : buyer.status === 'rejected'
+                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            }`}
+                          >
+                            {buyer.status === 'confirmed'
+                              ? 'Confirmed'
+                              : buyer.status === 'rejected'
+                                ? 'Rejected'
+                                : 'Pending'}
+                          </span>
+                        </div>
+                        <div className="text-xs text-white/60 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                          {buyer.customerPhone ? (
+                            <a
+                              href={`tel:${buyer.customerPhone}`}
+                              className="font-mono hover:text-white underline decoration-white/20"
+                            >
+                              {buyer.customerPhone}
+                            </a>
+                          ) : (
+                            <span className="text-white/40">No phone</span>
+                          )}
+                          <span>· {buyer.tier}</span>
+                          <span className="font-mono text-white/45">#{buyer.passCode}</span>
+                        </div>
+                        {buyer.customerEmail && (
+                          <div className="text-[11px] text-white/45">{buyer.customerEmail}</div>
+                        )}
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-bold text-white tabular-nums">
+                          {formatCurrencyINR(buyer.totalPaid)}
+                        </div>
+                        <div className="text-[10px] text-white/45">
+                          {buyer.purchasedAt
+                            ? new Date(buyer.purchasedAt).toLocaleString('en-IN', {
+                                day: 'numeric',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : ''}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Create New Event Modal with Fydo 1-Click Auto-Importer */}
       {showCreateModal && (

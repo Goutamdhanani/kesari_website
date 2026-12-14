@@ -83,10 +83,18 @@ export const AdminApp: React.FC = () => {
             tier: o.tier,
             quantity: o.quantity,
             totalPaid: o.totalAmount,
-            passCode: o.orderCode || `KSR-${o.id.slice(-4).toUpperCase()}`,
-            issuedAt: o.createdAt || new Date().toISOString(),
-            checkedIn: o.status === 'confirmed',
-            status: o.status === 'confirmed' ? 'confirmed' : 'pending_review',
+            passCode: o.reference || o.orderCode || `KSR-${o.id.slice(-4).toUpperCase()}`,
+            purchasedAt: o.createdAt || new Date().toISOString(),
+            checkedIn: Boolean(o.checkedIn) || o.status === 'confirmed',
+            status:
+              o.status === 'confirmed'
+                ? 'confirmed'
+                : o.status === 'rejected'
+                  ? 'rejected'
+                  : 'pending_review',
+            customerName: o.customerName || 'Studio Patron',
+            customerPhone: o.customerPhone || '',
+            customerEmail: o.customerEmail || '',
             utr: o.utr,
           }));
           setPasses(mappedPasses);
@@ -178,10 +186,18 @@ export const AdminApp: React.FC = () => {
               tier: o.tier,
               quantity: o.quantity,
               totalPaid: o.totalAmount,
-              passCode: o.orderCode || `KSR-${o.id.slice(-4).toUpperCase()}`,
-              issuedAt: o.createdAt || new Date().toISOString(),
-              checkedIn: o.status === 'confirmed',
-              status: o.status === 'confirmed' ? 'confirmed' : 'pending_review',
+              passCode: o.reference || o.orderCode || `KSR-${o.id.slice(-4).toUpperCase()}`,
+              purchasedAt: o.createdAt || new Date().toISOString(),
+              checkedIn: Boolean(o.checkedIn) || o.status === 'confirmed',
+              status:
+                o.status === 'confirmed'
+                  ? 'confirmed'
+                  : o.status === 'rejected'
+                    ? 'rejected'
+                    : 'pending_review',
+              customerName: o.customerName || 'Studio Patron',
+              customerPhone: o.customerPhone || '',
+              customerEmail: o.customerEmail || '',
               utr: o.utr,
             }));
             setPasses(mappedPasses);

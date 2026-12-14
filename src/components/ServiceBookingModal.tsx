@@ -209,6 +209,8 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   const [showPayment, setShowPayment] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [spaceQuery, setSpaceQuery] = useState('');
+  const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
   const [paymentRef, setPaymentRef] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<StudioBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -285,8 +287,82 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
     } catch {}
   };
 
+  const handleSpaceEnquirySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = customerName.trim();
+    const phoneDigits = customerPhone.replace(/\D/g, '');
+    if (cleanName.length < 2) {
+      setError('Please enter your name.');
+      return;
+    }
+    if (phoneDigits.length < 10) {
+      setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    setError(null);
+    setSubmittingEnquiry(true);
+    const detailLine = `${activeDuration} ${selectedOption.unitLabel} · Starting at ${formatCurrencyINR(total)}`;
+    const queryText = [spaceQuery.trim(), scheduleNote.trim()].filter(Boolean).join(' | ');
+
+    try {
+      const res = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'space',
+          title: `Space Enquiry: ${selectedOption.name}`,
+          detail: detailLine,
+          customerName: cleanName,
+          customerPhone: phoneDigits.slice(-10),
+          message: queryText || `Interested in booking ${selectedOption.name}`,
+          eventType: selectedOption.name,
+          budget: `Starting at ${formatCurrencyINR(total)}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const bookingCode = data?.enquiry?.bookingCode || data?.bookingCode || `INQ-${Date.now().toString().slice(-5)}`;
+
+      const waMsg = [
+        `Hi Kesari Studio! I want to enquire about *${selectedOption.name}*`,
+        `• Starting Price: ${formatCurrencyINR(total)} / ${selectedOption.unitLabel} (final price as per event)`,
+        `• Name: ${cleanName}`,
+        `• Phone: ${phoneDigits.slice(-10)}`,
+        queryText ? `• Event / Query: ${queryText}` : null,
+        `• Enquiry Ref: ${bookingCode}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      window.open(KESARI_CONTACT.whatsappUrl(waMsg), '_blank', 'noopener,noreferrer');
+
+      setConfirmed({
+        id: data?.enquiry?.id || bookingCode,
+        kind: 'space',
+        title: selectedOption.name,
+        detail: `${detailLine} · Saved to Admin & sent to WhatsApp`,
+        amount: total,
+        bookingCode,
+        createdAt: new Date().toISOString(),
+        status: 'pending_review',
+      });
+      setPaymentRef(bookingCode);
+      try {
+        confetti({ particleCount: 55, spread: 55, origin: { y: 0.7 } });
+      } catch {}
+    } catch {
+      setError('Could not save enquiry right now. Please try again.');
+    } finally {
+      setSubmittingEnquiry(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (kind === 'space') {
+      void handleSpaceEnquirySubmit(e);
+      return;
+    }
     setShowPayment(true);
   };
 
@@ -999,45 +1075,48 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
               </div>
             </div>
 
-            {/* Collapsible Note Accordion */}
-            <div className="rounded-[16px] bg-white/[0.02] border border-white/[0.08] overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setNoteOpen((v) => !v)}
-                aria-expanded={noteOpen}
-                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs text-white/65 hover:text-white transition-colors"
-              >
-                <span className="flex items-center gap-2">
-                  <FileText className="w-3.5 h-3.5 text-white/45" />
-                  <span>{scheduleNote ? scheduleNote : 'Add a note (optional)'}</span>
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 text-white/45 transition-transform ${
-                    noteOpen ? 'rotate-180' : ''
-                  }`}
+            {/* Space Enquiry Details (No Razorpay — prices start at & vary by event) */}
+            <div className="rounded-[18px] bg-white/[0.03] border border-white/10 p-3.5 space-y-2.5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-amber-300">
+                Your Details &amp; Event Query
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Your Name *"
+                  className="h-10 px-3 rounded-xl bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400/70"
                 />
-              </button>
-              {noteOpen && (
-                <div className="px-3.5 pb-3 pt-1">
-                  <input
-                    type="text"
-                    value={scheduleNote}
-                    onChange={(e) => setScheduleNote(e.target.value)}
-                    placeholder="Preferred date, session timing, or special request..."
-                    className="w-full h-9 px-3 rounded-xl bg-black/40 border border-white/10 text-white text-xs focus:outline-none focus:border-white/30"
-                  />
-                </div>
-              )}
+                <input
+                  type="tel"
+                  required
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="10-digit WhatsApp Number *"
+                  className="h-10 px-3 rounded-xl bg-black/45 border border-white/15 text-xs font-mono text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400/70"
+                />
+              </div>
+              <textarea
+                rows={2}
+                value={spaceQuery}
+                onChange={(e) => setSpaceQuery(e.target.value)}
+                placeholder="Type of event, date, time, expected guests or any query..."
+                className="w-full p-3 rounded-xl bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400/70"
+              />
             </div>
 
             {error && <p className="text-xs text-rose-300 font-medium">{error}</p>}
 
-            {/* Total & Cream Pill CTA */}
+            {/* Starting Price & Save + WhatsApp CTA */}
             <div className="border-t border-white/[0.08] pt-4 space-y-3.5">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-sm font-medium text-white/90 block">Total</span>
-                  <span className="text-[10.5px] text-white/45 block">Taxes included</span>
+                  <span className="text-sm font-medium text-white/90 block">Starting at</span>
+                  <span className="text-[10.5px] text-white/45 block">
+                    Final price depends on event &amp; setup
+                  </span>
                 </div>
                 <span className="font-dot text-[28px] sm:text-[32px] leading-none text-white tabular-nums">
                   {formatCurrencyINR(total)}
@@ -1046,11 +1125,18 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
 
               <button
                 type="submit"
-                className="w-full h-12 rounded-full bg-[#F5E6D3] text-[#07070A] font-semibold text-sm hover:bg-[#F8ECDC] transition-colors active:scale-[0.99] inline-flex items-center justify-center gap-2"
+                disabled={submittingEnquiry}
+                className="w-full h-12 rounded-full bg-[#25D366] hover:bg-[#1FB85A] disabled:opacity-50 text-[#07070A] font-bold text-sm transition-colors active:scale-[0.99] inline-flex items-center justify-center gap-2"
               >
-                <span>Continue to Payment</span>
+                <MessageSquare className="w-4 h-4" />
+                <span>
+                  {submittingEnquiry ? 'Saving Enquiry...' : 'Send Query on WhatsApp'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+              <p className="text-[10.5px] text-center text-white/45">
+                Saves your enquiry to Kesari Admin &amp; opens WhatsApp for quick confirmation.
+              </p>
             </div>
           </form>
         ) : (

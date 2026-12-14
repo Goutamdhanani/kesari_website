@@ -52,6 +52,9 @@ export interface TicketPass {
   checkedIn: boolean;
   theme: GradientTheme;
   purchasedAt: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
   utr?: string;
   status?: 'confirmed' | 'pending_review' | 'awaiting_payment' | 'rejected';
 }

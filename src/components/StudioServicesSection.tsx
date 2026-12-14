@@ -57,10 +57,10 @@ export const StudioServicesSection: React.FC<StudioServicesSectionProps> = ({
           className="relative h-28 rounded-[22px] overflow-hidden text-left group border border-white/10"
         >
           <img
-            src="/assets/events/kesari_lounge_inside.jpg"
-            alt="Kesari Studio Hi-Fi Lounge"
+            src="/assets/venue/kesari_venue_16.jpg"
+            alt="Kesari Studio Grove Hall & Joy Hall"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#060B14]/90 via-[#060B14]/35 to-transparent" />
           <div className="absolute inset-x-3.5 bottom-3 flex items-center justify-between gap-2">
