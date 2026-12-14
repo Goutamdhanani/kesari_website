@@ -12,8 +12,82 @@ import {
   ChevronRight,
   Home,
 } from 'lucide-react';
+import { KESARI_CONTACT } from '../utils/studioLogic';
 
 export type MainSectionKey = 'about' | 'connect' | 'help';
+
+const CorporateCallbackForm: React.FC = () => {
+  const [phone, setPhone] = React.useState('');
+  const [submitting, setSubmitting] = React.useState(false);
+  const [donePhone, setDonePhone] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const digits = phone.replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) {
+      setError('Enter a valid 10-digit number.');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'corporate_callback',
+          title: 'Corporate Callback Request',
+          customerName: 'Corporate Callback',
+          customerPhone: digits,
+          message: 'Requested callback from /connect/corporate',
+        }),
+      });
+      if (!res.ok) throw new Error('Failed');
+      setDonePhone(digits);
+      setPhone('');
+    } catch {
+      setError('Could not save request. Please call us directly.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (donePhone) {
+    return (
+      <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 px-3.5 py-2.5 text-xs font-medium text-emerald-300">
+        <Check className="w-3.5 h-3.5 shrink-0" />
+        <span>Got it! We&apos;ll call you back at {donePhone} shortly.</span>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-1.5 max-w-sm">
+      <label className="text-[11px] font-medium text-white/60 block">
+        Or leave your number — we&apos;ll call you back:
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          type="tel"
+          inputMode="numeric"
+          placeholder="10-digit mobile number"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-mono text-white placeholder:text-white/40 focus:outline-none focus:border-[#D8FF48]"
+        />
+        <button
+          type="submit"
+          disabled={submitting}
+          className="h-10 px-4 rounded-xl bg-[#D8FF48] hover:bg-[#C8EE38] disabled:opacity-50 text-[#07070A] text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+        >
+          {submitting ? 'Sending...' : 'Call Back'}
+        </button>
+      </div>
+      {error && <p className="text-[11px] text-rose-300">{error}</p>}
+    </form>
+  );
+};
 
 export interface StudioPageTarget {
   section: MainSectionKey;
@@ -524,18 +598,30 @@ export const StudioPagesView: React.FC<StudioPagesViewProps> = ({
                 Private Bookings
               </span>
               <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight">
-                Corporate Enquiries
+                Corporate Event Venue in Koramangala
               </h1>
               <p className="text-sm sm:text-base text-white/80 leading-relaxed font-normal pt-1">
-                Team offsites, town halls, private celebrations, and brand launches in Koramangala.
+                Host your team offsite, town hall or brand launch in a private studio. Corporate events start at ₹25,000.
               </p>
             </header>
 
-            <div className="space-y-4 text-sm text-white/70 leading-relaxed border-t border-white/10 pt-4">
-              <p>
-                Host your company offsite or annual celebration in a refreshing, creative space rather than a generic
-                hotel banquet hall.
+            <div className="space-y-2">
+              <a
+                href={`tel:${KESARI_CONTACT.phone}`}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#D8FF48] px-5 py-3 text-sm font-semibold text-black transition-colors hover:bg-[#E4FF80] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8FF48] sm:w-auto"
+              >
+                <Phone className="h-4 w-4" aria-hidden="true" />
+                Call for Availability and a Quote
+              </a>
+              <p className="text-sm text-white/70">
+                Have your preferred date and group size ready when you call.
               </p>
+              <div className="pt-2">
+                <CorporateCallbackForm />
+              </div>
+            </div>
+
+            <div className="space-y-4 text-sm text-white/70 leading-relaxed border-t border-white/10 pt-4">
               <section aria-label="Corporate Amenities" className="p-4 rounded-xl bg-white/4 border border-white/8 space-y-2 text-xs sm:text-sm text-white/80">
                 <h2 className="font-semibold text-white">Corporate Package Includes:</h2>
                 <p>• Full private studio buyout</p>
