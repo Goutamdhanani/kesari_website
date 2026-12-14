@@ -9,6 +9,7 @@ import {
   Layers,
   Lock,
   Pencil,
+  Phone,
   Plus,
   QrCode,
   RefreshCw,
@@ -412,6 +413,58 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
         </div>
       </section>
 
+      {/* Corporate Callback / New Enquiries Spotlight Banner */}
+      {(() => {
+        const corporateCallbacks = enquiries.filter(
+          (eq) => eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || '')),
+        );
+        if (corporateCallbacks.length === 0 || activeTab === 'enquiries') return null;
+        const latest = corporateCallbacks[0];
+        const latestPhone = latest?.phone || '';
+        return (
+          <div className="rounded-2xl bg-[#D8FF48]/12 border border-[#D8FF48]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-full bg-[#D8FF48] text-[#07070A] flex items-center justify-center shrink-0">
+                <Phone className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#D8FF48] uppercase tracking-wider">
+                  {corporateCallbacks.length} Corporate Callback{corporateCallbacks.length === 1 ? '' : 's'}
+                </p>
+                <p className="text-xs text-white/85 truncate">
+                  Latest:{' '}
+                  {latestPhone ? (
+                    <a href={`tel:${latestPhone}`} className="font-mono font-bold underline">
+                      {latestPhone}
+                    </a>
+                  ) : (
+                    latest?.title || 'Callback Request'
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {latestPhone && (
+                <a
+                  href={`tel:${latestPhone}`}
+                  className="h-8 px-3.5 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <Phone className="w-3 h-3" />
+                  <span>Call Now</span>
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setActiveTab('enquiries')}
+                className="h-8 px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
+              >
+                View All ({enquiries.length})
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Admin Sub-Tabs Navigation */}
       <div className="flex items-center gap-2 border-b border-white/10 pb-3 overflow-x-auto scrollbar-none">
         <button
@@ -483,14 +536,16 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('enquiries')}
-          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
             activeTab === 'enquiries'
               ? 'bg-white text-black'
-              : 'bg-white/5 text-white/70 hover:text-white'
+              : enquiries.length > 0
+                ? 'bg-[#D8FF48]/15 text-[#D8FF48] border border-[#D8FF48]/35 hover:bg-[#D8FF48]/25'
+                : 'bg-white/5 text-white/70 hover:text-white'
           }`}
         >
           <UserPlus className="w-3.5 h-3.5" />
-          <span>Bookings &amp; Inquiries ({bookings.length})</span>
+          <span>Bookings &amp; Inquiries ({bookings.length + enquiries.length})</span>
         </button>
 
         <button
@@ -868,30 +923,70 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             </div>
           ) : (
             <div className="space-y-2.5">
-              {enquiries.map((eq) => (
-                <div
-                  key={eq.id}
-                  className="surface-charcoal rounded-[22px] p-4 flex items-center justify-between gap-3 border border-[#D8FF48]/20"
-                >
-                  <div className="min-w-0">
-                    <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
-                      {eq.type || 'Event Enquiry'}
-                    </span>
-                    <h4 className="text-sm font-semibold text-white truncate">
-                      {eq.title || eq.name || 'Studio Enquiry'}
-                    </h4>
-                    <p className="text-xs text-white/65 mt-0.5">
-                      {eq.detail || eq.message || ''}
-                    </p>
-                    <span className="text-[11px] font-mono text-white/45 mt-1 block">
-                      {[eq.bookingCode, eq.phone, eq.email].filter(Boolean).join(' · ') || eq.createdAt}
-                    </span>
+              {enquiries.map((eq) => {
+                const isCallback =
+                  eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
+                return (
+                  <div
+                    key={eq.id}
+                    className={`surface-charcoal rounded-[22px] p-4 flex flex-wrap items-center justify-between gap-3 border ${
+                      isCallback ? 'border-[#D8FF48]/45 bg-[#11140A]' : 'border-[#D8FF48]/20'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
+                        {eq.type === 'corporate_callback'
+                          ? 'Corporate Callback'
+                          : eq.type === 'space'
+                            ? 'Space Rental Enquiry'
+                            : eq.type || 'Event Enquiry'}
+                      </span>
+                      <h4 className="text-sm font-semibold text-white truncate">
+                        {eq.title || eq.name || 'Studio Enquiry'}
+                      </h4>
+                      {(eq.detail || eq.message) && (
+                        <p className="text-xs text-white/70">{eq.detail || eq.message}</p>
+                      )}
+                      <div className="text-[11px] font-mono text-white/55 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5">
+                        {eq.phone && (
+                          <a
+                            href={`tel:${eq.phone}`}
+                            className="text-white font-bold underline decoration-[#D8FF48]/60 hover:text-[#D8FF48]"
+                          >
+                            {eq.phone}
+                          </a>
+                        )}
+                        {eq.email && <span>{eq.email}</span>}
+                        {eq.bookingCode && <span>#{eq.bookingCode}</span>}
+                        {eq.createdAt && (
+                          <span className="text-white/40">
+                            {new Date(eq.createdAt).toLocaleString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {eq.phone && (
+                        <a
+                          href={`tel:${eq.phone}`}
+                          className="h-8 px-3.5 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <Phone className="w-3 h-3" />
+                          <span>Call Now</span>
+                        </a>
+                      )}
+                      <span className="text-[11px] font-semibold text-[#D8FF48] px-2.5 py-1 rounded-full bg-[#D8FF48]/10">
+                        {isCallback ? 'Callback' : 'Enquiry'}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-xs font-semibold text-[#D8FF48] px-2.5 py-1 rounded-full bg-[#D8FF48]/10 shrink-0">
-                    Enquiry
-                  </span>
-                </div>
-              ))}
+                );
+              })}
               {bookings.map((b) => (
                 <div
                   key={b.id}
