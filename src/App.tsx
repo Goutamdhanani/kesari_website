@@ -245,7 +245,7 @@ export default function App() {
   }, []);
 
   const [activeTab, setActiveTab] = useState<NavTab>(initialNav.tab);
-  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(false);
   const [isTabLoading, setIsTabLoading] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<EventCategory | 'all'>('all');
   const [selectedLineup, setSelectedLineup] = useState<LineupType>('all');

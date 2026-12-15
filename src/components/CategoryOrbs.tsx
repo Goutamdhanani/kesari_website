@@ -116,7 +116,7 @@ export const CategoryOrbs: React.FC<CategoryOrbsProps> = ({
 
             {/* Seamless Natural Screen-Blended Plasma Wave Energy GIF */}
             <img
-              src="/assets/plasma_sphere.gif"
+              src="/assets/plasma_sphere.webp"
               alt={orb.title}
               className="absolute w-[80px] sm:w-[136px] h-[60px] sm:h-[102px] max-w-none max-h-none left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-300 group-hover:scale-105"
               style={{

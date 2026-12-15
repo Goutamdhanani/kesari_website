@@ -11,7 +11,7 @@ interface EventPhoto {
 }
 
 const EVENT_PHOTOS: EventPhoto[] = [
-  { id: 'ev-stage-live', category: 'concert', title: 'Live Band & Full House Audience',     image: '/assets/venue/kesari_main_stage_live.png' },
+  { id: 'ev-stage-live', category: 'concert', title: 'Live Band & Full House Audience',     image: '/assets/venue/kesari_main_stage_live.jpg' },
   { id: 'ev-m02', category: 'concert',        title: 'Full House Live Concert Crowd',       image: '/assets/gallery/kesari_moment_02.jpg' },
   { id: 'ev-top-z02', category: 'concert',    title: 'Packed Full House Audience',          image: '/assets/gallery/kesari_ev_top_z02.jpg' },
   { id: 'ev-m04', category: 'concert',        title: 'Packed Evening Showtime',             image: '/assets/gallery/kesari_moment_04.jpg' },

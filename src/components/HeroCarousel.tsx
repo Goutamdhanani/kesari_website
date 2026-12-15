@@ -34,14 +34,21 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   const handlePrev = () => goTo(safeIndex - 1, -1);
   const handleNext = () => goTo(safeIndex + 1, 1);
 
-  // Subtle auto-rotation every 7 seconds when not hovered (always called before any early return)
+  // Subtle auto-rotation every 7 seconds when not hovered + preload next slide image for instant transitions
   useEffect(() => {
+    if (events.length > 1) {
+      const nextEvt = events[(safeIndex + 1) % events.length];
+      if (nextEvt?.imageUrl) {
+        const preloader = new Image();
+        preloader.src = nextEvt.imageUrl;
+      }
+    }
     if (isPaused || events.length <= 1) return;
     const interval = setInterval(() => {
       goTo(safeIndex + 1, 1);
     }, 7000);
     return () => clearInterval(interval);
-  }, [safeIndex, isPaused, events.length]);
+  }, [safeIndex, isPaused, events.length, events]);
 
   if (events.length === 0) {
     if (isLoading) {
@@ -121,6 +128,9 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               <img
                 src={activeEvent.imageUrl}
                 alt={activeEvent.title}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
                 referrerPolicy="no-referrer"
                 onError={(e) => {
                   e.currentTarget.onerror = null;
