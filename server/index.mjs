@@ -10,6 +10,12 @@ import dotenv from 'dotenv';
 import Razorpay from 'razorpay';
 import { dbService, SERVICE_CATALOG, TIER_MULTIPLIERS, isValidHttpUrl } from './db.mjs';
 import { MENU_CATEGORIES } from './cafeMenuData.mjs';
+import {
+  sendTicketConfirmationEmail,
+  sendEnquiryEmails,
+  sendServiceBookingEmails,
+  sendCafeOrderPaidEmail,
+} from './mailer.mjs';
 
 dotenv.config();
 
@@ -738,6 +744,14 @@ async function handleVerifyRazorpayPayment(req, res) {
           })
       : null;
 
+    if (verifiedOrder) {
+      if (isCafeOrder) {
+        void sendCafeOrderPaidEmail(verifiedOrder);
+      } else {
+        void sendTicketConfirmationEmail(verifiedOrder);
+      }
+    }
+
     return res.json({
       ok: true,
       verified: true,
@@ -873,6 +887,7 @@ app.post('/api/bookings', publicPostRateLimiter, async (req, res) => {
       status: cleanUtr.length >= 4 ? 'pending_review' : 'awaiting_payment',
     });
 
+    void sendServiceBookingEmails(booking);
     res.status(201).json({ ok: true, booking });
   } catch (err) {
     console.error('[POST /api/bookings]', err);
@@ -935,6 +950,7 @@ app.post('/api/enquiries', publicPostRateLimiter, async (req, res) => {
       companyOrOccasion: companyOrOccasion ? String(companyOrOccasion).trim().slice(0, 120) : '',
       notes: notes ? String(notes).trim().slice(0, 500) : '',
     });
+    void sendEnquiryEmails(enquiry);
     res.status(201).json({ ok: true, enquiry });
   } catch (err) {
     console.error('[POST /api/enquiries]', err);
@@ -1308,6 +1324,9 @@ app.post('/api/admin/orders/:id/review', async (req, res) => {
     const order = await dbService.reviewOrder(req.params.id, status);
     if (!order) {
       return res.status(404).json({ ok: false, error: 'Order not found.' });
+    }
+    if (status === 'confirmed') {
+      void sendTicketConfirmationEmail(order);
     }
     res.json({ ok: true, order });
   } catch (err) {

@@ -71,6 +71,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
   >('calibrate');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -678,8 +679,10 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
               amount={quote.total}
               customerName={customerName}
               customerPhone={customerPhone}
+              customerEmail={customerEmail}
               onChangeName={setCustomerName}
               onChangePhone={setCustomerPhone}
+              onChangeEmail={setCustomerEmail}
               onBack={() => setCheckoutStep('calibrate')}
               createBackendOrder={async () => {
                 if (currentOrderId) return currentOrderId;
@@ -695,6 +698,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                       totalAmount: quote.total,
                       customerName: customerName.trim() || 'Studio Patron',
                       customerPhone: customerPhone.trim(),
+                      customerEmail: customerEmail.trim(),
                     }),
                   });
                   const data = await res.json();

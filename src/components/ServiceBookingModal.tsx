@@ -209,6 +209,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   const [showPayment, setShowPayment] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
   const [spaceQuery, setSpaceQuery] = useState('');
   const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
   const [paymentRef, setPaymentRef] = useState<string | null>(null);
@@ -315,6 +316,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
           detail: detailLine,
           customerName: cleanName,
           customerPhone: phoneDigits.slice(-10),
+          customerEmail: customerEmail.trim(),
           message: queryText || `Interested in booking ${selectedOption.name}`,
           eventType: selectedOption.name,
           budget: `Starting at ${formatCurrencyINR(total)}`,
@@ -1096,6 +1098,13 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="10-digit WhatsApp Number *"
                   className="h-10 px-3 rounded-xl bg-black/45 border border-white/15 text-xs font-mono text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400/70"
+                />
+                <input
+                  type="email"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="Email (optional, for confirmation copy)"
+                  className="sm:col-span-2 h-10 px-3 rounded-xl bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400/70"
                 />
               </div>
               <textarea

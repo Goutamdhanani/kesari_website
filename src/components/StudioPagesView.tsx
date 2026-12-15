@@ -18,6 +18,7 @@ export type MainSectionKey = 'about' | 'connect' | 'help';
 
 const CorporateCallbackForm: React.FC = () => {
   const [phone, setPhone] = React.useState('');
+  const [email, setEmail] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const [donePhone, setDonePhone] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -40,12 +41,14 @@ const CorporateCallbackForm: React.FC = () => {
           title: 'Corporate Callback Request',
           customerName: 'Corporate Callback',
           customerPhone: digits,
+          customerEmail: email.trim(),
           message: 'Requested callback from /connect/corporate',
         }),
       });
       if (!res.ok) throw new Error('Failed');
       setDonePhone(digits);
       setPhone('');
+      setEmail('');
     } catch {
       setError('Could not save request. Please call us directly.');
     } finally {
@@ -84,6 +87,13 @@ const CorporateCallbackForm: React.FC = () => {
           {submitting ? 'Sending...' : 'Call Back'}
         </button>
       </div>
+      <input
+        type="email"
+        placeholder="Email (optional, for confirmation)"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        className="w-full h-9 px-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#D8FF48]"
+      />
       {error && <p className="text-[11px] text-rose-300">{error}</p>}
     </form>
   );
