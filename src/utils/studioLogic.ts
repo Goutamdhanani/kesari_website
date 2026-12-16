@@ -12,6 +12,14 @@ export interface EventTierOption {
   perks: string;
 }
 
+export interface EventShow {
+  id: string;
+  dateLabel: string;
+  timeLabel: string;
+  endTime?: string;
+  venue?: string;
+}
+
 export interface StudioEvent {
   id: string;
   title: string;
@@ -35,6 +43,9 @@ export interface StudioEvent {
   room?: string;
   decibels?: string;
   tiers?: EventTierOption[];
+  shows?: EventShow[];
+  isRecurring?: boolean;
+  recurrenceRule?: string;
   externalUrl?: string;
 }
 
@@ -96,6 +107,9 @@ export interface CreateEventInput {
   badge?: string;
   featured?: boolean;
   tiers?: EventTierOption[];
+  shows?: EventShow[];
+  isRecurring?: boolean;
+  recurrenceRule?: string;
 }
 
 export interface TicketQuote {
@@ -1006,7 +1020,10 @@ export function createStudioEvent(
       'Curated live session hosted at Kesari - The Memory Studio with acoustic treatment, stage lighting, and intimate seating.',
     badge: input.badge,
     featured: input.featured,
-    tiers: input.tiers,
+    tiers: input.tiers && input.tiers.length > 0 ? input.tiers : undefined,
+    shows: input.shows && input.shows.length > 0 ? input.shows : undefined,
+    isRecurring: Boolean(input.isRecurring),
+    recurrenceRule: input.isRecurring ? (input.recurrenceRule?.trim() || 'Weekly') : undefined,
   };
 
   return { ok: true, events: [created, ...events], created };
@@ -1291,9 +1308,33 @@ export function parseEventStartTimestamp(evt: StudioEvent, nowMs: number = Date.
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+export function getLastShowTimestamp(evt: StudioEvent, nowMs: number = Date.now()): number | null {
+  const candidates: number[] = [];
+  const primary = parseEventStartTimestamp(evt, nowMs);
+  if (primary !== null) candidates.push(primary);
+
+  if (Array.isArray(evt.shows) && evt.shows.length > 0) {
+    for (const show of evt.shows) {
+      if (!show?.dateLabel) continue;
+      const showTs = parseEventStartTimestamp(
+        {
+          ...evt,
+          dateLabel: show.dateLabel,
+          timeLabel: show.endTime || show.timeLabel || evt.timeLabel,
+        },
+        nowMs,
+      );
+      if (showTs !== null) candidates.push(showTs);
+    }
+  }
+
+  return candidates.length > 0 ? Math.max(...candidates) : null;
+}
+
 export function isPastEvent(evt: StudioEvent, nowMs: number = Date.now()): boolean {
-  const startMs = parseEventStartTimestamp(evt, nowMs);
-  return startMs !== null && startMs <= nowMs;
+  if (evt.isRecurring) return false;
+  const lastMs = getLastShowTimestamp(evt, nowMs);
+  return lastMs !== null && lastMs <= nowMs;
 }
 
 export function isEligibleUpcomingEvent(evt: StudioEvent, nowMs: number = Date.now()): boolean {
@@ -1302,8 +1343,9 @@ export function isEligibleUpcomingEvent(evt: StudioEvent, nowMs: number = Date.n
   if (status && ['cancelled', 'draft', 'unpublished', 'past'].includes(status)) {
     return false;
   }
-  const startMs = parseEventStartTimestamp(evt, nowMs);
-  return startMs !== null && startMs > nowMs;
+  if (evt.isRecurring) return true;
+  const lastMs = getLastShowTimestamp(evt, nowMs);
+  return lastMs !== null && lastMs > nowMs;
 }
 
 export function getNextUpcomingEvent(

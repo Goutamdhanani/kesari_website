@@ -65,6 +65,19 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
   }, [event.tiers]);
 
   const [tier, setTier] = useState<string>(availableTiers[0]);
+  const [selectedShowId, setSelectedShowId] = useState<string>(
+    event.shows && event.shows.length > 0 ? event.shows[0].id : '',
+  );
+  const selectedShow = useMemo(
+    () =>
+      event.shows && event.shows.length > 0
+        ? event.shows.find((s) => s.id === selectedShowId) || event.shows[0]
+        : null,
+    [event.shows, selectedShowId],
+  );
+  const selectedShowLabel = selectedShow
+    ? `${selectedShow.dateLabel} · ${selectedShow.timeLabel}${selectedShow.endTime ? `–${selectedShow.endTime}` : ''}`
+    : `${event.dateLabel}${event.timeLabel ? ` · ${event.timeLabel}` : ''}`;
   const [quantity, setQuantity] = useState<number>(1);
   const [checkoutStep, setCheckoutStep] = useState<
     'calibrate' | 'pay_upi' | 'verifying_return' | 'done'
@@ -675,7 +688,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
             /* STEP 2: UNIFIED PAYMENT INTERFACE (RAZORPAY + DIRECT UPI + RESERVE) */
             <PaymentInterface
               title={event.title}
-              subtitle={`${quantity}× ${tier} Pass`}
+              subtitle={`${quantity}× ${tier} Pass${selectedShow ? ` · ${selectedShowLabel}` : ''}`}
               amount={quote.total}
               customerName={customerName}
               customerPhone={customerPhone}
@@ -692,7 +705,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                       eventId: event.id,
-                      eventTitle: event.title,
+                      eventTitle: selectedShow ? `${event.title} (${selectedShowLabel})` : event.title,
                       tier,
                       quantity,
                       totalAmount: quote.total,
@@ -755,9 +768,44 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                 </div>
               </div>
 
+              {/* Optional Multiple Show Selector */}
+              {event.shows && event.shows.length > 1 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/55 px-1">
+                    Select Show ({event.shows.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {event.shows.map((s) => {
+                      const active = selectedShow?.id === s.id;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setSelectedShowId(s.id)}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
+                            active
+                              ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                              : 'bg-black/30 text-white/75 border-white/12 hover:border-white/30'
+                          }`}
+                        >
+                          {s.dateLabel} · {s.timeLabel}
+                          {s.endTime ? `–${s.endTime}` : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Tier Selector Segmented Buttons */}
               <div
-                className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-black/30 border border-white/10"
+                className={`grid gap-1.5 p-1.5 rounded-2xl bg-black/30 border border-white/10 ${
+                  availableTiers.length === 2
+                    ? 'grid-cols-2'
+                    : availableTiers.length >= 4
+                      ? 'grid-cols-2 sm:grid-cols-4'
+                      : 'grid-cols-3'
+                }`}
                 role="radiogroup"
                 aria-label="Ticket tier"
               >

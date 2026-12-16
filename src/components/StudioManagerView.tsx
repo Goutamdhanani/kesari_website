@@ -26,6 +26,8 @@ import {
 import {
   CreateEventInput,
   EventCategory,
+  EventShow,
+  EventTierOption,
   GradientTheme,
   KESARI_CONTACT,
   StudioBooking,
@@ -139,6 +141,10 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [badge, setBadge] = useState('✨ Live Gig');
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [recurrenceRule, setRecurrenceRule] = useState('Weekly');
+  const [shows, setShows] = useState<EventShow[]>([]);
+  const [tiers, setTiers] = useState<EventTierOption[]>([]);
 
   // Fydo Importer State
   const [fydoInput, setFydoInput] = useState('');
@@ -309,18 +315,48 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     setDescription(evt.description || '');
     setImageUrl(evt.imageUrl || '');
     setBadge(evt.badge || '');
+    setIsRecurring(Boolean(evt.isRecurring));
+    setRecurrenceRule(evt.recurrenceRule || 'Weekly');
+    setShows(Array.isArray(evt.shows) ? evt.shows : []);
+    setTiers(Array.isArray(evt.tiers) ? evt.tiers : []);
     setFormError(null);
     setShowCreateModal(true);
+  };
+
+  const resetEventExtraFields = () => {
+    setIsRecurring(false);
+    setRecurrenceRule('Weekly');
+    setShows([]);
+    setTiers([]);
   };
 
   const closeEventModal = () => {
     setShowCreateModal(false);
     setEditingEventId(null);
     setFormError(null);
+    resetEventExtraFields();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedShows = shows
+      .map((s) => ({
+        ...s,
+        dateLabel: s.dateLabel.trim(),
+        timeLabel: s.timeLabel.trim(),
+        endTime: s.endTime?.trim() || undefined,
+      }))
+      .filter((s) => s.dateLabel && s.timeLabel);
+
+    const cleanedTiers = tiers
+      .map((t) => ({
+        ...t,
+        name: t.name.trim(),
+        price: Number(t.price) || 0,
+        perks: t.perks?.trim() || '',
+      }))
+      .filter((t) => t.name && t.price > 0);
+
     if (editingEventId && onUpdateEvent) {
       const existing = events.find((ev) => ev.id === editingEventId);
       if (existing) {
@@ -343,6 +379,10 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
           description: description.trim(),
           imageUrl: imageUrl.trim() || undefined,
           badge: badge.trim() || undefined,
+          isRecurring,
+          recurrenceRule: isRecurring ? recurrenceRule.trim() || 'Weekly' : undefined,
+          shows: cleanedShows.length > 0 ? cleanedShows : undefined,
+          tiers: cleanedTiers.length > 0 ? cleanedTiers : undefined,
         });
         setTitle('');
         setArtistOrHost('');
@@ -367,6 +407,10 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
       description,
       imageUrl: imageUrl.trim() || undefined,
       badge: badge.trim() || undefined,
+      isRecurring,
+      recurrenceRule: isRecurring ? recurrenceRule.trim() || 'Weekly' : undefined,
+      shows: cleanedShows.length > 0 ? cleanedShows : undefined,
+      tiers: cleanedTiers.length > 0 ? cleanedTiers : undefined,
     });
     if (res.ok === false) {
       setFormError(res.error);
@@ -377,6 +421,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     setArtistOrHost('');
     setDescription('');
     setImageUrl('');
+    resetEventExtraFields();
     setEditingEventId(null);
     setShowCreateModal(false);
   };
@@ -660,6 +705,21 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                         >
                           {past ? 'Past Event' : evt.isLive ? 'Live Upcoming' : 'Paused'}
                         </span>
+                        {evt.isRecurring && (
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-sky-500/15 text-sky-300 border-sky-500/30">
+                            Recurring · {evt.recurrenceRule || 'Weekly'}
+                          </span>
+                        )}
+                        {evt.shows && evt.shows.length > 1 && (
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-violet-500/15 text-violet-300 border-violet-500/30">
+                            {evt.shows.length} Shows
+                          </span>
+                        )}
+                        {evt.tiers && evt.tiers.length > 0 && (
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-white/8 text-white/75 border-white/15">
+                            {evt.tiers.length} Tiers
+                          </span>
+                        )}
                       </div>
                       <h4 className="text-[15px] font-semibold text-white truncate mt-0.5">
                         {evt.title}
@@ -1603,6 +1663,200 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     className="w-full p-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
+              </div>
+
+              {/* Recurring Event Toggle */}
+              <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-white">Recurring Event</p>
+                    <p className="text-[10.5px] text-white/45">
+                      Stays live/upcoming automatically without moving to Past Events.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isRecurring}
+                    onClick={() => setIsRecurring((v) => !v)}
+                    className={`relative w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
+                      isRecurring ? 'bg-[#D8FF48]' : 'bg-white/15'
+                    }`}
+                  >
+                    <span
+                      className={`block w-5 h-5 rounded-full transition-transform ${
+                        isRecurring ? 'translate-x-5 bg-[#07070A]' : 'translate-x-0 bg-white'
+                      }`}
+                    />
+                  </button>
+                </div>
+                {isRecurring && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {['Every Friday', 'Every Saturday', 'Every Sunday', 'Every Weekend', 'Weekly', 'Monthly'].map(
+                      (rule) => (
+                        <button
+                          key={rule}
+                          type="button"
+                          onClick={() => setRecurrenceRule(rule)}
+                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold border transition-colors ${
+                            recurrenceRule === rule
+                              ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                              : 'bg-white/5 text-white/70 border-white/10 hover:text-white'
+                          }`}
+                        >
+                          {rule}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Optional Multiple Shows Builder */}
+              <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-white">
+                      Multiple Shows (Optional)
+                    </p>
+                    <p className="text-[10.5px] text-white/45">
+                      Event only becomes Past after its latest show ends.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShows((prev) => [
+                        ...prev,
+                        { id: `show-${Date.now()}`, dateLabel: '', timeLabel: '19:00', endTime: '' },
+                      ])
+                    }
+                    className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Show</span>
+                  </button>
+                </div>
+                {shows.map((s, idx) => (
+                  <div key={s.id} className="grid grid-cols-[1fr_92px_92px_28px] gap-1.5 items-center">
+                    <input
+                      type="text"
+                      placeholder="Date (e.g. Sun 21 Dec)"
+                      value={s.dateLabel}
+                      onChange={(e) =>
+                        setShows((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, dateLabel: e.target.value } : row)),
+                        )
+                      }
+                      className="h-8 px-2.5 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Start 19:00"
+                      value={s.timeLabel}
+                      onChange={(e) =>
+                        setShows((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, timeLabel: e.target.value } : row)),
+                        )
+                      }
+                      className="h-8 px-2 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
+                    />
+                    <input
+                      type="text"
+                      placeholder="End 22:00"
+                      value={s.endTime || ''}
+                      onChange={(e) =>
+                        setShows((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, endTime: e.target.value } : row)),
+                        )
+                      }
+                      className="h-8 px-2 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShows((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label="Remove show"
+                      className="h-8 w-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Optional Multiple Ticket Tiers Builder */}
+              <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-white">
+                      Multiple Ticket Tiers (Optional)
+                    </p>
+                    <p className="text-[10.5px] text-white/45">
+                      Custom ticket types (e.g. Early Bird, Couple, VIP).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTiers((prev) => [
+                        ...prev,
+                        { id: `tier-${Date.now()}`, name: '', price: Number(basePrice) || 499, perks: '' },
+                      ])
+                    }
+                    className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Tier</span>
+                  </button>
+                </div>
+                {tiers.map((t, idx) => (
+                  <div key={t.id} className="grid grid-cols-[1fr_84px_1fr_28px] gap-1.5 items-center">
+                    <input
+                      type="text"
+                      placeholder="Tier (e.g. Couple)"
+                      value={t.name}
+                      onChange={(e) =>
+                        setTiers((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)),
+                        )
+                      }
+                      className="h-8 px-2.5 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="₹"
+                      value={t.price}
+                      onChange={(e) =>
+                        setTiers((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, price: Number(e.target.value) || 0 } : row,
+                          ),
+                        )
+                      }
+                      className="h-8 px-2 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Perks (optional)"
+                      value={t.perks || ''}
+                      onChange={(e) =>
+                        setTiers((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, perks: e.target.value } : row)),
+                        )
+                      }
+                      className="h-8 px-2.5 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label="Remove tier"
+                      className="h-8 w-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
 
               {/* Gradient Theme selector */}
