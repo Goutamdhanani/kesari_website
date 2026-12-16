@@ -489,13 +489,39 @@ class DatabaseService {
   }
 
   async saveEvent(eventData, eventId) {
-    const id = eventId || eventData.id || `evt-${Date.now()}`;
-    const payload = this.normalizeEventImage({ ...eventData, id, updatedAt: new Date().toISOString() });
+    const { _id, ...cleanInput } = eventData || {};
+    const id = eventId || cleanInput.id || `evt-${Date.now()}`;
+    const payload = this.normalizeEventImage({ ...cleanInput, id, updatedAt: new Date().toISOString() });
+
+    const unsetFields = {};
+    if (typeof cleanInput.title === 'string') {
+      if (!Array.isArray(cleanInput.shows) || cleanInput.shows.length === 0) {
+        delete payload.shows;
+        unsetFields.shows = '';
+      }
+      if (!Array.isArray(cleanInput.tiers) || cleanInput.tiers.length === 0) {
+        delete payload.tiers;
+        unsetFields.tiers = '';
+      }
+      if (!cleanInput.isRecurring) {
+        payload.isRecurring = false;
+        delete payload.recurrenceRule;
+        unsetFields.recurrenceRule = '';
+      }
+      if (!cleanInput.badge) {
+        delete payload.badge;
+        unsetFields.badge = '';
+      }
+    }
 
     if (this.isUsingMongo) {
+      const updateDoc = { $set: payload };
+      if (Object.keys(unsetFields).length > 0) {
+        updateDoc.$unset = unsetFields;
+      }
       await this.mongoDb.collection('events').updateOne(
         { id },
-        { $set: payload },
+        updateDoc,
         { upsert: true }
       );
       return payload;
@@ -503,7 +529,11 @@ class DatabaseService {
 
     const idx = (this.localData.events || []).findIndex(e => e.id === id);
     if (idx >= 0) {
-      this.localData.events[idx] = { ...this.localData.events[idx], ...payload };
+      const merged = { ...this.localData.events[idx], ...payload };
+      for (const k of Object.keys(unsetFields)) {
+        delete merged[k];
+      }
+      this.localData.events[idx] = merged;
     } else {
       this.localData.events.unshift(payload);
     }

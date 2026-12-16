@@ -286,19 +286,34 @@ export const AdminApp: React.FC = () => {
     return { ok: true, created: res.created };
   };
 
-  const handleUpdateEvent = (updatedEvent: StudioEvent) => {
+  const handleUpdateEvent = async (updatedEvent: StudioEvent) => {
     setEvents((prev) =>
       prev.map((e) => (e.id === updatedEvent.id ? updatedEvent : e))
     );
     const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
-    fetch(`/api/admin/events/${updatedEvent.id}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(updatedEvent),
-    }).catch(() => {});
+    try {
+      const res = await fetch(`/api/admin/events/${updatedEvent.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(updatedEvent),
+      });
+      if (res.status === 401 || res.status === 403) {
+        window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        setIsAuthenticated(false);
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok && data?.event) {
+        setEvents((prev) =>
+          prev.map((e) => (e.id === updatedEvent.id ? data.event : e))
+        );
+      }
+    } catch {
+      // keep optimistic update if offline
+    }
   };
 
   const handleDeleteEvent = (eventId: string) => {
