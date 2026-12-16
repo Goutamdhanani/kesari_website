@@ -768,34 +768,84 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                 </div>
               </div>
 
-              {/* Optional Multiple Show Selector */}
-              {event.shows && event.shows.length > 1 && (
-                <div className="space-y-1.5">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/55 px-1">
-                    Select Show ({event.shows.length})
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {event.shows.map((s) => {
-                      const active = selectedShow?.id === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => setSelectedShowId(s.id)}
-                          className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
-                            active
-                              ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
-                              : 'bg-black/30 text-white/75 border-white/12 hover:border-white/30'
-                          }`}
-                        >
-                          {s.dateLabel} · {s.timeLabel}
-                          {s.endTime ? `–${s.endTime}` : ''}
-                        </button>
-                      );
-                    })}
+              {/* Optional Multiple Date & Time Slot Selector */}
+              {event.shows && event.shows.length > 1 && (() => {
+                const uniqueDates = Array.from(
+                  new Set(event.shows.map((s) => s.dateLabel).filter(Boolean)),
+                );
+                const activeDate = selectedShow?.dateLabel || uniqueDates[0];
+                const slotsForDate = event.shows.filter((s) => s.dateLabel === activeDate);
+                const formatSlotTime = (t: string) => {
+                  const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+                  if (!m) return t;
+                  const h24 = parseInt(m[1], 10);
+                  const min = m[2];
+                  const period = h24 >= 12 ? 'PM' : 'AM';
+                  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                  return `${h12}:${min} ${period}`;
+                };
+
+                return (
+                  <div className="space-y-2.5">
+                    {uniqueDates.length > 1 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/55 px-1">
+                          Select Date
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {uniqueDates.map((dLabel) => {
+                            const active = activeDate === dLabel;
+                            return (
+                              <button
+                                key={dLabel}
+                                type="button"
+                                onClick={() => {
+                                  const firstSlot = event.shows?.find((s) => s.dateLabel === dLabel);
+                                  if (firstSlot) setSelectedShowId(firstSlot.id);
+                                }}
+                                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
+                                  active
+                                    ? 'bg-white text-[#090A18] border-white shadow-sm'
+                                    : 'bg-black/30 text-white/75 border-white/12 hover:border-white/30'
+                                }`}
+                              >
+                                {dLabel}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/55 px-1">
+                        Select Time ({slotsForDate.length} {slotsForDate.length === 1 ? 'slot' : 'slots'})
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {slotsForDate.map((s) => {
+                          const active = selectedShow?.id === s.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setSelectedShowId(s.id)}
+                              className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
+                                active
+                                  ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                                  : 'bg-black/30 text-white/75 border-white/12 hover:border-white/30'
+                              }`}
+                            >
+                              {uniqueDates.length <= 1 ? `${s.dateLabel} · ` : ''}
+                              {formatSlotTime(s.timeLabel)}
+                              {s.endTime ? ` – ${formatSlotTime(s.endTime)}` : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Tier Selector Segmented Buttons */}
               <div

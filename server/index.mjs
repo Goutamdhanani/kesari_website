@@ -1447,11 +1447,17 @@ function formatEpochDateIST(epochMs) {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    year: 'numeric',
   }).formatToParts(d);
   const weekday = parts.find((p) => p.type === 'weekday')?.value || '';
   const day = parts.find((p) => p.type === 'day')?.value || '';
   const month = parts.find((p) => p.type === 'month')?.value || '';
-  return weekday && day && month ? `${weekday} ${day} ${month}` : '';
+  const year = parts.find((p) => p.type === 'year')?.value || '';
+  const currentYear = String(new Date().getFullYear());
+  if (!(weekday && day && month)) return '';
+  return year && year !== currentYear
+    ? `${weekday} ${day} ${month} ${year}`
+    : `${weekday} ${day} ${month}`;
 }
 
 function parseFydoHTML(html, originalInput = '') {
@@ -1587,7 +1593,7 @@ function parseFydoHTML(html, originalInput = '') {
     result.price = Math.min(...extractedTiers.map((t) => t.price));
   }
 
-  // Extract ALL shows / dates / times from Greet RSC payload
+  // Extract ALL shows / dates / time slots from Greet RSC payload
   const extractedShows = [];
   const seenShowKeys = new Set();
   const showMatches = [
@@ -1599,7 +1605,7 @@ function parseFydoHTML(html, originalInput = '') {
     const startTime = to24HourTime(sm[2]);
     const endTime = sm[3] ? to24HourTime(sm[3]) : '';
     if (!formattedDate || !startTime) continue;
-    const key = `${formattedDate}|${startTime}`;
+    const key = `${formattedDate}|${startTime}|${endTime}`;
     if (seenShowKeys.has(key)) continue;
     seenShowKeys.add(key);
     extractedShows.push({
@@ -1609,6 +1615,52 @@ function parseFydoHTML(html, originalInput = '') {
       ...(endTime ? { endTime } : {}),
     });
   }
+
+  // Also detect multi-date arrays & time-slot ranges (e.g. "10:00 AM - 12:00 PM") in Greet workshops
+  const uniqueDates = [];
+  const seenDates = new Set();
+  for (const dm of unescapedHtml.matchAll(/"(?:eventDate|startDate|date)":"?(\d{10,13}|\d{4}-\d{2}-\d{2})"?/g)) {
+    const raw = dm[1];
+    const ms = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+      ? Date.parse(`${raw}T12:00:00+05:30`)
+      : Number(raw);
+    const formatted = formatEpochDateIST(ms);
+    if (formatted && !seenDates.has(formatted)) {
+      seenDates.add(formatted);
+      uniqueDates.push(formatted);
+    }
+  }
+
+  const uniqueTimeSlots = [];
+  const seenSlots = new Set();
+  for (const tm of unescapedHtml.matchAll(/(\d{1,2}:\d{2}\s*(?:AM|PM))\s*[-–]\s*(\d{1,2}:\d{2}\s*(?:AM|PM))/gi)) {
+    const startTime = to24HourTime(tm[1]);
+    const endTime = to24HourTime(tm[2]);
+    if (!startTime || !endTime) continue;
+    const key = `${startTime}|${endTime}`;
+    if (!seenSlots.has(key)) {
+      seenSlots.add(key);
+      uniqueTimeSlots.push({ timeLabel: startTime, endTime });
+    }
+  }
+
+  if (uniqueDates.length > 0 && uniqueTimeSlots.length > 1) {
+    for (const dLabel of uniqueDates) {
+      for (const slot of uniqueTimeSlots) {
+        const key = `${dLabel}|${slot.timeLabel}|${slot.endTime}`;
+        if (!seenShowKeys.has(key)) {
+          seenShowKeys.add(key);
+          extractedShows.push({
+            id: `show-${extractedShows.length + 1}`,
+            dateLabel: dLabel,
+            timeLabel: slot.timeLabel,
+            endTime: slot.endTime,
+          });
+        }
+      }
+    }
+  }
+
   if (extractedShows.length > 0) {
     result.date = extractedShows[0].dateLabel;
     result.time = extractedShows[0].timeLabel;

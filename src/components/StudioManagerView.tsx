@@ -1740,19 +1740,50 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       Event only becomes Past after its latest show ends.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShows((prev) => [
-                        ...prev,
-                        { id: `show-${Date.now()}`, dateLabel: '', timeLabel: '19:00', endTime: '' },
-                      ])
-                    }
-                    className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Add Show</span>
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetDate = dateLabel.trim() || 'Sat 9 Jan';
+                        const presetSlots = [
+                          { timeLabel: '10:00', endTime: '12:00' },
+                          { timeLabel: '12:00', endTime: '14:00' },
+                          { timeLabel: '14:00', endTime: '16:00' },
+                          { timeLabel: '16:00', endTime: '18:00' },
+                        ];
+                        setShows((prev) => [
+                          ...prev,
+                          ...presetSlots.map((sl, i) => ({
+                            id: `show-${Date.now()}-${i}`,
+                            dateLabel: targetDate,
+                            timeLabel: sl.timeLabel,
+                            endTime: sl.endTime,
+                          })),
+                        ]);
+                      }}
+                      className="h-7 px-2.5 rounded-full bg-[#D8FF48]/15 hover:bg-[#D8FF48]/25 border border-[#D8FF48]/35 text-[10.5px] font-semibold text-[#D8FF48]"
+                    >
+                      +4 Slots
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShows((prev) => [
+                          ...prev,
+                          {
+                            id: `show-${Date.now()}`,
+                            dateLabel: dateLabel.trim() || '',
+                            timeLabel: '19:00',
+                            endTime: '',
+                          },
+                        ])
+                      }
+                      className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add Slot</span>
+                    </button>
+                  </div>
                 </div>
                 {shows.map((s, idx) => (
                   <div key={s.id} className="grid grid-cols-[1fr_92px_92px_28px] gap-1.5 items-center">
