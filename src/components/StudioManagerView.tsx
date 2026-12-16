@@ -273,7 +273,24 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
         if (parsed.category) setCategory(parsed.category);
         if (parsed.theme) setTheme(parsed.theme);
         if (parsed.capacity) setCapacity(String(parsed.capacity));
-        setImportNotice(`Auto-populated from Fydo: "${parsed.title}"!`);
+        if (Array.isArray(parsed.tiers) && parsed.tiers.length > 0) {
+          setTiers(parsed.tiers);
+        }
+        if (Array.isArray(parsed.shows) && parsed.shows.length > 1) {
+          setShows(parsed.shows);
+        }
+        if (parsed.isRecurring) {
+          setIsRecurring(true);
+          setRecurrenceRule(parsed.recurrenceRule || 'Weekly');
+        }
+        const extras = [
+          Array.isArray(parsed.tiers) && parsed.tiers.length > 0 ? `${parsed.tiers.length} tiers` : '',
+          Array.isArray(parsed.shows) && parsed.shows.length > 1 ? `${parsed.shows.length} shows` : '',
+          parsed.isRecurring ? `recurring: ${parsed.recurrenceRule || 'Weekly'}` : '',
+        ].filter(Boolean);
+        setImportNotice(
+          `Auto-populated from Greet: "${parsed.title}"${extras.length ? ` (${extras.join(', ')})` : ''}!`
+        );
       } else {
         setImportNotice('Could not find event fields. Check the link or HTML.');
       }

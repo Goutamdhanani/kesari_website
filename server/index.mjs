@@ -1557,6 +1557,88 @@ function parseFydoHTML(html, originalInput = '') {
     result.price = Math.min(...rscTicketPrices);
   }
 
+  // Extract ALL custom ticket tiers from Greet RSC payload
+  const extractedTiers = [];
+  const seenTierKeys = new Set();
+  const rscTicketBlockPatterns = [
+    /"name":"([^"]{2,60})"[^{}]{0,220}?"code":"([^"]+)"[^{}]{0,80}?"price":(\d+)/g,
+    /"title":"([^"]{2,60})"[^{}]{0,220}?"price":(\d+)/g,
+    /"ticketName":"([^"]{2,60})"[^{}]{0,180}?"price":(\d+)/g,
+  ];
+  for (const rx of rscTicketBlockPatterns) {
+    for (const m of unescapedHtml.matchAll(rx)) {
+      const tierName = decodeHtmlEntities(m[1]).trim();
+      const tierPrice = Number(m[m.length - 1]);
+      if (!tierName || !Number.isFinite(tierPrice) || tierPrice <= 0) continue;
+      const key = `${tierName.toLowerCase()}|${tierPrice}`;
+      if (seenTierKeys.has(key)) continue;
+      seenTierKeys.add(key);
+      extractedTiers.push({
+        id: `tier-${extractedTiers.length + 1}-${tierPrice}`,
+        name: tierName,
+        price: tierPrice,
+        perks: '',
+      });
+    }
+    if (extractedTiers.length > 0) break;
+  }
+  if (extractedTiers.length > 0) {
+    result.tiers = extractedTiers;
+    result.price = Math.min(...extractedTiers.map((t) => t.price));
+  }
+
+  // Extract ALL shows / dates / times from Greet RSC payload
+  const extractedShows = [];
+  const seenShowKeys = new Set();
+  const showMatches = [
+    ...unescapedHtml.matchAll(/"eventDate":"?(\d{10,13})"?[^{}]{0,200}?"eventTime":"([^"]+)"(?:[^{}]{0,120}?"endTime":"([^"]+)")?/g),
+    ...unescapedHtml.matchAll(/"startDate":"?(\d{10,13})"?[^{}]{0,160}?"startTime":"([^"]+)"(?:[^{}]{0,120}?"endTime":"([^"]+)")?/g),
+  ];
+  for (const sm of showMatches) {
+    const formattedDate = formatEpochDateIST(sm[1]);
+    const startTime = to24HourTime(sm[2]);
+    const endTime = sm[3] ? to24HourTime(sm[3]) : '';
+    if (!formattedDate || !startTime) continue;
+    const key = `${formattedDate}|${startTime}`;
+    if (seenShowKeys.has(key)) continue;
+    seenShowKeys.add(key);
+    extractedShows.push({
+      id: `show-${extractedShows.length + 1}`,
+      dateLabel: formattedDate,
+      timeLabel: startTime,
+      ...(endTime ? { endTime } : {}),
+    });
+  }
+  if (extractedShows.length > 0) {
+    result.date = extractedShows[0].dateLabel;
+    result.time = extractedShows[0].timeLabel;
+    if (extractedShows.length > 1) {
+      result.shows = extractedShows;
+    }
+  }
+
+  // Detect recurring event flags or phrasing from Greet
+  const recurringText = `${result.title} ${result.description}`.toLowerCase();
+  if (/"isRecurring":true/i.test(unescapedHtml)) {
+    result.isRecurring = true;
+    result.recurrenceRule = 'Weekly';
+  }
+  const ruleChecks = [
+    [/every\s+friday/i, 'Every Friday'],
+    [/every\s+saturday/i, 'Every Saturday'],
+    [/every\s+sunday/i, 'Every Sunday'],
+    [/every\s+weekend/i, 'Every Weekend'],
+    [/every\s+week|\bweekly\b/i, 'Weekly'],
+    [/every\s+month|\bmonthly\b/i, 'Monthly'],
+  ];
+  for (const [rx, label] of ruleChecks) {
+    if (rx.test(recurringText)) {
+      result.isRecurring = true;
+      result.recurrenceRule = label;
+      break;
+    }
+  }
+
   const rscMaxSeats = unescapedHtml.match(/"maxSeats":(\d+)/);
   if (rscMaxSeats && rscMaxSeats[1]) {
     const seats = Number(rscMaxSeats[1]);
