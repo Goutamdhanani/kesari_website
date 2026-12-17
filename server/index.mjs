@@ -1985,15 +1985,51 @@ app.get('/qr/:slug', handleQrRedirect);
 // Serve production build if exists (Hostinger / Production mode)
 const distPath = path.join(__dirname, '..', 'dist');
 const publicPath = path.join(__dirname, '..', 'public');
+const staticRoot = fs.existsSync(distPath) ? distPath : publicPath;
+
+// Transparently serve compressed .webp siblings for .jpg/.jpeg/.png when browser supports WebP
+app.use('/assets', (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const acceptsWebp = String(req.headers.accept || '').includes('image/webp');
+  if (!acceptsWebp || !/\.(jpe?g|png)$/i.test(req.path)) return next();
+
+  const relPath = decodeURIComponent(req.path).replace(/^\/+/, '');
+  const webpRel = relPath.replace(/\.(jpe?g|png)$/i, '.webp');
+  const candidate = path.resolve(staticRoot, 'assets', webpRel);
+  const assetsBase = path.resolve(staticRoot, 'assets');
+  if (!candidate.startsWith(assetsBase + path.sep)) return next();
+
+  if (fs.existsSync(candidate)) {
+    res.set({
+      'Content-Type': 'image/webp',
+      Vary: 'Accept',
+      'Cache-Control': 'public, max-age=604800, stale-while-revalidate=2592000',
+    });
+    return res.sendFile(candidate);
+  }
+  next();
+});
 
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath, { maxAge: '1h' }));
+  app.use(
+    express.static(distPath, {
+      setHeaders: (res, filePath) => {
+        if (/-[a-zA-Z0-9_-]{8,}\.(js|css)$/.test(filePath)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (/\.(webp|jpe?g|png|gif|svg|woff2?)$/i.test(filePath)) {
+          res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=300');
+        }
+      },
+    }),
+  );
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
     res.sendFile(path.join(distPath, 'index.html'));
   });
 } else if (fs.existsSync(publicPath)) {
-  app.use(express.static(publicPath));
+  app.use(express.static(publicPath, { maxAge: '7d' }));
 }
 
 const isPortNumber = /^\d+$/.test(String(PORT));

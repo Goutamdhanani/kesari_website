@@ -146,6 +146,8 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
             key={currentGift.id}
             src={currentGift.image}
             alt={currentGift.title}
+            loading="lazy"
+            decoding="async"
             className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
           />
           {/* Smooth bottom fade into #0B0C10 */}

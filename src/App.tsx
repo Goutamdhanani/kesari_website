@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Bell, X } from 'lucide-react';
 import {
@@ -41,25 +41,16 @@ import { FoodSection } from './components/FoodSection';
 import { MenuItem } from './data/cafeMenu';
 import { ContactSection } from './components/ContactSection';
 import { MinimalMenuBar } from './components/MinimalMenuBar';
-import { StudioPagesView, MainSectionKey } from './components/StudioPagesView';
+import type { MainSectionKey } from './components/StudioPagesView';
+import type { StudioArtist } from './components/ArtistsPage';
 import { updatePageSeo } from './utils/seo';
+import { prefetchChunk, preloadImages, runWhenIdle } from './utils/prefetch';
 import {
   initSmoothScroll,
   refreshScrollAnimations,
   resetScrollPosition,
   setSmoothScrollPaused,
 } from './utils/smoothScroll';
-import { TicketCalibrationModal } from './components/TicketCalibrationModal';
-import { ServiceBookingModal } from './components/ServiceBookingModal';
-import { OrganiseEventModal } from './components/OrganiseEventModal';
-import { PassesWalletView } from './components/PassesWalletView';
-import { ScheduleView } from './components/ScheduleView';
-import { SearchEventsView } from './components/SearchEventsView';
-import { EventDetailPage } from './components/EventDetailPage';
-import { GiftsHampersPage } from './components/GiftsHampersPage';
-import { ArtistsPage, StudioArtist } from './components/ArtistsPage';
-import { EventExtrasPage } from './components/EventExtrasPage';
-import { CheckInPage } from './components/CheckInPage';
 import { LiquidPrismNav, NavTab } from './components/LiquidPrismNav';
 import {
   HomeSkeleton,
@@ -67,6 +58,44 @@ import {
   ScheduleSkeleton,
   SearchSkeleton,
 } from './components/SkeletonScreen';
+
+const loadTicketModal = () =>
+  import('./components/TicketCalibrationModal').then((m) => ({ default: m.TicketCalibrationModal }));
+const loadServiceModal = () =>
+  import('./components/ServiceBookingModal').then((m) => ({ default: m.ServiceBookingModal }));
+const loadOrganiseModal = () =>
+  import('./components/OrganiseEventModal').then((m) => ({ default: m.OrganiseEventModal }));
+const loadEventDetail = () =>
+  import('./components/EventDetailPage').then((m) => ({ default: m.EventDetailPage }));
+const loadEventExtras = () =>
+  import('./components/EventExtrasPage').then((m) => ({ default: m.EventExtrasPage }));
+const loadGiftsPage = () =>
+  import('./components/GiftsHampersPage').then((m) => ({ default: m.GiftsHampersPage }));
+const loadArtistsPage = () =>
+  import('./components/ArtistsPage').then((m) => ({ default: m.ArtistsPage }));
+const loadCheckInPage = () =>
+  import('./components/CheckInPage').then((m) => ({ default: m.CheckInPage }));
+const loadStudioPages = () =>
+  import('./components/StudioPagesView').then((m) => ({ default: m.StudioPagesView }));
+const loadScheduleView = () =>
+  import('./components/ScheduleView').then((m) => ({ default: m.ScheduleView }));
+const loadSearchView = () =>
+  import('./components/SearchEventsView').then((m) => ({ default: m.SearchEventsView }));
+const loadPassesWallet = () =>
+  import('./components/PassesWalletView').then((m) => ({ default: m.PassesWalletView }));
+
+const TicketCalibrationModal = lazy(loadTicketModal);
+const ServiceBookingModal = lazy(loadServiceModal);
+const OrganiseEventModal = lazy(loadOrganiseModal);
+const EventDetailPage = lazy(loadEventDetail);
+const EventExtrasPage = lazy(loadEventExtras);
+const GiftsHampersPage = lazy(loadGiftsPage);
+const ArtistsPage = lazy(loadArtistsPage);
+const CheckInPage = lazy(loadCheckInPage);
+const StudioPagesView = lazy(loadStudioPages);
+const ScheduleView = lazy(loadScheduleView);
+const SearchEventsView = lazy(loadSearchView);
+const PassesWalletView = lazy(loadPassesWallet);
 
 const EVENTS_STORAGE_KEY = 'district_studio_events_v1';
 const PASSES_STORAGE_KEY = 'district_studio_passes_v1';
@@ -355,6 +384,32 @@ export default function App() {
       window.localStorage.setItem('kesari_artists_v1', JSON.stringify(artists));
     } catch {}
   }, [artists]);
+
+  // Idle pre-click warmup: preload modal/page chunks & key cover images BEFORE user clicks
+  useEffect(() => {
+    return runWhenIdle(() => {
+      prefetchChunk('ticket-modal', loadTicketModal);
+      prefetchChunk('service-modal', loadServiceModal);
+      prefetchChunk('event-detail', loadEventDetail);
+      prefetchChunk('organise-modal', loadOrganiseModal);
+      prefetchChunk('event-extras', loadEventExtras);
+      prefetchChunk('gifts-page', loadGiftsPage);
+      prefetchChunk('artists-page', loadArtistsPage);
+      preloadImages([
+        '/assets/venue/kesari_venue_16.jpg',
+        '/assets/events/kesari_stage_inside.jpg',
+        '/assets/venue/kesari_venue_03.jpg',
+        '/assets/gifts/hamper_01.jpg',
+        '/assets/gifts/hamper_02.jpg',
+        '/assets/gifts/hamper_03.jpg',
+        '/assets/gifts/hamper_04.jpg',
+        '/assets/activities/activity_01.jpg',
+        '/assets/activities/activity_02.jpg',
+        '/assets/activities/activity_03.jpg',
+        '/assets/activities/activity_04.jpg',
+      ]);
+    });
+  }, []);
 
   // Smooth initial hydration load (shows skeleton shimmer briefly on mount)
   useEffect(() => {
@@ -927,6 +982,7 @@ export default function App() {
                 exit={{ opacity: 0, y: -6, scale: 0.996 }}
                 transition={{ duration: 0.25, ease: [0.19, 1, 0.22, 1] }}
               >
+                <Suspense fallback={<HomeSkeleton />}>
                 {selectedEventId ? (
                   <EventDetailPage
                     event={selectedEvent}
@@ -1169,6 +1225,7 @@ export default function App() {
             )}
                   </>
                 )}
+                </Suspense>
               </motion.div>
             )}
           </AnimatePresence>
@@ -1197,34 +1254,36 @@ export default function App() {
       />
 
       {/* Reference 1 Right & Ref 2 Ticket Calibration Checkout Modal */}
-      {activeCheckoutEvent && (
-        <TicketCalibrationModal
-          event={activeCheckoutEvent}
-          onClose={() => setCheckoutEventId(null)}
-          onConfirmPurchase={handleConfirmPurchase}
-          onViewPasses={() => {
-            setCheckoutEventId(null);
-            handleSelectTab('passes');
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {activeCheckoutEvent && (
+          <TicketCalibrationModal
+            event={activeCheckoutEvent}
+            onClose={() => setCheckoutEventId(null)}
+            onConfirmPurchase={handleConfirmPurchase}
+            onViewPasses={() => {
+              setCheckoutEventId(null);
+              handleSelectTab('passes');
+            }}
+          />
+        )}
 
-      {/* Studio Services Booking Modal */}
-      {activeServiceKind && (
-        <ServiceBookingModal
-          kind={activeServiceKind}
-          onClose={() => setActiveServiceKind(null)}
-          onConfirmBooking={handleConfirmServiceBooking}
-        />
-      )}
+        {/* Studio Services Booking Modal */}
+        {activeServiceKind && (
+          <ServiceBookingModal
+            kind={activeServiceKind}
+            onClose={() => setActiveServiceKind(null)}
+            onConfirmBooking={handleConfirmServiceBooking}
+          />
+        )}
 
-      {/* Organise Your Event Modal */}
-      {organiseOpen && (
-        <OrganiseEventModal
-          onClose={() => setOrganiseOpen(false)}
-          onSubmitInquiry={handleSubmitOrganiseInquiry}
-        />
-      )}
+        {/* Organise Your Event Modal */}
+        {organiseOpen && (
+          <OrganiseEventModal
+            onClose={() => setOrganiseOpen(false)}
+            onSubmitInquiry={handleSubmitOrganiseInquiry}
+          />
+        )}
+      </Suspense>
 
       {/* Minimal Studio Menu Bar */}
       <MinimalMenuBar

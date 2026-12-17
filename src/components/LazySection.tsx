@@ -14,7 +14,7 @@ interface LazySectionProps {
 export const LazySection: React.FC<LazySectionProps> = ({
   children,
   minHeight = '180px',
-  rootMargin = '260px 0px',
+  rootMargin = '700px 0px',
   className = '',
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);

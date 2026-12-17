@@ -59,6 +59,8 @@ export const StudioServicesSection: React.FC<StudioServicesSectionProps> = ({
           <img
             src="/assets/venue/kesari_venue_16.jpg"
             alt="Kesari Studio Grove Hall & Joy Hall"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
           />
@@ -113,6 +115,8 @@ export const StudioServicesSection: React.FC<StudioServicesSectionProps> = ({
         <img
           src="/assets/events/kesari_stage_inside.jpg"
           alt="Host live sessions at Kesari Studio"
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-55"
         />
