@@ -13,6 +13,7 @@ import {
 import {
   StudioEvent,
   formatCurrencyINR,
+  getEffectiveEventTiers,
   getRemainingSeats,
   isPastEvent,
 } from '../utils/studioLogic';
@@ -279,13 +280,15 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
           </div>
         )}
 
-        {Array.isArray(event.tiers) && event.tiers.length > 0 && (
-          <div className="space-y-2.5 max-w-3xl">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-              Available Passes
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {event.tiers.map((tier) => (
+        {(() => {
+          const displayTiers = getEffectiveEventTiers(event);
+          return displayTiers.length > 0 ? (
+            <div className="space-y-2.5 max-w-3xl">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
+                Available Passes
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {displayTiers.map((tier) => (
                 <button
                   key={tier.id}
                   type="button"
@@ -306,7 +309,8 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
               ))}
             </div>
           </div>
-        )}
+          ) : null;
+        })()}
       </div>
     </article>
   );

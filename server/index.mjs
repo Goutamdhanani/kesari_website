@@ -342,7 +342,45 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
 
     // Resolve tier & unit price strictly server-side
     const requestedTier = typeof tier === 'string' && tier.trim() ? tier.trim() : 'GA';
-    const eventTiers = Array.isArray(event.tiers) ? event.tiers : [];
+    const inferSeatsFromTier = (t) => {
+      if (!t) return 1;
+      const explicit = Number(t.seatsPerUnit ?? t.seats);
+      if (Number.isFinite(explicit) && explicit >= 1) return Math.round(explicit);
+      const name = String(t.name || '');
+      const numMatch = /(?:for|pack\s*of|bundle\s*of|x)\s*(\d+)|\b(\d+)\s*(?:tickets?|seats?|entries|pax|people)\b/i.exec(name);
+      if (numMatch) {
+        const parsed = Number(numMatch[1] || numMatch[2]);
+        if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 20) return parsed;
+      }
+      if (/\b(duo|couple|two)\b/i.test(name)) return 2;
+      if (/\b(trio|three)\b/i.test(name)) return 3;
+      if (/\b(squad|four|quartet)\b/i.test(name)) return 4;
+      return 1;
+    };
+
+    const rawTiers = Array.isArray(event.tiers)
+      ? event.tiers.filter((t) => t && t.name && Number(t.price) > 0)
+      : [];
+    const normalizedTiers = rawTiers.map((t) => ({ ...t, seatsPerUnit: inferSeatsFromTier(t) }));
+    const hasSingleTicket = normalizedTiers.some(
+      (t) =>
+        t.seatsPerUnit === 1 ||
+        (Number(event.basePrice ?? event.price) > 0 && Number(t.price) === Number(event.basePrice ?? event.price))
+    );
+    const eventTiers =
+      normalizedTiers.length > 0 && !hasSingleTicket && Number(event.basePrice ?? event.price) > 0
+        ? [
+            {
+              id: 'ticket-for-1',
+              name: 'Ticket for 1',
+              price: Number(event.basePrice ?? event.price),
+              seatsPerUnit: 1,
+              allIn: Boolean(event.allInPricing || normalizedTiers.some((t) => t.allIn)),
+            },
+            ...normalizedTiers,
+          ]
+        : normalizedTiers;
+
     const matchedTier = eventTiers.find(
       (t) =>
         String(t.id || '').toLowerCase() === requestedTier.toLowerCase() ||

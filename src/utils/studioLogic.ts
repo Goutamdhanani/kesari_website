@@ -804,19 +804,67 @@ export function calculateTicketQuote(
   };
 }
 
+export function inferSeatsFromTier(tier: Partial<EventTierOption> | null | undefined): number {
+  if (!tier) return 1;
+  const explicit = Number(tier.seatsPerUnit);
+  if (Number.isFinite(explicit) && explicit >= 1) return Math.round(explicit);
+  const name = String(tier.name || '');
+  const numMatch = /(?:for|pack\s*of|bundle\s*of|x)\s*(\d+)|\b(\d+)\s*(?:tickets?|seats?|entries|pax|people)\b/i.exec(name);
+  if (numMatch) {
+    const parsed = Number(numMatch[1] || numMatch[2]);
+    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 20) return parsed;
+  }
+  if (/\b(duo|couple|two)\b/i.test(name)) return 2;
+  if (/\b(trio|three)\b/i.test(name)) return 3;
+  if (/\b(squad|four|quartet)\b/i.test(name)) return 4;
+  return 1;
+}
+
+export function getEffectiveEventTiers(
+  event: Pick<StudioEvent, 'basePrice' | 'tiers' | 'allInPricing'>
+): EventTierOption[] {
+  const raw = Array.isArray(event.tiers) ? event.tiers.filter((t) => t && t.name && Number(t.price) > 0) : [];
+  if (raw.length === 0) return [];
+  const normalized = raw.map((t) => ({
+    ...t,
+    seatsPerUnit: inferSeatsFromTier(t),
+  }));
+  const hasSingleTicket = normalized.some(
+    (t) =>
+      t.seatsPerUnit === 1 ||
+      (Number(event.basePrice) > 0 && Number(t.price) === Number(event.basePrice))
+  );
+  if (!hasSingleTicket && Number(event.basePrice) > 0) {
+    const anyAllIn = Boolean(event.allInPricing || normalized.some((t) => t.allIn));
+    return [
+      {
+        id: 'ticket-for-1',
+        name: 'Ticket for 1',
+        price: Number(event.basePrice),
+        perks: '1 entry',
+        seatsPerUnit: 1,
+        allIn: anyAllIn,
+      },
+      ...normalized,
+    ];
+  }
+  return normalized;
+}
+
 export function calculateEventTierQuote(
   event: Pick<StudioEvent, 'basePrice' | 'tiers'> & { allInPricing?: boolean },
   tierIdOrName: string,
   quantity: number
 ): TicketQuote & { seatsPerUnit: number; seatsCount: number; allIn: boolean } {
   const safeQty = Math.max(1, Math.min(6, Math.round(quantity)));
-  const customTier = event.tiers?.find(
+  const effectiveTiers = getEffectiveEventTiers(event);
+  const customTier = effectiveTiers.find(
     (t) =>
       t.id.toLowerCase() === String(tierIdOrName || '').toLowerCase() ||
       t.name.toLowerCase() === String(tierIdOrName || '').toLowerCase()
   );
   if (customTier) {
-    const seatsPerUnit = Math.max(1, Math.round(Number(customTier.seatsPerUnit ?? 1)));
+    const seatsPerUnit = inferSeatsFromTier(customTier);
     const allIn = Boolean(customTier.allIn ?? event.allInPricing);
     const unitPrice = Number(customTier.price);
     const subtotal = unitPrice * safeQty;

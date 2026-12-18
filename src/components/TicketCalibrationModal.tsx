@@ -33,6 +33,7 @@ import {
   calculateEventTierQuote,
   calculateTicketQuote,
   formatCurrencyINR,
+  getEffectiveEventTiers,
   generateUpiUrl,
   getRemainingSeats,
   getUpiAppLinks,
@@ -63,12 +64,14 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
   const remaining = getRemainingSeats(event);
   const maxSelectable = Math.max(1, Math.min(6, remaining));
 
+  const effectiveTiers = useMemo(() => getEffectiveEventTiers(event), [event]);
+
   const availableTiers = useMemo(() => {
-    if (event.tiers && event.tiers.length > 0) {
-      return event.tiers.map((t) => t.name);
+    if (effectiveTiers.length > 0) {
+      return effectiveTiers.map((t) => t.name);
     }
     return DEFAULT_TIERS;
-  }, [event.tiers]);
+  }, [effectiveTiers]);
 
   const [tier, setTier] = useState<string>(availableTiers[0]);
   const [selectedShowId, setSelectedShowId] = useState<string>(
