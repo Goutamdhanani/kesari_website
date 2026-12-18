@@ -91,7 +91,7 @@ function getAuthHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = ({ events }) => {
+export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = ({ events = [] }) => {
   const [days, setDays] = useState('30');
   const [eventId, setEventId] = useState('');
   const [source, setSource] = useState('');
@@ -506,12 +506,16 @@ export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = (
               <p className="text-xs text-white/50">No entries yet.</p>
             ) : (
               <ul className="space-y-1.5 text-xs">
-                {data.topEntries.map((item) => (
-                  <li key={item.page} className="flex items-center justify-between gap-2 text-white/80">
-                    <span className="truncate">{item.page}</span>
-                    <span className="font-semibold text-white tabular-nums">{item.count}</span>
-                  </li>
-                ))}
+                {data.topEntries.map((item, i) => {
+                  const pageLabel = typeof item.page === 'string' ? item.page : String((item.count as any)?.label || item.page || '');
+                  const cnt = typeof item.count === 'object' && item.count !== null ? Number((item.count as any).count || 0) : Number(item.count || 0);
+                  return (
+                    <li key={`${pageLabel}-${i}`} className="flex items-center justify-between gap-2 text-white/80">
+                      <span className="truncate">{pageLabel}</span>
+                      <span className="font-semibold text-white tabular-nums">{cnt}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -524,12 +528,16 @@ export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = (
               <p className="text-xs text-white/50">No exits recorded yet.</p>
             ) : (
               <ul className="space-y-1.5 text-xs">
-                {data.topExits.map((item) => (
-                  <li key={item.step} className="flex items-center justify-between gap-2 text-white/80">
-                    <span className="truncate">{item.step}</span>
-                    <span className="font-semibold text-white tabular-nums">{item.count}</span>
-                  </li>
-                ))}
+                {data.topExits.map((item, i) => {
+                  const stepLabel = typeof item.step === 'string' ? item.step : String((item.count as any)?.label || item.step || '');
+                  const cnt = typeof item.count === 'object' && item.count !== null ? Number((item.count as any).count || 0) : Number(item.count || 0);
+                  return (
+                    <li key={`${stepLabel}-${i}`} className="flex items-center justify-between gap-2 text-white/80">
+                      <span className="truncate">{stepLabel}</span>
+                      <span className="font-semibold text-white tabular-nums">{cnt}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -542,12 +550,16 @@ export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = (
               <p className="text-xs text-white/50">No clicks yet.</p>
             ) : (
               <ul className="space-y-1.5 text-xs">
-                {data.buttonClicks.map((item) => (
-                  <li key={item.label} className="flex items-center justify-between gap-2 text-white/80">
-                    <span className="truncate">{item.label}</span>
-                    <span className="font-semibold text-white tabular-nums">{item.count}</span>
-                  </li>
-                ))}
+                {data.buttonClicks.map((item, i) => {
+                  const btnLabel = typeof item.label === 'string' ? item.label : String((item.count as any)?.label || item.label || '');
+                  const cnt = typeof item.count === 'object' && item.count !== null ? Number((item.count as any).count || 0) : Number(item.count || 0);
+                  return (
+                    <li key={`${btnLabel}-${i}`} className="flex items-center justify-between gap-2 text-white/80">
+                      <span className="truncate">{btnLabel}</span>
+                      <span className="font-semibold text-white tabular-nums">{cnt}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -560,12 +572,16 @@ export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = (
               <p className="text-xs text-white/50">No tier selections yet.</p>
             ) : (
               <ul className="space-y-1.5 text-xs">
-                {data.tierClicks.map((item) => (
-                  <li key={item.tier} className="flex items-center justify-between gap-2 text-white/80">
-                    <span className="truncate">{item.tier}</span>
-                    <span className="font-semibold text-white tabular-nums">{item.count}</span>
-                  </li>
-                ))}
+                {data.tierClicks.map((item, i) => {
+                  const tierLabel = typeof item.tier === 'string' ? item.tier : String((item.count as any)?.label || item.tier || '');
+                  const cnt = typeof item.count === 'object' && item.count !== null ? Number((item.count as any).count || 0) : Number(item.count || 0);
+                  return (
+                    <li key={`${tierLabel}-${i}`} className="flex items-center justify-between gap-2 text-white/80">
+                      <span className="truncate">{tierLabel}</span>
+                      <span className="font-semibold text-white tabular-nums">{cnt}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

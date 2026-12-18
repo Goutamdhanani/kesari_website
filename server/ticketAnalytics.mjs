@@ -550,14 +550,14 @@ const capturedAtOf = (order) =>
     },
     variants: [crimsonStats, ivoryStats],
     entries: entryCounts,
-    topEntries: Object.entries(entryCounts).map(([page, count]) => ({ page, count })).slice(0, 10),
+    topEntries: (Array.isArray(entryCounts) ? entryCounts : []).map((e) => ({ page: String(e.label || ''), count: Number(e.count || 0) })).slice(0, 10),
     exits: exitCounts,
-    topExits: Object.entries(exitCounts).map(([step, count]) => ({ step, count })).slice(0, 10),
+    topExits: (Array.isArray(exitCounts) ? exitCounts : []).map((e) => ({ step: String(e.label || ''), count: Number(e.count || 0) })).slice(0, 10),
     pages: countBy(allPages, (point) => point.page),
     routes: countBy(routes, (route) => route),
     actions: actionCounts,
-    buttonClicks: Object.entries(actionCounts).map(([label, count]) => ({ label, count })).slice(0, 10),
-    tierClicks: Object.entries(tierClickCounts).map(([tier, count]) => ({ tier, count })),
+    buttonClicks: (Array.isArray(actionCounts) ? actionCounts : []).map((e) => ({ label: String(e.label || ''), count: Number(e.count || 0) })).slice(0, 10),
+    tierClicks: (Array.isArray(tierClickCounts) ? tierClickCounts : []).map((e) => ({ tier: String(e.label || ''), count: Number(e.count || 0) })),
     ticketTiers: countBy(paid, (order) => order.tier),
     sources: [...breakdown.values()]
       .sort((a, b) => b.sessions - a.sessions || b.paid - a.paid)
