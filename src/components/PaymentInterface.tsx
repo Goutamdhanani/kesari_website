@@ -18,6 +18,7 @@ import {
   loadRazorpayScript,
   verifyRazorpayPayment,
 } from '../utils/razorpay';
+import { trackMetaEvent, trackTicketActivity } from '../utils/ticketAnalytics';
 
 export type PaymentTab = 'razorpay' | 'venue';
 
@@ -25,6 +26,8 @@ interface PaymentInterfaceProps {
   title: string;
   subtitle: string;
   amount: number;
+  eventId?: string;
+  quantity?: number;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
@@ -44,6 +47,8 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
   title,
   subtitle,
   amount,
+  eventId,
+  quantity = 1,
   customerName,
   customerPhone,
   customerEmail = '',
@@ -128,23 +133,86 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
             });
             setIsProcessing(false);
             if (verifyRes.ok && verifyRes.verified) {
+              if (eventId) {
+                trackTicketActivity({
+                  type: 'payment_confirmed',
+                  eventId,
+                  eventTitle: title,
+                  orderId: backendOrderId || undefined,
+                  quantity,
+                  amountInr: amount,
+                });
+                void trackMetaEvent(
+                  'Purchase',
+                  {
+                    value: amount,
+                    currency: 'INR',
+                    content_ids: [eventId],
+                    content_type: 'product',
+                    num_items: quantity,
+                  },
+                  backendOrderId ? `kesari-purchase-${backendOrderId}` : undefined
+                );
+              }
               onPaymentSuccess({
                 method: 'razorpay',
                 reference: response.razorpay_payment_id,
                 status: 'confirmed',
               });
+            } else if ((verifyRes as { pending?: boolean }).pending) {
+              setError(
+                'Payment received and awaiting capture confirmation from Razorpay. Your pass will confirm automatically once settled.'
+              );
             } else {
+              if (eventId) {
+                trackTicketActivity({
+                  type: 'razorpay_failed',
+                  eventId,
+                  eventTitle: title,
+                  orderId: backendOrderId || undefined,
+                  reason: verifyRes.error || 'verification_failed',
+                });
+              }
               setError(verifyRes.error || 'Payment verification failed.');
             }
           },
           modal: {
-            ondismiss: () => setIsProcessing(false),
+            ondismiss: () => {
+              setIsProcessing(false);
+              if (eventId) {
+                trackTicketActivity({
+                  type: 'razorpay_dismiss',
+                  eventId,
+                  eventTitle: title,
+                  orderId: backendOrderId || undefined,
+                });
+              }
+            },
           },
         });
         rzp.on('payment.failed', (resp) => {
           setIsProcessing(false);
+          if (eventId) {
+            trackTicketActivity({
+              type: 'razorpay_failed',
+              eventId,
+              eventTitle: title,
+              orderId: backendOrderId || undefined,
+              reason: resp?.error?.code || 'payment_failed',
+            });
+          }
           setError(resp?.error?.description || 'Payment failed. Please retry or reserve.');
         });
+        if (eventId) {
+          trackTicketActivity({
+            type: 'razorpay_open',
+            eventId,
+            eventTitle: title,
+            orderId: backendOrderId || undefined,
+            quantity,
+            amountInr: amount,
+          });
+        }
         rzp.open();
         return;
       }

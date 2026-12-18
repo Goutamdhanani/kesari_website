@@ -10,7 +10,14 @@ dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const LOCAL_DATA_FILE = path.join(__dirname, 'data', 'kesari_local.json');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
+const LOCAL_DATA_FILE = path.join(DATA_DIR, 'kesari_local.json');
+
+export const MAA_DA_LAADLA_OFFER_TIERS = [
+  { id: 'solo', name: 'Solo Pass', price: 349, seatsPerUnit: 1, allIn: true, perks: '1 entry · All-in (no extra fee)' },
+  { id: 'duo', name: 'Duo Pass (For Two)', price: 599, seatsPerUnit: 2, allIn: true, perks: '2 entries · Save ₹99 · All-in' },
+  { id: 'squad', name: 'Squad Pass (For Four)', price: 999, seatsPerUnit: 4, allIn: true, perks: '4 entries · Best value · All-in' },
+];
 
 export const DEFAULT_SETTINGS = {
   name: 'Kesari - The Memory Studio',
@@ -488,6 +495,43 @@ class DatabaseService {
     return { ok: true, event: this.normalizeEventImage(target) };
   }
 
+  async releaseEventSeats(eventId, quantity) {
+    const cleanId = String(eventId || '').trim();
+    const qty = Number(quantity);
+    if (!cleanId || !Number.isInteger(qty) || qty < 1) {
+      return { ok: false, reason: 'invalid' };
+    }
+
+    if (this.isUsingMongo) {
+      const col = this.mongoDb.collection('events');
+      const updated = await col.findOneAndUpdate(
+        { id: cleanId },
+        [
+          {
+            $set: {
+              sold: {
+                $max: [0, { $subtract: [{ $ifNull: ['$sold', 0] }, qty] }],
+              },
+              updatedAt: new Date().toISOString(),
+            },
+          },
+        ],
+        { returnDocument: 'after' }
+      );
+      if (!updated) return { ok: false, reason: 'not_found' };
+      const { _id, ...rest } = updated;
+      return { ok: true, event: this.normalizeEventImage(rest) };
+    }
+
+    const idx = (this.localData.events || []).findIndex((e) => e.id === cleanId);
+    if (idx < 0) return { ok: false, reason: 'not_found' };
+    const target = this.localData.events[idx];
+    target.sold = Math.max(0, (Number(target.sold) || 0) - qty);
+    target.updatedAt = new Date().toISOString();
+    this.saveLocalFile();
+    return { ok: true, event: this.normalizeEventImage(target) };
+  }
+
   async saveEvent(eventData, eventId) {
     const { _id, ...cleanInput } = eventData || {};
     const id = eventId || cleanInput.id || `evt-${Date.now()}`;
@@ -572,26 +616,63 @@ class DatabaseService {
     return (this.localData.orders || []).find((o) => o.id === cleanId) || null;
   }
 
+  async getOrderByIdempotencyKey(idempotencyKey, eventId = '') {
+    const cleanKey = String(idempotencyKey || '').trim();
+    if (!cleanKey) return null;
+    const cleanEventId = String(eventId || '').trim();
+    if (this.isUsingMongo) {
+      const query = { idempotencyKey: cleanKey };
+      if (cleanEventId) query.eventId = cleanEventId;
+      const order = await this.mongoDb.collection('orders').findOne(query, { sort: { createdAt: -1 } });
+      if (!order) return null;
+      const { _id, ...clean } = order;
+      return clean;
+    }
+    return (
+      (this.localData.orders || []).find(
+        (o) => o.idempotencyKey === cleanKey && (!cleanEventId || o.eventId === cleanEventId)
+      ) || null
+    );
+  }
+
   async createOrder(orderData) {
+    const cleanKey = String(orderData.idempotencyKey || '').trim();
+    if (cleanKey) {
+      const existing = await this.getOrderByIdempotencyKey(cleanKey, orderData.eventId);
+      if (existing && existing.status !== 'abandoned' && existing.status !== 'expired' && existing.status !== 'rejected') {
+        return existing;
+      }
+    }
+
     const orderId = generateServerCode('ORD', 6);
     const reference = generateServerCode('KSR', 4);
+    const nowIso = new Date().toISOString();
     const record = {
       id: orderId,
       reference,
+      ...(cleanKey ? { idempotencyKey: cleanKey } : {}),
       eventId: String(orderData.eventId || ''),
       eventTitle: String(orderData.eventTitle || ''),
       tier: String(orderData.tier || 'GA'),
       quantity: Number(orderData.quantity),
+      seatsCount: Number(orderData.seatsCount || orderData.quantity || 1),
       unitPrice: Number(orderData.unitPrice),
+      studioFee: Number(orderData.studioFee || 0),
+      allIn: Boolean(orderData.allIn),
       totalAmount: Number(orderData.totalAmount),
+      currency: String(orderData.currency || 'INR'),
       customerName: String(orderData.customerName || 'Studio Patron'),
       customerPhone: String(orderData.customerPhone || ''),
       customerEmail: String(orderData.customerEmail || ''),
       upiId: String(orderData.upiId || ''),
       payeeName: String(orderData.payeeName || ''),
+      ...(orderData.tracking ? { tracking: orderData.tracking } : {}),
+      seatsReserved: orderData.seatsReserved !== false,
+      seatsReleased: false,
+      ...(orderData.expiresAt ? { expiresAt: orderData.expiresAt } : {}),
       status: 'awaiting_payment',
       checkedIn: false,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
 
     if (this.isUsingMongo) {
@@ -604,6 +685,330 @@ class DatabaseService {
       this.saveLocalFile();
     }
     return record;
+  }
+
+  async releaseOrderSeats(orderId, reason = 'abandoned') {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return null;
+    const nextStatus = reason === 'expired' ? 'expired' : 'abandoned';
+    const releasedAt = new Date().toISOString();
+
+    if (this.isUsingMongo) {
+      const col = this.mongoDb.collection('orders');
+      const prev = await col.findOneAndUpdate(
+        {
+          id: cleanId,
+          status: 'awaiting_payment',
+          seatsReleased: { $ne: true },
+        },
+        {
+          $set: {
+            status: nextStatus,
+            seatsReleased: true,
+            releasedAt,
+            updatedAt: releasedAt,
+          },
+        },
+        { returnDocument: 'after' }
+      );
+      if (!prev) {
+        return await this.getOrderById(cleanId);
+      }
+      if (prev.seatsReserved !== false && prev.eventId && (prev.seatsCount || prev.quantity)) {
+        await this.releaseEventSeats(prev.eventId, Number(prev.seatsCount || prev.quantity));
+      }
+      const { _id, ...clean } = prev;
+      return clean;
+    }
+
+    const order = (this.localData.orders || []).find((o) => o.id === cleanId);
+    if (!order) return null;
+    if (order.status !== 'awaiting_payment' || order.seatsReleased === true) {
+      return order;
+    }
+    order.status = nextStatus;
+    order.seatsReleased = true;
+    order.releasedAt = releasedAt;
+    order.updatedAt = releasedAt;
+    this.saveLocalFile();
+    if (order.seatsReserved !== false && order.eventId && (order.seatsCount || order.quantity)) {
+      await this.releaseEventSeats(order.eventId, Number(order.seatsCount || order.quantity));
+    }
+    return order;
+  }
+
+  async markOrderPendingVerification(orderId, { razorpayPaymentId = '', razorpayOrderId = '', reason = '' } = {}) {
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return null;
+    const nowIso = new Date().toISOString();
+    const patch = {
+      status: 'pending_verification',
+      paymentStatus: 'pending',
+      ...(razorpayPaymentId ? { razorpayPaymentId: String(razorpayPaymentId).trim() } : {}),
+      ...(razorpayOrderId ? { razorpayOrderId: String(razorpayOrderId).trim() } : {}),
+      ...(reason ? { lastVerificationError: String(reason).slice(0, 300) } : {}),
+      updatedAt: nowIso,
+    };
+
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('orders').findOneAndUpdate(
+        { id: cleanId, paymentStatus: { $ne: 'captured' } },
+        { $set: patch },
+        { returnDocument: 'after' }
+      );
+      if (!res) return await this.getOrderById(cleanId);
+      const { _id, ...clean } = res;
+      return clean;
+    }
+
+    const order = (this.localData.orders || []).find((o) => o.id === cleanId);
+    if (!order) return null;
+    if (order.paymentStatus === 'captured') return order;
+    Object.assign(order, patch);
+    this.saveLocalFile();
+    return order;
+  }
+
+  async releaseExpiredSeatReservations() {
+    const nowIso = new Date().toISOString();
+    let releasedCount = 0;
+    if (this.isUsingMongo) {
+      const expired = await this.mongoDb
+        .collection('orders')
+        .find({
+          status: 'awaiting_payment',
+          seatsReleased: { $ne: true },
+          expiresAt: { $lte: nowIso },
+        })
+        .limit(50)
+        .toArray();
+      for (const order of expired) {
+        const res = await this.releaseOrderSeats(order.id, 'expired');
+        if (res?.seatsReleased) releasedCount += 1;
+      }
+      return releasedCount;
+    }
+
+    const expired = (this.localData.orders || []).filter(
+      (o) =>
+        o.status === 'awaiting_payment' &&
+        o.seatsReleased !== true &&
+        o.expiresAt &&
+        o.expiresAt <= nowIso
+    );
+    for (const order of expired) {
+      const res = await this.releaseOrderSeats(order.id, 'expired');
+      if (res?.seatsReleased) releasedCount += 1;
+    }
+    return releasedCount;
+  }
+
+  async confirmRazorpayCapture(order, payment = {}, testMode = false) {
+    const cleanId = String(order?.id || '').trim();
+    if (!cleanId) return { order: null, firstCapture: false };
+    const nowIso = new Date().toISOString();
+    const paymentId = String(payment.id || order.razorpayPaymentId || '').trim();
+    const razorpayOrderId = String(payment.order_id || order.razorpayOrderId || '').trim();
+    const capturedAmountPaise = Number(payment.amount || Math.round((Number(order.totalAmount) || 0) * 100));
+    const currency = String(payment.currency || order.currency || 'INR').toUpperCase();
+    const passCode = order.passCode || generateServerCode('KSR-PASS', 4);
+    const metaEventId = order.metaPurchase?.eventId || `kesari-purchase-${cleanId}`;
+
+    if (this.isUsingMongo) {
+      const col = this.mongoDb.collection('orders');
+      const existing = await col.findOne({ id: cleanId });
+      if (!existing) return { order: null, firstCapture: false };
+      if (existing.status === 'confirmed' && existing.paymentStatus === 'captured') {
+        const { _id, ...clean } = existing;
+        return { order: clean, firstCapture: false };
+      }
+
+      const wasReleased = existing.seatsReleased === true;
+      const patch = {
+        status: 'confirmed',
+        autoVerified: true,
+        paymentStatus: 'captured',
+        ...(paymentId ? { razorpayPaymentId: paymentId, utr: paymentId } : {}),
+        ...(razorpayOrderId ? { razorpayOrderId } : {}),
+        capturedAmountPaise,
+        currency,
+        verifiedAt: existing.verifiedAt || nowIso,
+        updatedAt: nowIso,
+        passCode,
+        seatsReleased: false,
+        metaPurchase: existing.metaPurchase || {
+          eventName: 'Purchase',
+          eventId: metaEventId,
+          status: 'pending',
+          attempts: 0,
+          testMode: Boolean(testMode),
+        },
+      };
+
+      const res = await col.findOneAndUpdate(
+        { id: cleanId, paymentStatus: { $ne: 'captured' } },
+        { $set: patch },
+        { returnDocument: 'after' }
+      );
+      if (!res) {
+        const latest = await this.getOrderById(cleanId);
+        return { order: latest, firstCapture: false };
+      }
+      if (wasReleased && existing.eventId && (existing.seatsCount || existing.quantity)) {
+        const seatsNeeded = Number(existing.seatsCount || existing.quantity);
+        const rereserve = await this.reserveEventSeats(existing.eventId, seatsNeeded).catch(() => ({ ok: false, reason: 'error' }));
+        if (!rereserve?.ok) {
+          const oversoldPatch = {
+            oversoldAfterRelease: true,
+            seatsReserved: false,
+            seatsReallocationNeeded: true,
+            updatedAt: new Date().toISOString(),
+          };
+          await col.updateOne({ id: cleanId }, { $set: oversoldPatch });
+          Object.assign(res, oversoldPatch);
+        } else {
+          await col.updateOne({ id: cleanId }, { $set: { seatsReserved: true } });
+          res.seatsReserved = true;
+        }
+      }
+      const { _id, ...clean } = res;
+      return { order: clean, firstCapture: true };
+    }
+
+    const target = (this.localData.orders || []).find((o) => o.id === cleanId);
+    if (!target) return { order: null, firstCapture: false };
+    if (target.status === 'confirmed' && target.paymentStatus === 'captured') {
+      return { order: target, firstCapture: false };
+    }
+    const wasReleased = target.seatsReleased === true;
+    Object.assign(target, {
+      status: 'confirmed',
+      autoVerified: true,
+      paymentStatus: 'captured',
+      ...(paymentId ? { razorpayPaymentId: paymentId, utr: paymentId } : {}),
+      ...(razorpayOrderId ? { razorpayOrderId } : {}),
+      capturedAmountPaise,
+      currency,
+      verifiedAt: target.verifiedAt || nowIso,
+      updatedAt: nowIso,
+      passCode: target.passCode || passCode,
+      seatsReleased: false,
+      metaPurchase: target.metaPurchase || {
+        eventName: 'Purchase',
+        eventId: metaEventId,
+        status: 'pending',
+        attempts: 0,
+        testMode: Boolean(testMode),
+      },
+    });
+    if (wasReleased && target.eventId && (target.seatsCount || target.quantity)) {
+      const seatsNeeded = Number(target.seatsCount || target.quantity);
+      const rereserve = await this.reserveEventSeats(target.eventId, seatsNeeded).catch(() => ({ ok: false, reason: 'error' }));
+      if (!rereserve?.ok) {
+        target.oversoldAfterRelease = true;
+        target.seatsReserved = false;
+        target.seatsReallocationNeeded = true;
+      } else {
+        target.seatsReserved = true;
+      }
+    }
+    this.saveLocalFile();
+    return { order: target, firstCapture: true };
+  }
+
+  async getCapturedTicketOrders(sinceIso = '') {
+    if (this.isUsingMongo) {
+      const query = {
+        status: 'confirmed',
+        $or: [{ paymentStatus: 'captured' }, { autoVerified: true }],
+      };
+      if (sinceIso) {
+        query.createdAt = { $gte: sinceIso };
+      }
+      const list = await this.mongoDb.collection('orders').find(query).sort({ createdAt: -1 }).toArray();
+      return list.map(({ _id, ...rest }) => rest);
+    }
+    return (this.localData.orders || []).filter((o) => {
+      const isCaptured = o.status === 'confirmed' && (o.paymentStatus === 'captured' || o.autoVerified === true);
+      if (!isCaptured) return false;
+      if (sinceIso && String(o.createdAt || '') < sinceIso) return false;
+      return true;
+    });
+  }
+
+  async claimMetaPurchase(testMode = false) {
+    const nowIso = new Date().toISOString();
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('orders').findOneAndUpdate(
+        {
+          status: 'confirmed',
+          $or: [{ paymentStatus: 'captured' }, { autoVerified: true }],
+          'metaPurchase.status': { $in: ['pending', 'failed'] },
+          'metaPurchase.attempts': { $lt: 5 },
+          ...(testMode ? {} : { 'metaPurchase.testMode': { $ne: true } }),
+        },
+        {
+          $set: { 'metaPurchase.status': 'sending', 'metaPurchase.lastAttemptAt': nowIso },
+          $inc: { 'metaPurchase.attempts': 1 },
+        },
+        { returnDocument: 'after', sort: { createdAt: 1 } }
+      );
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
+    }
+
+    const order = (this.localData.orders || []).find(
+      (o) =>
+        o.status === 'confirmed' &&
+        (o.paymentStatus === 'captured' || o.autoVerified === true) &&
+        ['pending', 'failed'].includes(o.metaPurchase?.status) &&
+        (Number(o.metaPurchase?.attempts) || 0) < 5 &&
+        (testMode || o.metaPurchase?.testMode !== true)
+    );
+    if (!order) return null;
+    order.metaPurchase.status = 'sending';
+    order.metaPurchase.lastAttemptAt = nowIso;
+    order.metaPurchase.attempts = (Number(order.metaPurchase.attempts) || 0) + 1;
+    this.saveLocalFile();
+    return order;
+  }
+
+  async finishMetaPurchase(order, patch = {}) {
+    const cleanId = String(order?.id || '').trim();
+    if (!cleanId) return null;
+    const state = patch.metaPurchaseState || patch.status;
+    const mappedStatus =
+      state === 'tested' || state === 'sent'
+        ? 'sent'
+        : state === 'retry' || state === 'failed'
+          ? 'failed'
+          : state === 'skipped'
+            ? 'skipped'
+            : order.metaPurchase?.status || 'pending';
+    const merged = {
+      ...(order.metaPurchase || {}),
+      ...patch,
+      status: mappedStatus,
+      ...(patch.metaPurchaseUpdatedAt ? { sentAt: mappedStatus === 'sent' ? patch.metaPurchaseUpdatedAt : order.metaPurchase?.sentAt } : {}),
+      ...(patch.metaPurchaseError !== undefined ? { lastError: patch.metaPurchaseError } : {}),
+    };
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('orders').findOneAndUpdate(
+        { id: cleanId },
+        { $set: { metaPurchase: merged, updatedAt: new Date().toISOString() } },
+        { returnDocument: 'after' }
+      );
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
+    }
+    const target = (this.localData.orders || []).find((o) => o.id === cleanId);
+    if (!target) return null;
+    target.metaPurchase = merged;
+    target.updatedAt = new Date().toISOString();
+    this.saveLocalFile();
+    return target;
   }
 
   async setRazorpayOrderId(orderId, razorpayOrderId) {

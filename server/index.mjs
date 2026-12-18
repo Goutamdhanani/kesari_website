@@ -16,6 +16,16 @@ import {
   sendServiceBookingEmails,
   sendCafeOrderPaidEmail,
 } from './mailer.mjs';
+import {
+  ticketOrderTracking,
+  sanitizeActivity,
+  recordPreference,
+  rememberPurchaseMatch,
+  recordActivity,
+  metaConfig,
+  flushMetaPurchases,
+  getTicketAnalytics,
+} from './ticketAnalytics.mjs';
 
 dotenv.config();
 
@@ -295,8 +305,20 @@ app.get('/api/cafe-menu', async (req, res) => {
 // Orders (UPI Booking)
 app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
   try {
-    const { eventId, tier, quantity, customerName, customerPhone, customerEmail } = req.body || {};
+    await dbService.releaseExpiredSeatReservations();
+
+    const {
+      eventId,
+      tier,
+      quantity,
+      customerName,
+      customerPhone,
+      customerEmail,
+      idempotencyKey,
+      tracking,
+    } = req.body || {};
     const cleanEventId = typeof eventId === 'string' ? eventId.trim() : '';
+    const cleanIdempotencyKey = typeof idempotencyKey === 'string' ? idempotencyKey.trim().slice(0, 120) : '';
     const qty = Number(quantity);
 
     if (!cleanEventId) {
@@ -304,6 +326,13 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
     }
     if (!Number.isInteger(qty) || qty < 1 || qty > 6) {
       return res.status(400).json({ ok: false, error: 'Quantity must be an integer between 1 and 6.' });
+    }
+
+    if (cleanIdempotencyKey) {
+      const existingOrder = await dbService.getOrderByIdempotencyKey(cleanIdempotencyKey, cleanEventId);
+      if (existingOrder && existingOrder.status !== 'abandoned' && existingOrder.status !== 'expired' && existingOrder.status !== 'rejected') {
+        return res.status(200).json({ ok: true, order: existingOrder, reused: true });
+      }
     }
 
     const event = await dbService.getEventById(cleanEventId);
@@ -322,9 +351,15 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
 
     let unitPrice = 0;
     let resolvedTier = requestedTier;
+    let seatsPerUnit = 1;
+    let isAllIn = Boolean(event.allInPricing);
     if (matchedTier) {
       unitPrice = Number(matchedTier.price);
       resolvedTier = matchedTier.name || matchedTier.id || requestedTier;
+      seatsPerUnit = Math.max(1, Math.round(Number(matchedTier.seatsPerUnit ?? matchedTier.seats ?? 1)));
+      if (matchedTier.allIn !== undefined) {
+        isAllIn = Boolean(matchedTier.allIn);
+      }
     } else {
       const multiplierKey = Object.keys(TIER_MULTIPLIERS).find(
         (k) => k.toLowerCase() === requestedTier.toLowerCase()
@@ -337,12 +372,15 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
       resolvedTier = multiplierKey;
     }
 
-    const totalAmount = unitPrice * qty;
+    const subtotal = unitPrice * qty;
+    const studioFee = isAllIn ? 0 : Math.round(subtotal * 0.06);
+    const totalAmount = subtotal + studioFee;
+    const seatsCount = seatsPerUnit * qty;
     if (!Number.isFinite(unitPrice) || unitPrice <= 0 || !Number.isFinite(totalAmount) || totalAmount <= 0) {
       return res.status(400).json({ ok: false, error: 'Invalid ticket pricing configuration.' });
     }
 
-    const reservation = await dbService.reserveEventSeats(event.id, qty);
+    const reservation = await dbService.reserveEventSeats(event.id, seatsCount);
     if (!reservation.ok) {
       if (reservation.reason === 'capacity_exceeded') {
         return res.status(409).json({ ok: false, error: 'Not enough seats remaining for this event.' });
@@ -354,24 +392,49 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
     }
 
     const settings = await dbService.getSettings();
+    const orderTracking = ticketOrderTracking(tracking || req.body);
     const order = await dbService.createOrder({
       eventId: event.id,
       eventTitle: event.title,
       tier: resolvedTier,
       quantity: qty,
+      seatsCount,
       unitPrice,
+      studioFee,
+      allIn: isAllIn,
       totalAmount,
+      currency: 'INR',
       customerName: String(customerName || 'Studio Patron').trim().slice(0, 120) || 'Studio Patron',
       customerPhone: String(customerPhone || '').trim().slice(0, 30),
       customerEmail: String(customerEmail || '').trim().slice(0, 120),
       upiId: settings.upiId,
       payeeName: settings.payeeName,
+      idempotencyKey: cleanIdempotencyKey,
+      tracking: orderTracking,
+      seatsReserved: true,
+      expiresAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
     });
+
+    await rememberPurchaseMatch(order.id, orderTracking, tracking || req.body, req.headers['user-agent']);
 
     res.status(201).json({ ok: true, order });
   } catch (err) {
     console.error('[POST /api/orders]', err);
     res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Release reserved seats when checkout is abandoned or dismissed before payment
+app.post('/api/orders/:id/abandon', publicPostRateLimiter, async (req, res) => {
+  try {
+    const order = await dbService.releaseOrderSeats(req.params.id, 'abandoned');
+    if (!order) {
+      return res.status(404).json({ ok: false, error: 'Order not found.' });
+    }
+    return res.json({ ok: true, order });
+  } catch (err) {
+    console.error('[POST /api/orders/:id/abandon]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -594,8 +657,14 @@ async function handleCreateRazorpayOrder(req, res) {
     // Live Razorpay Integration when keys are configured in .env
     if (keyId && keySecret) {
       try {
-        const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
-        const rzpData = await rzp.orders.create({
+        const createRzpOrder =
+          typeof app.locals.createRazorpayOrder === 'function'
+            ? app.locals.createRazorpayOrder
+            : async (params) => {
+                const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
+                return rzp.orders.create(params);
+              };
+        const rzpData = await createRzpOrder({
           amount: amountPaise,
           currency: safeCurrency,
           receipt: safeReceipt,
@@ -667,6 +736,30 @@ async function handleCreateRazorpayOrder(req, res) {
 app.post('/api/payments/razorpay/create-order', publicPostRateLimiter, handleCreateRazorpayOrder);
 app.post('/api/create-order', publicPostRateLimiter, handleCreateRazorpayOrder);
 
+async function finalizeTicketOrderCapture(order, payment = {}, { testMode = false } = {}) {
+  const expectedPaise = Math.round(Number(order.totalAmount || 0) * 100);
+  const paymentCurrency = String(payment.currency || 'INR').toUpperCase();
+  const paymentAmount = payment.amount !== undefined ? Number(payment.amount) : expectedPaise;
+
+  if (paymentCurrency !== 'INR') {
+    const err = new Error(`Unexpected payment currency: ${paymentCurrency}`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!Number.isFinite(paymentAmount) || paymentAmount !== expectedPaise) {
+    const err = new Error(`Captured amount mismatch: expected ${expectedPaise} paise, got ${paymentAmount}`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const { order: verifiedOrder, firstCapture } = await dbService.confirmRazorpayCapture(order, payment, testMode);
+  if (verifiedOrder && firstCapture) {
+    void sendTicketConfirmationEmail(verifiedOrder);
+    void flushMetaPurchases({ testMode });
+  }
+  return { verifiedOrder, firstCapture };
+}
+
 async function handleVerifyRazorpayPayment(req, res) {
   try {
     const {
@@ -674,8 +767,10 @@ async function handleVerifyRazorpayPayment(req, res) {
       razorpay_payment_id,
       razorpay_signature,
       orderId,
+      testMode,
     } = req.body || {};
 
+    const keyId = process.env.RAZORPAY_KEY_ID || '';
     const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
     if (!keySecret) {
       return res.status(503).json({
@@ -695,12 +790,13 @@ async function handleVerifyRazorpayPayment(req, res) {
     }
 
     const isCafeOrder = cleanOrderId.startsWith('CAFE-');
+    let existingOrder = null;
 
     if (cleanOrderId) {
-      const order = isCafeOrder
+      existingOrder = isCafeOrder
         ? await dbService.getCafeOrderById(cleanOrderId)
         : await dbService.getOrderById(cleanOrderId);
-      if (!order) {
+      if (!existingOrder) {
         return res.status(404).json({
           ok: false,
           verified: false,
@@ -708,7 +804,7 @@ async function handleVerifyRazorpayPayment(req, res) {
         });
       }
 
-      if (!order.razorpayOrderId || order.razorpayOrderId !== String(razorpay_order_id)) {
+      if (!existingOrder.razorpayOrderId || existingOrder.razorpayOrderId !== String(razorpay_order_id)) {
         return res.status(400).json({
           ok: false,
           verified: false,
@@ -732,23 +828,81 @@ async function handleVerifyRazorpayPayment(req, res) {
       });
     }
 
-    const verifiedOrder = cleanOrderId
-      ? isCafeOrder
-        ? await dbService.markCafeOrderPaid(cleanOrderId, {
-            razorpayOrderId: String(razorpay_order_id),
-            razorpayPaymentId: String(razorpay_payment_id).trim(),
-          })
-        : await dbService.verifyOrder(cleanOrderId, {
-            utr: String(razorpay_payment_id).trim(),
-            autoVerified: true,
-          })
-      : null;
-
-    if (verifiedOrder) {
+    let verifiedOrder = null;
+    if (cleanOrderId && existingOrder) {
       if (isCafeOrder) {
-        void sendCafeOrderPaidEmail(verifiedOrder);
+        verifiedOrder = await dbService.markCafeOrderPaid(cleanOrderId, {
+          razorpayOrderId: String(razorpay_order_id),
+          razorpayPaymentId: String(razorpay_payment_id).trim(),
+        });
+        if (verifiedOrder) {
+          void sendCafeOrderPaidEmail(verifiedOrder);
+        }
       } else {
-        void sendTicketConfirmationEmail(verifiedOrder);
+        // Idempotent shortcut if webhook or an earlier verified call already captured this order
+        if (existingOrder.status === 'confirmed' && existingOrder.paymentStatus === 'captured') {
+          return res.json({
+            ok: true,
+            verified: true,
+            paymentRef: existingOrder.razorpayPaymentId || razorpay_payment_id,
+            order: existingOrder,
+          });
+        }
+
+        let fetched = null;
+        let lookupReason = '';
+        if (!keyId && typeof app.locals.fetchRazorpayPayment !== 'function') {
+          lookupReason = 'RAZORPAY_KEY_ID is missing; cannot verify capture with Razorpay.';
+        } else {
+          try {
+            const fetchPayment =
+              typeof app.locals.fetchRazorpayPayment === 'function'
+                ? app.locals.fetchRazorpayPayment
+                : async (paymentId) => {
+                    const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
+                    return rzp.payments.fetch(paymentId);
+                  };
+            fetched = await fetchPayment(String(razorpay_payment_id).trim());
+          } catch (fetchErr) {
+            lookupReason = fetchErr?.message || 'Razorpay payment lookup failed.';
+            console.warn('[verify-payment] Razorpay payment lookup failed:', lookupReason);
+          }
+        }
+
+        if (!fetched || fetched.status !== 'captured') {
+          const reason =
+            lookupReason ||
+            (fetched
+              ? `Payment status is ${fetched.status || 'unknown'}, awaiting capture.`
+              : 'Razorpay payment lookup returned empty response.');
+          const pendingOrder = await dbService.markOrderPendingVerification(cleanOrderId, {
+            razorpayPaymentId: String(razorpay_payment_id).trim(),
+            razorpayOrderId: String(razorpay_order_id).trim(),
+            reason,
+          });
+          return res.status(202).json({
+            ok: true,
+            verified: false,
+            pending: true,
+            status: 'pending_verification',
+            paymentRef: razorpay_payment_id,
+            error: reason,
+            order: pendingOrder,
+          });
+        }
+
+        if (fetched.order_id && fetched.order_id !== existingOrder.razorpayOrderId) {
+          return res.status(400).json({
+            ok: false,
+            verified: false,
+            error: 'Razorpay payment order_id does not match this order.',
+          });
+        }
+
+        const captured = await finalizeTicketOrderCapture(existingOrder, fetched, {
+          testMode: Boolean(testMode),
+        });
+        verifiedOrder = captured.verifiedOrder;
       }
     }
 
@@ -759,6 +913,13 @@ async function handleVerifyRazorpayPayment(req, res) {
       ...(verifiedOrder ? { order: verifiedOrder } : {}),
     });
   } catch (err) {
+    if (err?.statusCode === 400) {
+      return res.status(400).json({
+        ok: false,
+        verified: false,
+        error: err.message,
+      });
+    }
     if (err?.statusCode === 409) {
       return res.status(409).json({
         ok: false,
@@ -813,10 +974,13 @@ app.post('/api/payments/razorpay/webhook', async (req, res) => {
       const rzpOrderId = paymentEntity?.order_id;
       if (backendOrderId && paymentId) {
         const order = await dbService.getOrderById(String(backendOrderId));
-        if (order && (!order.razorpayOrderId || !rzpOrderId || order.razorpayOrderId === rzpOrderId)) {
-          await dbService.verifyOrder(order.id, {
-            utr: String(paymentId).trim(),
-            autoVerified: true,
+        if (
+          order &&
+          (!order.razorpayOrderId || !rzpOrderId || order.razorpayOrderId === rzpOrderId) &&
+          (paymentEntity?.status === 'captured' || eventType === 'order.paid')
+        ) {
+          await finalizeTicketOrderCapture(order, paymentEntity, {
+            testMode: Boolean(order.metaPurchase?.testMode),
           });
         }
       }
@@ -1360,6 +1524,101 @@ app.put('/api/admin/settings', async (req, res) => {
   } catch (err) {
     console.error('[PUT /api/admin/settings]', err);
     res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Public Ticket Analytics & Consent Endpoints
+app.get('/api/ticket-analytics/config', (_req, res) => {
+  const cfg = metaConfig();
+  res.json({
+    ok: true,
+    meta: {
+      pixelId: cfg.pixelId,
+      version: cfg.version,
+      testMode: Boolean(cfg.testCode),
+    },
+  });
+});
+
+app.post('/api/ticket-analytics/preference', publicPostRateLimiter, async (req, res) => {
+  try {
+    const saved = await recordPreference(req.body || {});
+    return res.json({ ok: true, preference: saved });
+  } catch (err) {
+    console.error('[POST /api/ticket-analytics/preference]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/ticket-analytics/activity', publicPostRateLimiter, async (req, res) => {
+  try {
+    const sanitized = sanitizeActivity(req.body || {}, Date.now());
+    if (!sanitized) {
+      return res.status(400).json({ ok: false, error: 'Invalid or non-consented activity payload.' });
+    }
+    await recordActivity(sanitized);
+    return res.status(202).json({ ok: true });
+  } catch (err) {
+    console.error('[POST /api/ticket-analytics/activity]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/ticket-analytics/purchase-match', publicPostRateLimiter, async (req, res) => {
+  try {
+    const { orderId, tracking } = req.body || {};
+    if (!orderId) {
+      return res.status(400).json({ ok: false, error: 'orderId is required.' });
+    }
+    const saved = await rememberPurchaseMatch(orderId, tracking || req.body, req.body, req.headers['user-agent']);
+    return res.json({ ok: true, saved: Boolean(saved) });
+  } catch (err) {
+    console.error('[POST /api/ticket-analytics/purchase-match]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Admin Ticket Analytics Dashboard, CSV Export & Meta CAPI Retry
+app.get('/api/admin/ticket-analytics', async (req, res) => {
+  try {
+    const data = await getTicketAnalytics(req.query || {});
+    return res.json(data);
+  } catch (err) {
+    console.error('[GET /api/admin/ticket-analytics]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.get('/api/admin/ticket-analytics/export.csv', async (req, res) => {
+  try {
+    const data = await getTicketAnalytics(req.query || {});
+    const esc = (v) => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [
+      ['Section', 'Key', 'MetricA', 'MetricB', 'MetricC', 'MetricD', 'MetricE'].map(esc).join(','),
+      ['Summary', 'Totals', `Browsers:${data.summary.browsers}`, `Sessions:${data.summary.sessions}`, `PaidOrders:${data.summary.paidOrders}`, `Tickets:${data.summary.ticketsSold}`, `RevenueINR:${data.summary.revenueInr}`].map(esc).join(','),
+      ...data.funnel.map((step) => ['Funnel', step.label, `Count:${step.count}`, `DropoffPct:${step.dropoffPct}`, '', '', ''].map(esc).join(',')),
+      ...data.variants.map((v) => ['PosterVariant', v.variant, `Browsers:${v.browsers}`, `Sessions:${v.sessions}`, `Clicks:${v.ticketClicks}`, `PaidOrders:${v.paidOrders}`, `RevenueINR:${v.revenueInr}`].map(esc).join(',')),
+      ...data.daily.map((d) => ['Daily', d.date, `Browsers:${d.browsers}`, `Sessions:${d.sessions}`, `PaidOrders:${d.paidOrders}`, `Tickets:${d.tickets}`, `RevenueINR:${d.revenueInr}`].map(esc).join(',')),
+    ];
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="kesari-ticket-analytics.csv"');
+    return res.send(lines.join('\n'));
+  } catch (err) {
+    console.error('[GET /api/admin/ticket-analytics/export.csv]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/ticket-analytics/retry-meta', async (req, res) => {
+  try {
+    const result = await flushMetaPurchases({ testMode: Boolean(req.body?.testMode) });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('[POST /api/admin/ticket-analytics/retry-meta]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });
 
@@ -2032,19 +2291,22 @@ if (fs.existsSync(distPath)) {
   app.use(express.static(publicPath, { maxAge: '7d' }));
 }
 
-const isPortNumber = /^\d+$/.test(String(PORT));
-const server = isPortNumber
-  ? app.listen(Number(PORT), '0.0.0.0', () => {
-      console.log(`[Kesari Studio Server] Listening on http://0.0.0.0:${PORT}`);
-    })
-  : app.listen(PORT, () => {
-      console.log(`[Kesari Studio Server] Listening on socket ${PORT}`);
-    });
+let server = null;
+if (process.env.KESARI_NO_LISTEN !== '1') {
+  const isPortNumber = /^\d+$/.test(String(PORT));
+  server = isPortNumber
+    ? app.listen(Number(PORT), '0.0.0.0', () => {
+        console.log(`[Kesari Studio Server] Listening on http://0.0.0.0:${PORT}`);
+      })
+    : app.listen(PORT, () => {
+        console.log(`[Kesari Studio Server] Listening on socket ${PORT}`);
+      });
 
-// Warm /api/content cache shortly after startup so first visitor is instant
-setTimeout(() => {
-  getCachedContentPayload().catch(() => {});
-}, 2500);
+  // Warm /api/content cache shortly after startup so first visitor is instant
+  setTimeout(() => {
+    getCachedContentPayload().catch(() => {});
+  }, 2500);
+}
 
 export { app, server };
 export default app;

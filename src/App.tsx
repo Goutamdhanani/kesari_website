@@ -41,6 +41,12 @@ import { FoodSection } from './components/FoodSection';
 import { MenuItem } from './data/cafeMenu';
 import { ContactSection } from './components/ContactSection';
 import { MinimalMenuBar } from './components/MinimalMenuBar';
+import { ConsentBanner } from './components/ConsentBanner';
+import {
+  captureAttributionFromUrl,
+  trackMetaEvent,
+  trackTicketActivity,
+} from './utils/ticketAnalytics';
 import type { MainSectionKey } from './components/StudioPagesView';
 import type { StudioArtist } from './components/ArtistsPage';
 import { updatePageSeo } from './utils/seo';
@@ -283,6 +289,67 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(initialNav.eventId || null);
   const [checkoutEventId, setCheckoutEventId] = useState<string | null>(null);
+  const [analyticsTick, setAnalyticsTick] = useState(0);
+
+  useEffect(() => {
+    captureAttributionFromUrl();
+  }, [activeTab, selectedEventId]);
+
+  useEffect(() => {
+    if (activeTab === 'admin') return;
+    const currentPath =
+      typeof window !== 'undefined' ? window.location.pathname : '/';
+    const evId = selectedEventId || undefined;
+    trackTicketActivity({
+      type: 'page_view',
+      page: currentPath,
+      eventId: evId,
+    });
+    void trackMetaEvent('PageView');
+
+    let visibleStart =
+      typeof document !== 'undefined' && document.visibilityState === 'visible'
+        ? Date.now()
+        : 0;
+
+    const flushVisible = (useBeacon = false) => {
+      if (!visibleStart) return;
+      const elapsed = Math.max(0, Date.now() - visibleStart);
+      visibleStart =
+        typeof document !== 'undefined' && document.visibilityState === 'visible'
+          ? Date.now()
+          : 0;
+      if (elapsed >= 500) {
+        trackTicketActivity(
+          {
+            type: 'page_heartbeat',
+            page: currentPath,
+            eventId: evId,
+            activeMs: elapsed,
+          },
+          useBeacon
+        );
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushVisible(true);
+      } else if (document.visibilityState === 'visible') {
+        visibleStart = Date.now();
+      }
+    };
+
+    const onPageHide = () => flushVisible(true);
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      flushVisible(true);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [activeTab, selectedEventId, analyticsTick]);
   const [activeServiceKind, setActiveServiceKind] = useState<ServiceKind | null>(null);
   const [organiseOpen, setOrganiseOpen] = useState<boolean>(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -1292,6 +1359,10 @@ export default function App() {
         onNavigate={handleNavigateStudio}
         onSelectTab={(tab) => handleSelectTab(tab as NavTab)}
       />
+
+      {activeTab !== 'admin' && (
+        <ConsentBanner onConsentChange={() => setAnalyticsTick((t) => t + 1)} />
+      )}
     </div>
   );
 }

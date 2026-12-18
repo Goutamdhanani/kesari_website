@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -16,6 +16,7 @@ import {
   getRemainingSeats,
   isPastEvent,
 } from '../utils/studioLogic';
+import { trackMetaEvent, trackTicketActivity } from '../utils/ticketAnalytics';
 
 interface EventDetailPageProps {
   event?: StudioEvent;
@@ -35,6 +36,29 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
   onBack,
 }) => {
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!event?.id || event.metaTrackingEnabled === false) return;
+    void trackMetaEvent('ViewContent', {
+      content_ids: [event.id],
+      content_name: event.title,
+      content_type: 'product',
+      value: Number(event.basePrice || 0),
+      currency: 'INR',
+    });
+  }, [event?.id, event?.title, event?.basePrice]);
+
+  const handleBookClick = (buttonLabel: string, tierName?: string) => {
+    if (!event) return;
+    trackTicketActivity({
+      type: 'ticket_button_click',
+      eventId: event.id,
+      eventTitle: event.title,
+      buttonLabel,
+      ...(tierName ? { tier: tierName } : {}),
+    });
+    onBook(event);
+  };
 
   if (!event && isLoading) {
     return (
@@ -228,7 +252,7 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
           <button
             type="button"
             disabled={!canBook}
-            onClick={() => canBook && onBook(event)}
+            onClick={() => canBook && handleBookClick('Book Pass')}
             className="w-full h-12 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] disabled:bg-white/10 disabled:text-white/40 text-[#07070A] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-[0_8px_28px_rgba(216,255,72,0.25)]"
           >
             <Ticket className="w-4 h-4" />
@@ -266,7 +290,7 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
                   key={tier.id}
                   type="button"
                   disabled={!canBook}
-                  onClick={() => canBook && onBook(event)}
+                  onClick={() => canBook && handleBookClick(`Tier: ${tier.name}`, tier.name)}
                   className="text-left p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 transition-colors disabled:opacity-50"
                 >
                   <div className="flex items-center justify-between gap-2">

@@ -10,7 +10,15 @@ export interface EventTierOption {
   name: string;
   price: number;
   perks: string;
+  seatsPerUnit?: number;
+  allIn?: boolean;
 }
+
+export const MAA_DA_LAADLA_OFFER_TIERS: EventTierOption[] = [
+  { id: 'solo', name: 'Solo Pass', price: 349, seatsPerUnit: 1, allIn: true, perks: '1 entry · All-in (no extra fee)' },
+  { id: 'duo', name: 'Duo Pass (For Two)', price: 599, seatsPerUnit: 2, allIn: true, perks: '2 entries · Save ₹99 · All-in' },
+  { id: 'squad', name: 'Squad Pass (For Four)', price: 999, seatsPerUnit: 4, allIn: true, perks: '4 entries · Best value · All-in' },
+];
 
 export interface EventShow {
   id: string;
@@ -45,6 +53,9 @@ export interface StudioEvent {
   tiers?: EventTierOption[];
   shows?: EventShow[];
   isRecurring?: boolean;
+  allInPricing?: boolean;
+  metaTrackingEnabled?: boolean;
+  metaCampaign?: string;
   recurrenceRule?: string;
   externalUrl?: string;
 }
@@ -109,6 +120,9 @@ export interface CreateEventInput {
   tiers?: EventTierOption[];
   shows?: EventShow[];
   isRecurring?: boolean;
+  allInPricing?: boolean;
+  metaTrackingEnabled?: boolean;
+  metaCampaign?: string;
   recurrenceRule?: string;
 }
 
@@ -790,6 +804,42 @@ export function calculateTicketQuote(
   };
 }
 
+export function calculateEventTierQuote(
+  event: Pick<StudioEvent, 'basePrice' | 'tiers'> & { allInPricing?: boolean },
+  tierIdOrName: string,
+  quantity: number
+): TicketQuote & { seatsPerUnit: number; seatsCount: number; allIn: boolean } {
+  const safeQty = Math.max(1, Math.min(6, Math.round(quantity)));
+  const customTier = event.tiers?.find(
+    (t) =>
+      t.id.toLowerCase() === String(tierIdOrName || '').toLowerCase() ||
+      t.name.toLowerCase() === String(tierIdOrName || '').toLowerCase()
+  );
+  if (customTier) {
+    const seatsPerUnit = Math.max(1, Math.round(Number(customTier.seatsPerUnit ?? 1)));
+    const allIn = Boolean(customTier.allIn ?? event.allInPricing);
+    const unitPrice = Number(customTier.price);
+    const subtotal = unitPrice * safeQty;
+    const studioFee = allIn ? 0 : Math.round(subtotal * 0.06);
+    return {
+      unitPrice,
+      subtotal,
+      studioFee,
+      total: subtotal + studioFee,
+      seatsPerUnit,
+      seatsCount: seatsPerUnit * safeQty,
+      allIn,
+    };
+  }
+  const baseQuote = calculateTicketQuote(event.basePrice, tierIdOrName, safeQty);
+  return {
+    ...baseQuote,
+    seatsPerUnit: 1,
+    seatsCount: safeQty,
+    allIn: false,
+  };
+}
+
 export function getRemainingSeats(event: StudioEvent): number {
   return Math.max(0, event.capacity - event.sold);
 }
@@ -885,10 +935,8 @@ export function purchaseTickets(
 
   // Check if custom tier matches
   const customTier = target.tiers?.find(t => t.id === params.tier || t.name === params.tier);
-  const unitPrice = customTier ? customTier.price : Math.round(target.basePrice * ((TIER_MULTIPLIERS as Record<string, number>)[params.tier] || 1.0));
-  const subtotal = unitPrice * params.quantity;
-  const studioFee = Math.round(subtotal * 0.06);
-  const total = subtotal + studioFee;
+  const quote = calculateEventTierQuote(target, params.tier, params.quantity);
+  const total = quote.total;
 
   const mintedPass: TicketPass = {
     id: `pass-${Date.now()}-${passes.length + 1}`,
@@ -898,9 +946,9 @@ export function purchaseTickets(
     dateLabel: target.dateLabel,
     timeLabel: target.timeLabel,
     tier: customTier ? customTier.name : params.tier,
-    quantity: params.quantity,
+    quantity: quote.seatsCount,
     totalPaid: total,
-    passCode: generatePassCode(passes.length + target.sold + params.quantity),
+    passCode: generatePassCode(passes.length + target.sold + quote.seatsCount),
     checkedIn: false,
     theme: target.theme,
     purchasedAt: params.timestamp ?? new Date().toISOString(),

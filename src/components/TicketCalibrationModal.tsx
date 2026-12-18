@@ -21,10 +21,16 @@ import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
 import { PaymentInterface } from './PaymentInterface';
 import {
+  getOrderTrackingPayload,
+  trackMetaEvent,
+  trackTicketActivity,
+} from '../utils/ticketAnalytics';
+import {
   KESARI_CONTACT,
   StudioEvent,
   TicketPass,
   TicketTier,
+  calculateEventTierQuote,
   calculateTicketQuote,
   formatCurrencyINR,
   generateUpiUrl,
@@ -68,6 +74,9 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
   const [selectedShowId, setSelectedShowId] = useState<string>(
     event.shows && event.shows.length > 0 ? event.shows[0].id : '',
   );
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(
+    () => `chk-${event.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+  );
   const selectedShow = useMemo(
     () =>
       event.shows && event.shows.length > 0
@@ -96,6 +105,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
   const [paymentIntentLaunched, setPaymentIntentLaunched] = useState(false);
   const [launchedAt, setLaunchedAt] = useState<number>(0);
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
+  const [serverOrderTotal, setServerOrderTotal] = useState<number | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [viewMode, setViewMode] = useState<'app' | 'qr'>('app');
 
@@ -109,22 +119,10 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
   const launchTimerRef = useRef<number | null>(null);
   const countdownIntervalRef = useRef<number | null>(null);
 
-  // Compute pricing quote
+  // Compute pricing quote (uses shared all-in / bundle-seat logic matching server)
   const quote = useMemo(() => {
-    const customTier = event.tiers?.find((t) => t.name === tier || t.id === tier);
-    if (customTier) {
-      const unitPrice = customTier.price;
-      const subtotal = unitPrice * quantity;
-      const studioFee = Math.round(subtotal * 0.06);
-      return {
-        unitPrice,
-        subtotal,
-        studioFee,
-        total: subtotal + studioFee,
-      };
-    }
-    return calculateTicketQuote(event.basePrice, tier as TicketTier, quantity);
-  }, [event.basePrice, event.tiers, tier, quantity]);
+    return calculateEventTierQuote(event, tier, quantity);
+  }, [event, tier, quantity]);
 
   // Compute UPI App Links for Indian Mobile Banking
   const upiLinks = useMemo(() => {
@@ -250,6 +248,63 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
     } catch {}
   };
 
+  const releaseUnpaidOrder = (orderIdToRelease: string | null) => {
+    if (!orderIdToRelease) return;
+    void fetch(`/api/orders/${encodeURIComponent(orderIdToRelease)}/abandon`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+    }).catch(() => {});
+  };
+
+  const handleCloseModal = () => {
+    if (currentOrderId && checkoutStep !== 'done') {
+      releaseUnpaidOrder(currentOrderId);
+    }
+    onClose();
+  };
+
+  const handleSelectTier = (nextTier: string) => {
+    if (nextTier !== tier) {
+      if (currentOrderId && checkoutStep !== 'done') {
+        releaseUnpaidOrder(currentOrderId);
+        setCurrentOrderId(null);
+        setServerOrderTotal(null);
+      }
+      setIdempotencyKey(`chk-${event.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
+    }
+    setTier(nextTier);
+    trackTicketActivity({
+      type: 'tier_select',
+      eventId: event.id,
+      eventTitle: event.title,
+      tier: nextTier,
+      quantity,
+    });
+  };
+
+  const handleProceedToPayment = () => {
+    trackTicketActivity({
+      type: 'checkout_start',
+      eventId: event.id,
+      eventTitle: event.title,
+      tier,
+      quantity,
+      amountInr: quote.total,
+    });
+    if (event.metaTrackingEnabled !== false) {
+      void trackMetaEvent('InitiateCheckout', {
+        content_ids: [event.id],
+        content_name: event.title,
+        content_type: 'product',
+        num_items: quantity,
+        value: quote.total,
+        currency: 'INR',
+      });
+    }
+    setCheckoutStep('pay_upi');
+  };
+
   // Launch Phone UPI App via Native Intent Deep Link with Auto-Detection & Retry
   const handleLaunchUpiApp = async (
     targetScheme: 'intent' | 'gpay' | 'phonepe' | 'paytm' | 'cred' = 'intent'
@@ -276,6 +331,8 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
           totalAmount: quote.total,
           customerName: customerName.trim() || 'Studio Patron',
           customerPhone: customerPhone.trim(),
+          idempotencyKey,
+          tracking: getOrderTrackingPayload(),
         }),
       });
       const data = await res.json();
@@ -423,7 +480,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                 if (checkoutStep === 'pay_upi' || checkoutStep === 'verifying_return') {
                   setCheckoutStep('calibrate');
                 } else {
-                  onClose();
+                  handleCloseModal();
                 }
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-xs font-medium text-white/85 hover:text-white transition-colors"
@@ -434,7 +491,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseModal}
               aria-label="Dismiss ticket dialog"
               className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors shrink-0 lg:hidden"
             >
@@ -559,7 +616,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
               <div className="flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={() => setCheckoutStep('pay_upi')}
+                  onClick={handleProceedToPayment}
                   className="flex items-center gap-1.5 text-xs text-white/70 hover:text-white transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
@@ -688,8 +745,10 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
             /* STEP 2: UNIFIED PAYMENT INTERFACE (RAZORPAY + DIRECT UPI + RESERVE) */
             <PaymentInterface
               title={event.title}
-              subtitle={`${quantity}× ${tier} Pass${selectedShow ? ` · ${selectedShowLabel}` : ''}`}
-              amount={quote.total}
+              subtitle={`${quantity}× ${tier}${quote.seatsCount > quantity ? ` (${quote.seatsCount} seats)` : ''}${selectedShow ? ` · ${selectedShowLabel}` : ''}`}
+              amount={serverOrderTotal ?? quote.total}
+              eventId={event.id}
+              quantity={quote.seatsCount}
               customerName={customerName}
               customerPhone={customerPhone}
               customerEmail={customerEmail}
@@ -712,11 +771,16 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                       customerName: customerName.trim() || 'Studio Patron',
                       customerPhone: customerPhone.trim(),
                       customerEmail: customerEmail.trim(),
+                      idempotencyKey,
+                      tracking: getOrderTrackingPayload(),
                     }),
                   });
                   const data = await res.json();
                   if (data?.order?.id) {
                     setCurrentOrderId(data.order.id);
+                    if (Number.isFinite(Number(data.order.totalAmount))) {
+                      setServerOrderTotal(Number(data.order.totalAmount));
+                    }
                     return data.order.id;
                   }
                 } catch {}
@@ -867,7 +931,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      onClick={() => setTier(item)}
+                      onClick={() => handleSelectTier(item)}
                       className={`min-h-[40px] px-1 rounded-xl text-xs font-semibold transition-all truncate ${
                         active
                           ? 'bg-white text-[#090A18] shadow-sm'
@@ -925,7 +989,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
               <div className="space-y-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setCheckoutStep('pay_upi')}
+                  onClick={handleProceedToPayment}
                   className="w-full h-12 rounded-full bg-[#D8FF48] text-[#07070A] font-bold text-xs hover:bg-[#C8EE38] transition-colors flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(216,255,72,0.3)] active:scale-[0.99]"
                 >
                   <Smartphone className="w-4 h-4" />

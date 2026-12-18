@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BarChart3,
   Check,
   CheckCircle2,
   Coffee,
@@ -42,8 +43,9 @@ import { StudioArtist } from './ArtistsPage';
 import { QrStudioTab } from './QrStudioTab';
 import { CafeAdminTab } from './CafeAdminTab';
 import { CafeOrderRecord, FoodOrdersAdminTab } from './FoodOrdersAdminTab';
+import { TicketAnalyticsAdminTab } from './TicketAnalyticsAdminTab';
 
-type AdminTab = 'events' | 'cafe' | 'food_orders' | 'artists' | 'orders' | 'enquiries' | 'qr' | 'settings';
+type AdminTab = 'events' | 'cafe' | 'food_orders' | 'artists' | 'orders' | 'ticket_analytics' | 'enquiries' | 'qr' | 'settings';
 
 interface StudioManagerViewProps {
   events: StudioEvent[];
@@ -145,6 +147,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   const [recurrenceRule, setRecurrenceRule] = useState('Weekly');
   const [shows, setShows] = useState<EventShow[]>([]);
   const [tiers, setTiers] = useState<EventTierOption[]>([]);
+  const [allInPricing, setAllInPricing] = useState(false);
+  const [metaTrackingEnabled, setMetaTrackingEnabled] = useState(true);
+  const [metaCampaign, setMetaCampaign] = useState('');
 
   // Fydo Importer State
   const [fydoInput, setFydoInput] = useState('');
@@ -336,6 +341,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     setRecurrenceRule(evt.recurrenceRule || 'Weekly');
     setShows(Array.isArray(evt.shows) ? evt.shows : []);
     setTiers(Array.isArray(evt.tiers) ? evt.tiers : []);
+    setAllInPricing(Boolean(evt.allInPricing));
+    setMetaTrackingEnabled(evt.metaTrackingEnabled !== false);
+    setMetaCampaign(evt.metaCampaign || '');
     setFormError(null);
     setShowCreateModal(true);
   };
@@ -345,6 +353,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     setRecurrenceRule('Weekly');
     setShows([]);
     setTiers([]);
+    setAllInPricing(false);
+    setMetaTrackingEnabled(true);
+    setMetaCampaign('');
   };
 
   const closeEventModal = () => {
@@ -400,6 +411,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
           recurrenceRule: isRecurring ? recurrenceRule.trim() || 'Weekly' : undefined,
           shows: cleanedShows.length > 0 ? cleanedShows : undefined,
           tiers: cleanedTiers.length > 0 ? cleanedTiers : undefined,
+          allInPricing,
+          metaTrackingEnabled,
+          metaCampaign: metaCampaign.trim() || undefined,
         });
         setTitle('');
         setArtistOrHost('');
@@ -428,6 +442,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
       recurrenceRule: isRecurring ? recurrenceRule.trim() || 'Weekly' : undefined,
       shows: cleanedShows.length > 0 ? cleanedShows : undefined,
       tiers: cleanedTiers.length > 0 ? cleanedTiers : undefined,
+      allInPricing,
+      metaTrackingEnabled,
+      metaCampaign: metaCampaign.trim() || undefined,
     });
     if (res.ok === false) {
       setFormError(res.error);
@@ -530,6 +547,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 Icon: Phone,
               },
               { id: 'orders', label: 'Ticket Orders', count: passes.length, Icon: FileText },
+              { id: 'ticket_analytics', label: 'Ticket Analytics', Icon: BarChart3 },
             ],
           },
           {
@@ -948,6 +966,8 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
       )}
 
       {activeTab === 'qr' && <QrStudioTab />}
+
+      {activeTab === 'ticket_analytics' && <TicketAnalyticsAdminTab events={events} />}
 
       {/* TAB 2: UPI Orders & Verification */}
       {activeTab === 'orders' && (
@@ -1840,28 +1860,39 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       Multiple Ticket Tiers (Optional)
                     </p>
                     <p className="text-[10.5px] text-white/45">
-                      Custom ticket types (e.g. Early Bird, Couple, VIP).
+                      Custom ticket types (e.g. Solo, Duo, Squad).
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setTiers((prev) => [
-                        ...prev,
-                        { id: `tier-${Date.now()}`, name: '', price: Number(basePrice) || 499, perks: '' },
-                      ])
-                    }
-                    className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Add Tier</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-white/75 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={allInPricing}
+                        onChange={(e) => setAllInPricing(e.target.checked)}
+                        className="accent-[#D8FF48]"
+                      />
+                      <span>All-in (0% fee)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTiers((prev) => [
+                          ...prev,
+                          { id: `tier-${Date.now()}`, name: '', price: Number(basePrice) || 499, seatsPerUnit: 1, allIn: allInPricing, perks: '' },
+                        ])
+                      }
+                      className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add Tier</span>
+                    </button>
+                  </div>
                 </div>
                 {tiers.map((t, idx) => (
-                  <div key={t.id} className="grid grid-cols-[1fr_84px_1fr_28px] gap-1.5 items-center">
+                  <div key={t.id} className="grid grid-cols-[1fr_76px_54px_1fr_28px] gap-1.5 items-center">
                     <input
                       type="text"
-                      placeholder="Tier (e.g. Couple)"
+                      placeholder="Tier (e.g. Duo)"
                       value={t.name}
                       onChange={(e) =>
                         setTiers((prev) =>
@@ -1879,6 +1910,22 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                         setTiers((prev) =>
                           prev.map((row, i) =>
                             i === idx ? { ...row, price: Number(e.target.value) || 0 } : row,
+                          ),
+                        )
+                      }
+                      className="h-8 px-2 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      max="20"
+                      title="Seats reserved per pass"
+                      placeholder="Seats"
+                      value={t.seatsPerUnit ?? 1}
+                      onChange={(e) =>
+                        setTiers((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, seatsPerUnit: Math.max(1, Number(e.target.value) || 1) } : row,
                           ),
                         )
                       }
@@ -1905,6 +1952,80 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     </button>
                   </div>
                 ))}
+              </div>
+
+              {/* Meta Ads & Conversion Tracking (enabled by default for all future events) */}
+              <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-white">
+                      Meta Conversion Tracking (Pixel + CAPI)
+                    </p>
+                    <p className="text-[10.5px] text-white/45">
+                      Tracks PageView, ViewContent, InitiateCheckout &amp; deduplicated Purchase.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={metaTrackingEnabled}
+                      onChange={(e) => setMetaTrackingEnabled(e.target.checked)}
+                      className="accent-[#D8FF48]"
+                    />
+                    <span>{metaTrackingEnabled ? 'Enabled' : 'Disabled'}</span>
+                  </label>
+                </div>
+                {metaTrackingEnabled && (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      placeholder="Optional utm_campaign slug (e.g. show_bengaluru_20261225)"
+                      value={metaCampaign}
+                      onChange={(e) => setMetaCampaign(e.target.value)}
+                      className="w-full h-8 px-2.5 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
+                    />
+                    {editingEventId && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const slug =
+                              metaCampaign.trim() ||
+                              title
+                                .toLowerCase()
+                                .replace(/[^a-z0-9]+/g, '_')
+                                .replace(/^_|_$/g, '')
+                                .slice(0, 48) ||
+                              editingEventId;
+                            const url = `https://thekesari.com/event/${editingEventId}?utm_source=meta&utm_medium=paid_social&utm_campaign=${encodeURIComponent(slug)}&utm_content=crimson_stage`;
+                            void navigator.clipboard?.writeText(url);
+                          }}
+                          className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-white"
+                        >
+                          Copy Meta Ad URL (crimson_stage)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const slug =
+                              metaCampaign.trim() ||
+                              title
+                                .toLowerCase()
+                                .replace(/[^a-z0-9]+/g, '_')
+                                .replace(/^_|_$/g, '')
+                                .slice(0, 48) ||
+                              editingEventId;
+                            const url = `https://thekesari.com/event/${editingEventId}?utm_source=meta&utm_medium=paid_social&utm_campaign=${encodeURIComponent(slug)}&utm_content=ivory_editorial`;
+                            void navigator.clipboard?.writeText(url);
+                          }}
+                          className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-white"
+                        >
+                          Copy Meta Ad URL (ivory_editorial)
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Gradient Theme selector */}
