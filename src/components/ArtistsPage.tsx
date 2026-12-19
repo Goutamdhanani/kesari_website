@@ -221,9 +221,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     channel: '',
     previousEvents: '',
     achievements: '',
-    housePartyRate: '',
-    regularEventRate: '',
-    stagePerformanceRate: '',
+    costPerEvent: '',
     extraDetails: '',
     consent: false,
     b_website: '',
@@ -335,16 +333,9 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     if (formData.previousEvents.trim().length < 10) {
       errs.previousEvents = 'Describe past shows or venues (at least 10 characters).';
     }
-    const houseRate = Number(formData.housePartyRate || 0);
-    const regularRate = Number(formData.regularEventRate || 0);
-    const stageRate = Number(formData.stagePerformanceRate || 0);
-    if (
-      (!formData.housePartyRate && !formData.regularEventRate && !formData.stagePerformanceRate) ||
-      houseRate < 0 ||
-      regularRate < 0 ||
-      stageRate < 0
-    ) {
-      errs.rates = 'Enter at least one rate in ₹ INR (House Party, Regular Event, or Stage Performance).';
+    const cost = Number(formData.costPerEvent);
+    if (!formData.costPerEvent || Number.isNaN(cost) || cost < 0) {
+      errs.costPerEvent = 'Enter minimum performance fee in ₹ INR.';
     }
     if (!formData.consent) {
       errs.consent = 'Please agree to Kesari displaying your artist profile.';
@@ -374,9 +365,6 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     setSubmitting(true);
     setGeneralError('');
 
-    const nonZeroRates = [houseRate, regularRate, stageRate].filter((r) => r > 0);
-    const primaryCost = regularRate || (nonZeroRates.length > 0 ? Math.min(...nonZeroRates) : 0);
-
     const payload = {
       name: formData.name.trim(),
       genre: formData.genre,
@@ -385,16 +373,13 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
       city: resolvedCity,
       languages: allLanguages,
       performanceFormats: formData.performanceFormats,
-      housePartyRate: houseRate,
-      regularEventRate: regularRate,
-      stagePerformanceRate: stageRate,
       photoUrl: formData.photoUrl,
       videoUrl: formData.videoUrl.trim(),
       instagram: formData.instagram.trim(),
       channel: formData.channel.trim(),
       previousEvents: formData.previousEvents.trim(),
       achievements: formData.achievements.trim(),
-      costPerEvent: primaryCost,
+      costPerEvent: cost,
       openMic: formData.performanceFormats.includes('Open Mic'),
       extraDetails: formData.extraDetails.trim(),
     };
@@ -980,48 +965,21 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                 )}
               </div>
 
-              {/* Per-Format Pricing */}
-              <div className="space-y-2">
-                <label className="block text-[10.5px] uppercase tracking-wider text-white/50">
-                  Performance Fee (₹ INR) — fill at least one *
+              {/* Single Minimum Price */}
+              <div>
+                <label className="block text-[10.5px] uppercase tracking-wider text-white/50 mb-1">
+                  Minimum Performance Fee (₹ INR) *
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] text-white/65 mb-1">For House Party (₹)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={formData.housePartyRate}
-                      onChange={(e) => setFormData((p) => ({ ...p, housePartyRate: e.target.value }))}
-                      placeholder="e.g. 8000"
-                      className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-white/65 mb-1">Regular for Event (₹)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={formData.regularEventRate}
-                      onChange={(e) => setFormData((p) => ({ ...p, regularEventRate: e.target.value }))}
-                      placeholder="e.g. 12000"
-                      className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-white/65 mb-1">Stage Performance (₹)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={formData.stagePerformanceRate}
-                      onChange={(e) => setFormData((p) => ({ ...p, stagePerformanceRate: e.target.value }))}
-                      placeholder="e.g. 25000"
-                      className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
-                    />
-                  </div>
-                </div>
-                {formErrors.rates && (
-                  <p className="text-[11px] text-rose-300">{formErrors.rates}</p>
+                <input
+                  type="number"
+                  min={0}
+                  value={formData.costPerEvent}
+                  onChange={(e) => setFormData((p) => ({ ...p, costPerEvent: e.target.value }))}
+                  placeholder="e.g. 8000"
+                  className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                />
+                {formErrors.costPerEvent && (
+                  <p className="text-[11px] text-rose-300 mt-1">{formErrors.costPerEvent}</p>
                 )}
               </div>
 
