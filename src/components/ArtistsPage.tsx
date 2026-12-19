@@ -773,22 +773,18 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                           className="h-9 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white flex items-center gap-1.5 transition-colors"
                         >
                           <Play className="w-3 h-3 fill-current" />
-                          <span>Reel</span>
+                          <span>Sample</span>
                         </button>
                       )}
-                      {artist.instagram && (
+                      {isSafeHttpUrl(artist.channel) && (
                         <a
-                          href={
-                            artist.instagram.startsWith('http')
-                              ? artist.instagram
-                              : `https://instagram.com/${artist.instagram.replace(/^@/, '')}`
-                          }
+                          href={artist.channel}
                           target="_blank"
-                          rel="noreferrer"
-                          aria-label={`${displayName} Instagram`}
-                          className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-white/75 hover:text-white transition-colors"
+                          rel="noopener noreferrer"
+                          className="h-9 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/85 flex items-center gap-1.5 transition-colors"
                         >
-                          <Instagram className="w-3.5 h-3.5" />
+                          <ExternalLink className="w-3 h-3" />
+                          <span>Link</span>
                         </a>
                       )}
                       <button

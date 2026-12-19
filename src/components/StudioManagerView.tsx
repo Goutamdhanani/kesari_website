@@ -165,6 +165,22 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   const [checkinWebhookUrl, setCheckinWebhookUrl] = useState('');
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [editingArtistId, setEditingArtistId] = useState<string | null>(null);
+  const [artistDraft, setArtistDraft] = useState<{
+    name: string;
+    genre: string;
+    city: string;
+    basedCity: string;
+    costPerEvent: number;
+    videoUrl: string;
+    channel: string;
+    instagram: string;
+    previousEvents: string;
+    achievements: string;
+  } | null>(null);
+  const [artistSaveBusy, setArtistSaveBusy] = useState(false);
+  const [artistSaveMsg, setArtistSaveMsg] = useState<string | null>(null);
+  const [artistOverrides, setArtistOverrides] = useState<Record<string, any>>({});
 
   useEffect(() => {
     if (!initialSettings) return;
@@ -566,7 +582,13 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             label: 'Catalog & Studio',
             items: [
               { id: 'cafe', label: 'Café Menu', Icon: Coffee },
-              { id: 'artists', label: 'Artists', count: artists.length, Icon: UserPlus },
+              {
+                id: 'artists',
+                label: 'Artists',
+                count: artists.length,
+                highlight: artists.some((a) => a.status === 'pending'),
+                Icon: UserPlus,
+              },
               { id: 'qr', label: 'QR Links', Icon: QrCode },
               { id: 'settings', label: 'Settings', Icon: Settings },
             ],
@@ -880,14 +902,21 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             </a>
           </div>
 
+          {artistSaveMsg && (
+            <div className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-[#D8FF48]">
+              {artistSaveMsg}
+            </div>
+          )}
           {artists.length === 0 ? (
             <div className="surface-charcoal rounded-[24px] p-8 text-center text-sm text-white/60">
               No artists registered yet. Artists added on <code className="text-white">/artists</code> will appear here.
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              {artists.map((artist) => {
+              {artists.map((rawArtist) => {
+                const artist = artistOverrides[rawArtist.id] ? { ...rawArtist, ...artistOverrides[rawArtist.id] } : rawArtist;
                 const isApproved = !artist.status || artist.status === 'approved';
+                const isEditing = editingArtistId === artist.id && artistDraft;
                 return (
                   <article
                     key={artist.id}
@@ -960,11 +989,180 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       <p className="text-[11px] text-white/60 line-clamp-2">{artist.previousEvents}</p>
                     )}
 
+                    {(artist.videoUrl || artist.channel || (artist as any).instagram) && !isEditing && (
+                      <div className="flex flex-wrap gap-2 text-[11px] text-white/65">
+                        {artist.videoUrl && (
+                          <a
+                            href={artist.videoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline hover:text-[#D8FF48] truncate max-w-[180px]"
+                          >
+                            Sample Link
+                          </a>
+                        )}
+                        {artist.channel && (
+                          <a
+                            href={artist.channel}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline hover:text-[#D8FF48] truncate max-w-[180px]"
+                          >
+                            Portfolio Link
+                          </a>
+                        )}
+                        {(artist as any).instagram && (
+                          <span className="text-white/50">
+                            IG (private): {(artist as any).instagram}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {isEditing && artistDraft && (
+                      <div className="p-3 rounded-2xl bg-black/40 border border-white/10 space-y-2 text-xs">
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            placeholder="Name"
+                            value={artistDraft.name}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, name: e.target.value })}
+                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Genre"
+                            value={artistDraft.genre}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, genre: e.target.value })}
+                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Current City"
+                            value={artistDraft.city}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, city: e.target.value })}
+                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Based City"
+                            value={artistDraft.basedCity}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, basedCity: e.target.value })}
+                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="Min Fee ₹"
+                            value={artistDraft.costPerEvent}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, costPerEvent: Number(e.target.value) || 0 })}
+                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white font-mono"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Sample Video URL"
+                            value={artistDraft.videoUrl}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, videoUrl: e.target.value })}
+                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Portfolio / Channel URL"
+                            value={artistDraft.channel}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, channel: e.target.value })}
+                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Instagram (private)"
+                            value={artistDraft.instagram}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, instagram: e.target.value })}
+                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
+                          />
+                        </div>
+                        <textarea
+                          rows={2}
+                          placeholder="Past shows & bio"
+                          value={artistDraft.previousEvents}
+                          onChange={(e) => setArtistDraft({ ...artistDraft, previousEvents: e.target.value })}
+                          className="w-full p-2 rounded-lg bg-black/50 border border-white/15 text-white"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingArtistId(null);
+                              setArtistDraft(null);
+                            }}
+                            className="px-3 py-1 rounded-full bg-white/10 text-white/80 text-[11px]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={artistSaveBusy}
+                            onClick={async () => {
+                              setArtistSaveBusy(true);
+                              setArtistSaveMsg(null);
+                              try {
+                                const token = window.sessionStorage.getItem('kesari_admin_token');
+                                const res = await fetch(`/api/admin/artists/${artist.id}`, {
+                                  method: 'PUT',
+                                  headers: {
+                                    'Content-Type': 'application/json',
+                                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                                  },
+                                  body: JSON.stringify(artistDraft),
+                                });
+                                const json = await res.json();
+                                if (!res.ok || !json.ok) {
+                                  setArtistSaveMsg(json.error || 'Failed to update artist.');
+                                } else {
+                                  setArtistOverrides((prev) => ({ ...prev, [artist.id]: json.artist }));
+                                  setArtistSaveMsg(`Saved changes to ${json.artist.name}.`);
+                                  setEditingArtistId(null);
+                                  setArtistDraft(null);
+                                }
+                              } catch {
+                                setArtistSaveMsg('Network error saving artist.');
+                              } finally {
+                                setArtistSaveBusy(false);
+                              }
+                            }}
+                            className="px-3 py-1 rounded-full bg-[#D8FF48] text-[#07070A] font-bold text-[11px] disabled:opacity-50"
+                          >
+                            {artistSaveBusy ? 'Saving...' : 'Save Changes'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
                       <span className="text-white/75 font-mono">
                         Fee: {formatCurrencyINR(artist.costPerEvent || 0)}
                       </span>
                       <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingArtistId(artist.id);
+                            setArtistDraft({
+                              name: artist.name || '',
+                              genre: artist.genre || '',
+                              city: artist.city || '',
+                              basedCity: (artist as any).basedCity || '',
+                              costPerEvent: Number(artist.costPerEvent) || 0,
+                              videoUrl: artist.videoUrl || '',
+                              channel: artist.channel || '',
+                              instagram: (artist as any).instagram || '',
+                              previousEvents: artist.previousEvents || '',
+                              achievements: artist.achievements || '',
+                            });
+                          }}
+                          className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium"
+                        >
+                          Edit
+                        </button>
                         {onReviewArtist && !isApproved && (
                           <button
                             type="button"

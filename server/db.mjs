@@ -1397,7 +1397,7 @@ class DatabaseService {
   // --- ARTISTS ---
   publicArtist(artist) {
     if (!artist) return null;
-    const { phone, email, ...safe } = artist;
+    const { phone, email, instagram, ...safe } = artist;
     return safe;
   }
 
@@ -1486,6 +1486,57 @@ class DatabaseService {
       this.saveLocalFile();
     }
     return artist;
+  }
+
+  async updateArtist(artistId, patch = {}) {
+    const cleanId = String(artistId || '').trim();
+    if (!cleanId) return null;
+    const updates = { updatedAt: new Date().toISOString() };
+    if (patch.name !== undefined) updates.name = String(patch.name).trim();
+    if (patch.genre !== undefined) updates.genre = String(patch.genre).trim();
+    if (patch.city !== undefined) updates.city = String(patch.city).trim();
+    if (patch.basedCity !== undefined) updates.basedCity = String(patch.basedCity).trim().slice(0, 80);
+    if (patch.phone !== undefined) updates.phone = String(patch.phone).trim();
+    if (patch.email !== undefined) updates.email = String(patch.email).trim();
+    if (patch.instagram !== undefined) updates.instagram = String(patch.instagram).trim();
+    if (patch.videoUrl !== undefined) {
+      const v = String(patch.videoUrl).trim();
+      updates.videoUrl = !v || isValidHttpUrl(v) ? v : '';
+    }
+    if (patch.channel !== undefined) {
+      const c = String(patch.channel).trim();
+      updates.channel = !c || isValidHttpUrl(c) ? c : '';
+    }
+    if (patch.previousEvents !== undefined) updates.previousEvents = String(patch.previousEvents).trim();
+    if (patch.achievements !== undefined) updates.achievements = String(patch.achievements).trim();
+    if (patch.costPerEvent !== undefined) updates.costPerEvent = Math.max(0, Number(patch.costPerEvent) || 0);
+    if (Array.isArray(patch.languages)) {
+      updates.languages = patch.languages.map((l) => String(l || '').trim()).filter(Boolean).slice(0, 15);
+    }
+    if (Array.isArray(patch.performanceFormats)) {
+      updates.performanceFormats = patch.performanceFormats.map((f) => String(f || '').trim()).filter(Boolean).slice(0, 10);
+      updates.openMic = updates.performanceFormats.includes('Open Mic');
+    }
+    if (['pending', 'approved', 'rejected'].includes(patch.status)) {
+      updates.status = patch.status;
+    }
+
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('artists').findOneAndUpdate(
+        { id: cleanId },
+        { $set: updates },
+        { returnDocument: 'after' }
+      );
+      if (!res) return null;
+      const { _id, ...clean } = res;
+      return clean;
+    }
+
+    const idx = (this.localData.artists || []).findIndex((a) => a.id === cleanId);
+    if (idx < 0) return null;
+    this.localData.artists[idx] = { ...this.localData.artists[idx], ...updates };
+    this.saveLocalFile();
+    return this.localData.artists[idx];
   }
 
   async reviewArtist(artistId, status) {

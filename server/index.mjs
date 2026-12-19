@@ -1630,6 +1630,19 @@ app.delete('/api/admin/cafe-menu/profiles/:id', async (req, res) => {
 });
 
 // Admin Artists Review & Delete
+app.put('/api/admin/artists/:id', async (req, res) => {
+  try {
+    const updated = await dbService.updateArtist(req.params.id, req.body || {});
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Artist not found.' });
+    }
+    res.json({ ok: true, artist: updated });
+  } catch (err) {
+    console.error('[PUT /api/admin/artists/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
 app.post('/api/admin/artists/:id/review', async (req, res) => {
   try {
     const { status } = req.body || {};
