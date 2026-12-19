@@ -172,10 +172,10 @@ export async function recordPreference(input) {
 
 export async function rememberPurchaseMatch(orderId, tracking, input, userAgent) {
   const isAdsConsented = input?.marketing === true || input?.consent === 'ads' || tracking?.consent === 'ads';
-  if (!tracking || !isAdsConsented || !metaConfig().pixelId) return;
+  if (!tracking || !isAdsConsented || !metaConfig().pixelId) return false;
   const fbp = boundedCookie(input?.fbp || tracking?.fbp, /^fb\.\d+\.\d{10,13}\.\d+$/);
   const fbc = boundedCookie(input?.fbc || tracking?.fbc, /^fb\.\d+\.\d{10,13}\.[a-z0-9_-]+$/i);
-  if ((!fbp && !fbc) || typeof userAgent !== 'string' || !userAgent) return;
+  if ((!fbp && !fbc) || typeof userAgent !== 'string' || !userAgent) return false;
   await savePrivate({
     _id: `match:${orderId}`,
     visitorId: tracking.visitorId,
@@ -184,6 +184,7 @@ export async function rememberPurchaseMatch(orderId, tracking, input, userAgent)
     ...(fbc ? { fbc } : {}),
     expiresAt: new Date(Date.now() + 7 * DAY),
   });
+  return true;
 }
 
 export async function recordActivity(activity) {

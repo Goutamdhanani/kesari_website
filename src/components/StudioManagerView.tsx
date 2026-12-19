@@ -164,6 +164,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   const [address, setAddress] = useState(KESARI_CONTACT.fullAddress);
   const [checkinWebhookUrl, setCheckinWebhookUrl] = useState('');
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!initialSettings) return;
@@ -307,19 +308,30 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     }
   };
 
-  const handleSaveSettings = (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSettingsError(null);
+    setSettingsSaved(false);
     const token = window.sessionStorage.getItem('kesari_admin_token');
-    fetch('/api/admin/settings', {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ upiId, payeeName, phone, email, address, checkinWebhookUrl }),
-    }).catch(() => {});
-    setSettingsSaved(true);
-    setTimeout(() => setSettingsSaved(false), 3000);
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ upiId, payeeName, phone, email, address, checkinWebhookUrl }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setSettingsError(data?.error || 'Could not save settings. Please check admin session.');
+        return;
+      }
+      setSettingsSaved(true);
+      setTimeout(() => setSettingsSaved(false), 3000);
+    } catch {
+      setSettingsError('Unable to reach server. Settings were not saved.');
+    }
   };
 
   const openEditEvent = (evt: StudioEvent) => {
@@ -405,7 +417,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
           category,
           theme,
           description: description.trim(),
-          imageUrl: imageUrl.trim() || undefined,
+          imageUrl: imageUrl.trim() || existing.imageUrl || '',
           badge: badge.trim() || undefined,
           isRecurring,
           recurrenceRule: isRecurring ? recurrenceRule.trim() || 'Weekly' : undefined,
@@ -859,6 +871,8 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             <h3 className="text-base font-semibold text-white">Artists Roster &amp; Applications</h3>
             <a
               href="/artists/register"
+              target="_blank"
+              rel="noopener noreferrer"
               className="min-h-[36px] px-4 rounded-full bg-white text-[#07070A] text-xs font-semibold flex items-center gap-1.5 hover:bg-white/90 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -1250,8 +1264,22 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       <span className="text-[11px] font-mono text-white/45">
                         #{b.bookingCode} · {formatCurrencyINR(b.totalPaid)}
                       </span>
-                      <span className="text-[11px] font-semibold text-white/80 px-2.5 py-0.5 rounded-full bg-white/10">
-                        Confirmed
+                      <span
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                          b.status === 'confirmed'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : b.status === 'rejected'
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        }`}
+                      >
+                        {b.status === 'confirmed'
+                          ? 'Confirmed'
+                          : b.status === 'rejected'
+                            ? 'Rejected'
+                            : b.status === 'awaiting_payment'
+                              ? 'Awaiting Payment'
+                              : 'Pending Review'}
                       </span>
                     </div>
                   </div>
@@ -1294,7 +1322,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 Connect your MongoDB Atlas Free Tier Cluster:
               </span>
               <p className="text-[11px] text-white/60">
-                1. Open <code className="text-[#D8FF48]">x:\district\.env</code>
+                1. Open your project <code className="text-[#D8FF48]">.env</code> file (or hosting environment variables)
               </p>
               <p className="text-[11px] text-white/60">
                 2. Set{' '}
@@ -1380,6 +1408,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
               </div>
             </div>
 
+            {settingsError && (
+              <p className="text-xs text-rose-300 font-semibold">{settingsError}</p>
+            )}
             {settingsSaved && (
               <p className="text-xs text-[#D8FF48] font-semibold">Settings saved successfully!</p>
             )}
@@ -1658,7 +1689,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                   <input
                     type="number"
                     required
-                    min={100}
+                    min={0}
                     value={basePrice}
                     onChange={(e) => setBasePrice(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"

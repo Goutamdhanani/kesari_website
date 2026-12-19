@@ -667,6 +667,7 @@ class DatabaseService {
       upiId: String(orderData.upiId || ''),
       payeeName: String(orderData.payeeName || ''),
       ...(orderData.tracking ? { tracking: orderData.tracking } : {}),
+      ...(orderData.clientIp ? { clientIp: String(orderData.clientIp).slice(0, 64) } : {}),
       seatsReserved: orderData.seatsReserved !== false,
       seatsReleased: false,
       ...(orderData.expiresAt ? { expiresAt: orderData.expiresAt } : {}),
@@ -803,12 +804,78 @@ class DatabaseService {
     return releasedCount;
   }
 
+  async countActiveHeldSeats({ clientIp = '', visitorId = '' } = {}) {
+    const cleanIp = String(clientIp || '').trim();
+    const cleanVisitor = String(visitorId || '').trim();
+    if (!cleanIp && !cleanVisitor) return 0;
+    const nowIso = new Date().toISOString();
+
+    if (this.isUsingMongo) {
+      const orClauses = [];
+      if (cleanVisitor) orClauses.push({ 'tracking.visitorId': cleanVisitor });
+      if (cleanIp) orClauses.push({ clientIp: cleanIp });
+      const active = await this.mongoDb
+        .collection('orders')
+        .find({
+          status: 'awaiting_payment',
+          seatsReleased: { $ne: true },
+          $and: [
+            { $or: [{ expiresAt: { $exists: false } }, { expiresAt: null }, { expiresAt: { $gt: nowIso } }] },
+            { $or: orClauses },
+          ],
+        })
+        .toArray();
+      return active.reduce((sum, o) => sum + Number(o.seatsCount || o.quantity || 1), 0);
+    }
+
+    return (this.localData.orders || []).reduce((sum, o) => {
+      if (o.status !== 'awaiting_payment' || o.seatsReleased === true) return sum;
+      if (o.expiresAt && o.expiresAt <= nowIso) return sum;
+      const matchesVisitor = Boolean(cleanVisitor && o.tracking?.visitorId === cleanVisitor);
+      const matchesIp = Boolean(cleanIp && o.clientIp === cleanIp);
+      if (!matchesVisitor && !matchesIp) return sum;
+      return sum + Number(o.seatsCount || o.quantity || 1);
+    }, 0);
+  }
+
+  async isRazorpayPaymentIdUsedByOtherOrder(paymentId, excludeOrderId = '') {
+    const cleanPaymentId = String(paymentId || '').trim();
+    const cleanExcludeId = String(excludeOrderId || '').trim();
+    if (!cleanPaymentId) return false;
+
+    if (this.isUsingMongo) {
+      const ticketMatch = await this.mongoDb.collection('orders').findOne({
+        razorpayPaymentId: cleanPaymentId,
+        ...(cleanExcludeId ? { id: { $ne: cleanExcludeId } } : {}),
+      });
+      if (ticketMatch) return true;
+      const cafeMatch = await this.mongoDb.collection('cafe_orders').findOne({
+        razorpayPaymentId: cleanPaymentId,
+        ...(cleanExcludeId ? { id: { $ne: cleanExcludeId } } : {}),
+      });
+      return Boolean(cafeMatch);
+    }
+
+    const ticketUsed = (this.localData.orders || []).some(
+      (o) => o.razorpayPaymentId === cleanPaymentId && o.id !== cleanExcludeId
+    );
+    if (ticketUsed) return true;
+    return (this.localData.cafeOrders || []).some(
+      (o) => o.razorpayPaymentId === cleanPaymentId && o.id !== cleanExcludeId
+    );
+  }
+
   async confirmRazorpayCapture(order, payment = {}, testMode = false) {
     const cleanId = String(order?.id || '').trim();
     if (!cleanId) return { order: null, firstCapture: false };
     const nowIso = new Date().toISOString();
     const paymentId = String(payment.id || order.razorpayPaymentId || '').trim();
     const razorpayOrderId = String(payment.order_id || order.razorpayOrderId || '').trim();
+    if (paymentId && (await this.isRazorpayPaymentIdUsedByOtherOrder(paymentId, cleanId))) {
+      const err = new Error('This Razorpay payment ID has already been claimed by another order.');
+      err.statusCode = 409;
+      throw err;
+    }
     const capturedAmountPaise = Number(payment.amount || Math.round((Number(order.totalAmount) || 0) * 100));
     const currency = String(payment.currency || order.currency || 'INR').toUpperCase();
     const passCode = order.passCode || generateServerCode('KSR-PASS', 4);
@@ -1049,8 +1116,9 @@ class DatabaseService {
 
   async updatePaymentUtr(orderId, utr) {
     const cleanUtr = String(utr || '').trim();
+    const TERMINAL_STATUSES = ['confirmed', 'abandoned', 'expired', 'rejected'];
     if (await this.isUtrUsedByOtherOrder(cleanUtr, orderId)) {
-      const err = new Error('Duplicate UTR reference rejected.');
+      const err = new Error('This UPI UTR reference has already been used and claimed for another pass reservation. Duplicate rejected.');
       err.statusCode = 409;
       throw err;
     }
@@ -1063,17 +1131,28 @@ class DatabaseService {
 
     if (this.isUsingMongo) {
       const res = await this.mongoDb.collection('orders').findOneAndUpdate(
-        { id: orderId },
+        { id: orderId, status: { $nin: TERMINAL_STATUSES } },
         { $set: patch },
         { returnDocument: 'after' }
       );
-      if (!res) return null;
+      if (!res) {
+        const existing = await this.getOrderById(orderId);
+        if (!existing) return null;
+        const err = new Error(`Cannot submit payment for an order in status "${existing.status}".`);
+        err.statusCode = 409;
+        throw err;
+      }
       const { _id, ...clean } = res;
       return clean;
     }
 
     const order = (this.localData.orders || []).find((o) => o.id === orderId);
     if (!order) return null;
+    if (TERMINAL_STATUSES.includes(order.status)) {
+      const err = new Error(`Cannot submit payment for an order in status "${order.status}".`);
+      err.statusCode = 409;
+      throw err;
+    }
     Object.assign(order, patch);
     this.saveLocalFile();
     return order;
@@ -1108,8 +1187,9 @@ class DatabaseService {
 
   async verifyOrder(orderId, { utr, autoVerified = false } = {}) {
     const cleanUtr = utr ? String(utr).trim() : '';
+    const TERMINAL_STATUSES = ['confirmed', 'abandoned', 'expired', 'rejected'];
     if (cleanUtr && (await this.isUtrUsedByOtherOrder(cleanUtr, orderId))) {
-      const err = new Error('Duplicate UTR reference rejected.');
+      const err = new Error('This UPI UTR reference has already been used and claimed for another pass reservation. Duplicate rejected.');
       err.statusCode = 409;
       throw err;
     }
@@ -1134,17 +1214,28 @@ class DatabaseService {
 
     if (this.isUsingMongo) {
       const res = await this.mongoDb.collection('orders').findOneAndUpdate(
-        { id: orderId },
+        { id: orderId, status: { $nin: TERMINAL_STATUSES } },
         { $set: patch },
         { returnDocument: 'after' }
       );
-      if (!res) return null;
+      if (!res) {
+        const existing = await this.getOrderById(orderId);
+        if (!existing) return null;
+        const err = new Error(`Cannot verify an order in status "${existing.status}".`);
+        err.statusCode = 409;
+        throw err;
+      }
       const { _id, ...clean } = res;
       return clean;
     }
 
     const order = (this.localData.orders || []).find((o) => o.id === orderId);
     if (!order) return null;
+    if (TERMINAL_STATUSES.includes(order.status)) {
+      const err = new Error(`Cannot verify an order in status "${order.status}".`);
+      err.statusCode = 409;
+      throw err;
+    }
     Object.assign(order, patch);
     this.saveLocalFile();
     return order;
@@ -1690,6 +1781,12 @@ class DatabaseService {
   async markCafeOrderPaid(orderId, { razorpayOrderId, razorpayPaymentId } = {}) {
     const cleanId = String(orderId || '').trim();
     if (!cleanId) return null;
+    const cleanPaymentId = razorpayPaymentId ? String(razorpayPaymentId).trim() : '';
+    if (cleanPaymentId && (await this.isRazorpayPaymentIdUsedByOtherOrder(cleanPaymentId, cleanId))) {
+      const err = new Error('This Razorpay payment ID has already been claimed by another order.');
+      err.statusCode = 409;
+      throw err;
+    }
     const now = new Date().toISOString();
 
     if (this.isUsingMongo) {
@@ -1699,7 +1796,7 @@ class DatabaseService {
           $set: {
             paymentStatus: 'paid',
             ...(razorpayOrderId ? { razorpayOrderId: String(razorpayOrderId) } : {}),
-            ...(razorpayPaymentId ? { razorpayPaymentId: String(razorpayPaymentId) } : {}),
+            ...(cleanPaymentId ? { razorpayPaymentId: cleanPaymentId } : {}),
             updatedAt: now,
           },
         },
@@ -1714,7 +1811,7 @@ class DatabaseService {
     if (!order) return null;
     order.paymentStatus = 'paid';
     if (razorpayOrderId) order.razorpayOrderId = String(razorpayOrderId);
-    if (razorpayPaymentId) order.razorpayPaymentId = String(razorpayPaymentId);
+    if (cleanPaymentId) order.razorpayPaymentId = cleanPaymentId;
     order.updatedAt = now;
     this.saveLocalFile();
     return order;

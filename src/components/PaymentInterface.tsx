@@ -60,7 +60,6 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
   createBackendOrder,
 }) => {
   const [activeTab, setActiveTab] = useState<PaymentTab>('razorpay');
-  const [rzpSubMethod, setRzpSubMethod] = useState<'card' | 'upi' | 'netbanking' | 'wallet'>('card');
   const [razorpayReady, setRazorpayReady] = useState<boolean | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -192,16 +191,17 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
         });
         rzp.on('payment.failed', (resp) => {
           setIsProcessing(false);
+          const errObj = resp?.error as { code?: string; description?: string } | undefined;
           if (eventId) {
             trackTicketActivity({
               type: 'razorpay_failed',
               eventId,
               eventTitle: title,
               orderId: backendOrderId || undefined,
-              reason: resp?.error?.code || 'payment_failed',
+              reason: errObj?.code || 'payment_failed',
             });
           }
-          setError(resp?.error?.description || 'Payment failed. Please retry or reserve.');
+          setError(errObj?.description || 'Payment failed. Please retry or reserve.');
         });
         if (eventId) {
           trackTicketActivity({
@@ -255,20 +255,28 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
     }
   };
 
-  const handleVenueReserve = () => {
+  const handleVenueReserve = async () => {
     setError(null);
     if (!customerPhone.trim() || customerPhone.trim().length < 10) {
       setError('Please enter your 10-digit WhatsApp number to hold your booking.');
       return;
     }
-    const ref = `VENUE-${Date.now().toString().slice(-6)}`;
-    const msg = `Hi Kesari Studio! I've reserved "${title}" (${subtitle}) for ${formatCurrencyINR(amount)}.\nName: ${customerName || 'Guest'}\nPhone: ${customerPhone}\nRef: ${ref}\nWill pay via Razorpay / at venue.`;
-    window.open(KESARI_CONTACT.whatsappUrl(msg), '_blank');
-    onPaymentSuccess({
-      method: 'venue',
-      reference: ref,
-      status: 'pending_review',
-    });
+    setIsProcessing(true);
+    try {
+      const backendOrderId = createBackendOrder ? await createBackendOrder() : null;
+      const ref = backendOrderId || `VENUE-${Date.now().toString().slice(-6)}`;
+      const msg = `Hi Kesari Studio! I've reserved "${title}" (${subtitle}) for ${formatCurrencyINR(amount)}.\nName: ${customerName || 'Guest'}\nPhone: ${customerPhone}\nRef: ${ref}\nWill pay via Razorpay / at venue.`;
+      window.open(KESARI_CONTACT.whatsappUrl(msg), '_blank', 'noopener,noreferrer');
+      onPaymentSuccess({
+        method: 'venue',
+        reference: ref,
+        status: 'pending_review',
+      });
+    } catch {
+      setError('Could not save reservation. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   return (
@@ -327,11 +335,21 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
         className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/40 border border-white/10"
         role="tablist"
         aria-label="Payment Methods"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            setActiveTab((prev) => (prev === 'razorpay' ? 'venue' : 'razorpay'));
+            setError(null);
+          }
+        }}
       >
         <button
+          id="payment-tab-razorpay"
           type="button"
           role="tab"
           aria-selected={activeTab === 'razorpay'}
+          aria-controls="payment-panel-razorpay"
+          tabIndex={activeTab === 'razorpay' ? 0 : -1}
           onClick={() => {
             setActiveTab('razorpay');
             setError(null);
@@ -347,9 +365,12 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
         </button>
 
         <button
+          id="payment-tab-venue"
           type="button"
           role="tab"
           aria-selected={activeTab === 'venue'}
+          aria-controls="payment-panel-venue"
+          tabIndex={activeTab === 'venue' ? 0 : -1}
           onClick={() => {
             setActiveTab('venue');
             setError(null);
@@ -367,7 +388,12 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
 
       {/* TAB 1: RAZORPAY GATEWAY */}
       {activeTab === 'razorpay' && (
-        <div className="p-4 rounded-2xl bg-black/40 border border-white/15 space-y-3.5">
+        <div
+          id="payment-panel-razorpay"
+          role="tabpanel"
+          aria-labelledby="payment-tab-razorpay"
+          className="p-4 rounded-2xl bg-black/40 border border-white/15 space-y-3.5"
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-[#3395FF]/20 border border-[#3395FF]/40 flex items-center justify-center text-[#60A5FA] font-bold text-xs">
@@ -389,31 +415,22 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
             </span>
           </div>
 
-          {/* Sub-method visual selector */}
-          <div className="grid grid-cols-4 gap-1.5">
+          {/* Supported payment methods */}
+          <div className="grid grid-cols-4 gap-1.5" aria-label="Supported payment methods">
             {[
               { id: 'card', label: 'Cards', Icon: CreditCard },
               { id: 'upi', label: 'UPI', Icon: Smartphone },
               { id: 'netbanking', label: 'Bank', Icon: Building2 },
               { id: 'wallet', label: 'Wallets', Icon: Wallet },
-            ].map(({ id, label, Icon }) => {
-              const active = rzpSubMethod === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setRzpSubMethod(id as 'card' | 'upi' | 'netbanking' | 'wallet')}
-                  className={`py-2 px-1 rounded-xl border text-[10px] font-medium flex flex-col items-center gap-1 transition-all ${
-                    active
-                      ? 'bg-white/15 border-white/40 text-white'
-                      : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
+            ].map(({ id, label, Icon }) => (
+              <div
+                key={id}
+                className="py-2 px-1 rounded-xl border bg-black/30 border-white/10 text-white/70 text-[10px] font-medium flex flex-col items-center gap-1"
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </div>
+            ))}
           </div>
 
           {!pendingRzpNotice ? (
@@ -471,17 +488,23 @@ export const PaymentInterface: React.FC<PaymentInterfaceProps> = ({
 
       {/* TAB 2: RESERVE & PAY VIA WHATSAPP / AT VENUE */}
       {activeTab === 'venue' && (
-        <div className="p-4 rounded-2xl bg-black/40 border border-white/15 space-y-3">
+        <div
+          id="payment-panel-venue"
+          role="tabpanel"
+          aria-labelledby="payment-tab-venue"
+          className="p-4 rounded-2xl bg-black/40 border border-white/15 space-y-3"
+        >
           <p className="text-xs text-white/80 leading-relaxed">
             Hold your booking instantly and confirm directly with Kesari Studio on WhatsApp (<strong>+91 77605 39955</strong>). Pay at the venue desk or via Razorpay link.
           </p>
           <button
             type="button"
-            onClick={handleVenueReserve}
-            className="w-full h-11 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-[#07070A] font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+            disabled={isProcessing}
+            onClick={() => void handleVenueReserve()}
+            className="w-full h-11 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] disabled:opacity-50 text-[#07070A] font-bold text-xs flex items-center justify-center gap-2 transition-colors"
           >
             <MessageSquare className="w-4 h-4" />
-            <span>Reserve Seat &amp; Confirm on WhatsApp →</span>
+            <span>{isProcessing ? 'Reserving…' : 'Reserve Seat & Confirm on WhatsApp →'}</span>
           </button>
         </div>
       )}

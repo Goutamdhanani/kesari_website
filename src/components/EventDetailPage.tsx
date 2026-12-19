@@ -24,7 +24,7 @@ interface EventDetailPageProps {
   isLoading?: boolean;
   isSaved: boolean;
   onToggleSave: (eventId: string) => void;
-  onBook: (event: StudioEvent) => void;
+  onBook: (event: StudioEvent, tierName?: string) => void;
   onBack: () => void;
 }
 
@@ -58,7 +58,7 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
       buttonLabel,
       ...(tierName ? { tier: tierName } : {}),
     });
-    onBook(event);
+    onBook(event, tierName);
   };
 
   if (!event && isLoading) {
@@ -243,11 +243,22 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
 
           <div className="h-px bg-white/8" />
 
-          <div>
-            <div className="text-xs text-white/50">Starting from</div>
-            <div className="text-3xl font-bold text-white tabular-nums mt-0.5">
-              {formatCurrencyINR(event.basePrice)}
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <div className="text-xs text-white/50">Starting from</div>
+              <div className="text-3xl font-bold text-white tabular-nums mt-0.5">
+                {formatCurrencyINR(event.basePrice)}
+              </div>
             </div>
+            <span
+              className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                remaining > 0
+                  ? 'bg-white/[0.05] text-white/75 border-white/10'
+                  : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+              }`}
+            >
+              {remaining > 0 ? `${remaining} ${remaining === 1 ? 'seat' : 'seats'} left` : 'Sold out'}
+            </span>
           </div>
 
           <button
@@ -258,7 +269,13 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
           >
             <Ticket className="w-4 h-4" />
             <span>
-              {past ? 'Event Ended' : !event.isLive ? 'Booking Paused' : 'Book Pass'}
+              {past
+                ? 'Event Ended'
+                : !event.isLive
+                  ? 'Booking Paused'
+                  : remaining <= 0
+                    ? 'Sold Out'
+                    : 'Book Pass'}
             </span>
             {canBook && <ArrowUpRight className="w-4 h-4" />}
           </button>

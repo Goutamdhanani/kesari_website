@@ -151,7 +151,7 @@ export const FoodOrdersAdminTab: React.FC<FoodOrdersAdminTabProps> = ({
         headers: getAuthHeaders(),
         body: JSON.stringify(patch),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data?.ok && data?.order) {
         setOrders((prev) => {
           const next = prev.map((o) => (o.id === orderId ? data.order : o));
@@ -160,6 +160,8 @@ export const FoodOrdersAdminTab: React.FC<FoodOrdersAdminTabProps> = ({
         });
         if (editingId === orderId) setEditingId(null);
         notify(successMsg || `Order ${data.order.orderCode} updated`);
+      } else {
+        notify(data?.error || 'Could not update order.');
       }
     } catch {
       notify('Could not update order. Check server connection.');
@@ -182,6 +184,9 @@ export const FoodOrdersAdminTab: React.FC<FoodOrdersAdminTabProps> = ({
           return next;
         });
         notify(`Removed #${orderCode}`);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        notify(data?.error || 'Could not delete order.');
       }
     } catch {
       notify('Could not delete order.');

@@ -1,4 +1,4 @@
-import React, { useState, useId, useMemo } from 'react';
+import React, { useState, useId, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -191,6 +191,18 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
 
   const totalItemsCount = cartEntries.reduce((sum, it) => sum + it.qty, 0);
   const totalAmount = cartEntries.reduce((sum, it) => sum + it.itemTotal, 0);
+
+  useEffect(() => {
+    if (!checkoutOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCheckoutOpen(false);
+        if (totalItemsCount === 0) setPaidReceipt(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [checkoutOpen, totalItemsCount]);
 
   const resolveSlotLabel = () => {
     const pickedEvent = events.find((ev) => ev.id === selectedEventId);
@@ -561,11 +573,11 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
               <Coffee size={16} className="text-amber-400" />
               <h2 className="text-base sm:text-lg font-semibold text-white">Kesari Café</h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-500/15 text-green-400 border border-green-500/30">
-                WhatsApp Order Active
+                Order Online · Instant Pickup
               </span>
             </div>
             <p className="text-xs text-white/50 pl-6">
-              Koramangala · Order via WhatsApp
+              Koramangala · Order Online · Instant Pickup
             </p>
           </div>
 
@@ -587,7 +599,7 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
                 Kesari Café
               </h2>
               <p className="text-xs text-white/50 mt-0.5">
-                Koramangala · Order via WhatsApp
+                Koramangala · Order Online · Instant Pickup
               </p>
             </div>
 
@@ -660,44 +672,73 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
             </div>
           </div>
         </>
-      ) : (
-        MENU_CATEGORIES.filter((cat) => filter === 'all' || filter === cat.id).map((cat) => {
-          const q = menuSearch.trim().toLowerCase();
-          const items = activeItems.filter((i) => {
-            if (i.categoryId !== cat.id) return false;
-            if (!q) return true;
-            return (
-              i.name.toLowerCase().includes(q) ||
-              i.category.toLowerCase().includes(q) ||
-              (i.badge && i.badge.toLowerCase().includes(q))
-            );
-          });
-          if (items.length === 0) return null;
-          return (
-            <div key={cat.id} className="space-y-3 pt-2">
-              <div className="flex items-center justify-between px-1 border-b border-white/8 pb-2">
-                <span className="text-sm font-bold text-white">{cat.label}</span>
-                <span className="text-[11px] text-white/45 font-mono">{items.length} Items</span>
-              </div>
+      ) : (() => {
+        const q = menuSearch.trim().toLowerCase();
+        const sections = MENU_CATEGORIES.filter((cat) => filter === 'all' || filter === cat.id)
+          .map((cat) => {
+            const items = activeItems.filter((i) => {
+              if (i.categoryId !== cat.id) return false;
+              if (!q) return true;
+              return (
+                i.name.toLowerCase().includes(q) ||
+                i.category.toLowerCase().includes(q) ||
+                (i.badge && i.badge.toLowerCase().includes(q))
+              );
+            });
+            return { cat, items };
+          })
+          .filter((s) => s.items.length > 0);
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {items.map((item, index) => renderCard(item, index, true))}
-              </div>
+        if (sections.length === 0) {
+          return (
+            <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-8 text-center space-y-3">
+              <p className="text-sm font-medium text-white/80">
+                No menu items match {menuSearch.trim() ? `"${menuSearch.trim()}"` : 'this filter'}.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuSearch('');
+                  setFilter('all');
+                }}
+                className="px-4 py-2 rounded-full bg-white text-[#07070A] text-xs font-semibold hover:bg-white/90 transition-colors"
+              >
+                Clear search
+              </button>
             </div>
           );
-        })
-      )}
+        }
+
+        return sections.map(({ cat, items }) => (
+          <div key={cat.id} className="space-y-3 pt-2">
+            <div className="flex items-center justify-between px-1 border-b border-white/8 pb-2">
+              <span className="text-sm font-bold text-white">{cat.label}</span>
+              <span className="text-[11px] text-white/45 font-mono">{items.length} Items</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {items.map((item, index) => renderCard(item, index, true))}
+            </div>
+          </div>
+        ));
+      })()}
 
       {/* Clean Checkout & Pickup Popup Modal + Minimal Cart Bar (portaled to body so fixed is viewport-relative) */}
       {typeof document !== 'undefined' &&
         createPortal(
           <>
             <AnimatePresence>
-              {checkoutOpen && totalItemsCount > 0 && (
+              {checkoutOpen && (totalItemsCount > 0 || paidReceipt !== null) && (
                 <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Your Cafe Order"
                   data-lenis-prevent
                   className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
-                  onClick={() => setCheckoutOpen(false)}
+                  onClick={() => {
+                    setCheckoutOpen(false);
+                    if (totalItemsCount === 0) setPaidReceipt(null);
+                  }}
                 >
             <motion.div
               id={orderSectionId}

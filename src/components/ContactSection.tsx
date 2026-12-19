@@ -126,7 +126,7 @@ function ActionCard({
 export function ContactSection() {
   const [form, setForm] = useState<FormState>(FORM_INITIAL);
   const [errors, setErrors] = useState<Partial<FormState>>({});
-  const [submitState, setSubmitState] = useState<'idle' | 'success' | 'error'>('idle');
+  const [submitState, setSubmitState] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -148,12 +148,34 @@ export function ContactSection() {
     return Object.keys(e).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-    // Simulate submission (wire to backend as needed)
-    setTimeout(() => setSubmitState('success'), 400);
-    setForm(FORM_INITIAL);
+    setSubmitState('submitting');
+    try {
+      const res = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'contact',
+          title: `Contact Enquiry: ${form.eventType}`,
+          detail: form.eventType,
+          customerName: form.name.trim(),
+          customerPhone: form.phone.replace(/\D/g, '').slice(-10),
+          customerEmail: form.email.trim(),
+          eventType: form.eventType,
+          message: form.message.trim() || `Enquiry about ${form.eventType}`,
+        }),
+      });
+      if (!res.ok) {
+        setSubmitState('error');
+        return;
+      }
+      setSubmitState('success');
+      setForm(FORM_INITIAL);
+    } catch {
+      setSubmitState('error');
+    }
   };
 
   const field = (name: keyof FormState) => ({
@@ -329,10 +351,11 @@ export function ContactSection() {
 
             <button
               type="submit"
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-white text-black text-sm font-semibold hover:bg-white/90 active:scale-[0.98] transition-all"
+              disabled={submitState === 'submitting'}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-white text-black text-sm font-semibold hover:bg-white/90 active:scale-[0.98] disabled:opacity-60 transition-all"
             >
               <Send size={14} />
-              Send Enquiry
+              {submitState === 'submitting' ? 'Sending…' : 'Send Enquiry'}
             </button>
           </form>
         )}

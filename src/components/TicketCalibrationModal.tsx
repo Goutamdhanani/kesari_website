@@ -42,6 +42,7 @@ import {
 
 interface TicketCalibrationModalProps {
   event: StudioEvent;
+  initialTier?: string;
   onClose: () => void;
   onConfirmPurchase: (params: {
     eventId: string;
@@ -57,6 +58,7 @@ const DEFAULT_TIERS: TicketTier[] = ['GA', 'VIP', 'Backstage'];
 
 export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
   event,
+  initialTier,
   onClose,
   onConfirmPurchase,
   onViewPasses,
@@ -73,7 +75,9 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
     return DEFAULT_TIERS;
   }, [effectiveTiers]);
 
-  const [tier, setTier] = useState<string>(availableTiers[0]);
+  const [tier, setTier] = useState<string>(() =>
+    initialTier && availableTiers.includes(initialTier) ? initialTier : availableTiers[0]
+  );
   const [selectedShowId, setSelectedShowId] = useState<string>(
     event.shows && event.shows.length > 0 ? event.shows[0].id : '',
   );
@@ -267,14 +271,43 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
     onClose();
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleCloseModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const resetOrderSession = () => {
+    if (currentOrderId && checkoutStep !== 'done') {
+      releaseUnpaidOrder(currentOrderId);
+      setCurrentOrderId(null);
+      setServerOrderTotal(null);
+    }
+    setIdempotencyKey(`chk-${event.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
+  };
+
+  const handleSelectShow = (nextShowId: string) => {
+    if (nextShowId !== selectedShowId) {
+      resetOrderSession();
+      setSelectedShowId(nextShowId);
+    }
+  };
+
+  const handleChangeQuantity = (nextQty: number) => {
+    const clamped = Math.max(1, Math.min(maxSelectable, nextQty));
+    if (clamped !== quantity) {
+      resetOrderSession();
+      setQuantity(clamped);
+    }
+  };
+
   const handleSelectTier = (nextTier: string) => {
     if (nextTier !== tier) {
-      if (currentOrderId && checkoutStep !== 'done') {
-        releaseUnpaidOrder(currentOrderId);
-        setCurrentOrderId(null);
-        setServerOrderTotal(null);
-      }
-      setIdempotencyKey(`chk-${event.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
+      resetOrderSession();
     }
     setTier(nextTier);
     trackTicketActivity({
@@ -471,6 +504,9 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
       aria-modal="true"
       aria-label={`Ticket checkout for ${event.title}`}
       data-lenis-prevent
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCloseModal();
+      }}
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
     >
       <div className="w-full h-full sm:h-auto sm:max-w-[460px] lg:max-w-[920px] bg-[#050507] sm:rounded-[38px] border border-white/10 overflow-hidden flex flex-col justify-between lg:grid lg:grid-cols-2 shadow-2xl">
@@ -496,7 +532,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
               type="button"
               onClick={handleCloseModal}
               aria-label="Dismiss ticket dialog"
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors shrink-0 lg:hidden"
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -554,9 +590,12 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
           {/* Subtle Editorial Thumbnail Strip */}
           <div className="hidden sm:flex items-center gap-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] p-2.5">
             <img
-              src={event.imageUrl}
+              src={event.imageUrl || '/assets/events/kesari_stage_inside.jpg'}
               alt={event.title}
               referrerPolicy="no-referrer"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = '/assets/events/kesari_stage_inside.jpg';
+              }}
               className="w-14 h-12 rounded-xl object-cover shrink-0"
             />
             <p className="text-xs text-white/70 line-clamp-2">{event.description}</p>
@@ -746,66 +785,69 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
             </div>
           ) : checkoutStep === 'pay_upi' ? (
             /* STEP 2: UNIFIED PAYMENT INTERFACE (RAZORPAY + DIRECT UPI + RESERVE) */
-            <PaymentInterface
-              title={event.title}
-              subtitle={`${quantity}× ${tier}${quote.seatsCount > quantity ? ` (${quote.seatsCount} seats)` : ''}${selectedShow ? ` · ${selectedShowLabel}` : ''}`}
-              amount={serverOrderTotal ?? quote.total}
-              eventId={event.id}
-              quantity={quote.seatsCount}
-              customerName={customerName}
-              customerPhone={customerPhone}
-              customerEmail={customerEmail}
-              onChangeName={setCustomerName}
-              onChangePhone={setCustomerPhone}
-              onChangeEmail={setCustomerEmail}
-              onBack={() => setCheckoutStep('calibrate')}
-              createBackendOrder={async () => {
-                if (currentOrderId) return currentOrderId;
-                try {
-                  const res = await fetch('/api/orders', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      eventId: event.id,
-                      eventTitle: selectedShow ? `${event.title} (${selectedShowLabel})` : event.title,
-                      tier,
-                      quantity,
-                      totalAmount: quote.total,
-                      customerName: customerName.trim() || 'Studio Patron',
-                      customerPhone: customerPhone.trim(),
-                      customerEmail: customerEmail.trim(),
-                      idempotencyKey,
-                      tracking: getOrderTrackingPayload(),
-                    }),
-                  });
-                  const data = await res.json();
-                  if (data?.order?.id) {
-                    setCurrentOrderId(data.order.id);
-                    if (Number.isFinite(Number(data.order.totalAmount))) {
-                      setServerOrderTotal(Number(data.order.totalAmount));
+            <div className="space-y-3">
+              <PaymentInterface
+                title={event.title}
+                subtitle={`${quantity}× ${tier}${quote.seatsCount > quantity ? ` (${quote.seatsCount} seats)` : ''}${selectedShow ? ` · ${selectedShowLabel}` : ''}`}
+                amount={serverOrderTotal ?? quote.total}
+                eventId={event.id}
+                quantity={quote.seatsCount}
+                customerName={customerName}
+                customerPhone={customerPhone}
+                customerEmail={customerEmail}
+                onChangeName={setCustomerName}
+                onChangePhone={setCustomerPhone}
+                onChangeEmail={setCustomerEmail}
+                onBack={() => setCheckoutStep('calibrate')}
+                createBackendOrder={async () => {
+                  if (currentOrderId) return currentOrderId;
+                  try {
+                    const res = await fetch('/api/orders', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        eventId: event.id,
+                        eventTitle: selectedShow ? `${event.title} (${selectedShowLabel})` : event.title,
+                        tier,
+                        quantity,
+                        totalAmount: quote.total,
+                        customerName: customerName.trim() || 'Studio Patron',
+                        customerPhone: customerPhone.trim(),
+                        customerEmail: customerEmail.trim(),
+                        idempotencyKey,
+                        tracking: getOrderTrackingPayload(),
+                      }),
+                    });
+                    const data = await res.json();
+                    if (data?.order?.id) {
+                      setCurrentOrderId(data.order.id);
+                      if (Number.isFinite(Number(data.order.totalAmount))) {
+                        setServerOrderTotal(Number(data.order.totalAmount));
+                      }
+                      return data.order.id;
                     }
-                    return data.order.id;
+                  } catch {}
+                  return null;
+                }}
+                onPaymentSuccess={({ reference, status }) => {
+                  const res = onConfirmPurchase({
+                    eventId: event.id,
+                    tier,
+                    quantity,
+                    utr: reference,
+                    status: status === 'confirmed' ? 'confirmed' : 'pending_review',
+                  });
+                  if (res.ok === false) {
+                    setError(res.error);
+                    return;
                   }
-                } catch {}
-                return null;
-              }}
-              onPaymentSuccess={({ reference, status }) => {
-                const res = onConfirmPurchase({
-                  eventId: event.id,
-                  tier,
-                  quantity,
-                  utr: reference,
-                  status: status === 'confirmed' ? 'confirmed' : 'pending_review',
-                });
-                if (res.ok === false) {
-                  setError(res.error);
-                  return;
-                }
-                setMintedPass(res.mintedPass);
-                setCheckoutStep('done');
-                triggerConfetti();
-              }}
-            />
+                  setMintedPass(res.mintedPass);
+                  setCheckoutStep('done');
+                  triggerConfetti();
+                }}
+              />
+              {error && <p className="text-xs text-rose-300 font-medium">{error}</p>}
+            </div>
           ) : (
             /* STEP 1: CALIBRATE PASSES */
             <>
@@ -868,7 +910,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                                 type="button"
                                 onClick={() => {
                                   const firstSlot = event.shows?.find((s) => s.dateLabel === dLabel);
-                                  if (firstSlot) setSelectedShowId(firstSlot.id);
+                                  if (firstSlot) handleSelectShow(firstSlot.id);
                                 }}
                                 className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
                                   active
@@ -895,7 +937,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                             <button
                               key={s.id}
                               type="button"
-                              onClick={() => setSelectedShowId(s.id)}
+                              onClick={() => handleSelectShow(s.id)}
                               className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
                                 active
                                   ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
@@ -966,8 +1008,9 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    onClick={() => handleChangeQuantity(quantity - 1)}
                     disabled={quantity <= 1}
+                    aria-label="Decrease pass quantity"
                     className="h-10 flex-1 rounded-xl bg-black/25 hover:bg-black/40 disabled:opacity-35 text-white font-semibold text-lg flex items-center justify-center border border-white/10 transition-colors"
                   >
                     -
@@ -977,8 +1020,9 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.min(maxSelectable, q + 1))}
+                    onClick={() => handleChangeQuantity(quantity + 1)}
                     disabled={quantity >= maxSelectable}
+                    aria-label="Increase pass quantity"
                     className="h-10 flex-1 rounded-xl bg-black/25 hover:bg-black/40 disabled:opacity-35 text-white font-semibold text-lg flex items-center justify-center border border-white/10 transition-colors"
                   >
                     +

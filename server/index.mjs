@@ -41,6 +41,7 @@ if (!process.env.ADMIN_PASSWORD) {
 const ADMIN_TOKEN_SECRET = String(process.env.ADMIN_TOKEN_SECRET || '').trim() ||
   crypto.createHash('sha256').update(`${ADMIN_PASSWORD}:kesari-session-v1`).digest('hex');
 
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -49,7 +50,32 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(cors());
+const ALLOWED_CORS_ORIGINS = new Set(
+  [
+    'https://thekesari.com',
+    'https://www.thekesari.com',
+    process.env.SITE_ORIGIN,
+  ]
+    .map((o) => String(o || '').trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const clean = origin.replace(/\/+$/, '');
+      if (
+        ALLOWED_CORS_ORIGINS.has(clean) ||
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+  })
+);
 // Mount raw body parser for Razorpay webhook BEFORE express.json() so HMAC verifies raw bytes
 app.use('/api/payments/razorpay/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
 app.use(express.json({ limit: '256kb' }));
@@ -174,6 +200,23 @@ function invalidateContentCache() {
   eventImageCache.clear();
 }
 
+const ALLOWED_INLINE_IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+
+function isValidPhone(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  return digits.length >= 10 && digits.length <= 15;
+}
+
+function isValidEmail(value) {
+  const clean = String(value || '').trim();
+  return clean.length >= 5 && clean.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean);
+}
+
 function extractInlineEventImage(evt) {
   if (!evt || typeof evt.imageUrl !== 'string' || !evt.imageUrl.startsWith('data:image/')) {
     return evt;
@@ -181,7 +224,10 @@ function extractInlineEventImage(evt) {
   const match = evt.imageUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
   if (!match) return evt;
   try {
-    const contentType = match[1];
+    const contentType = match[1].toLowerCase();
+    if (!ALLOWED_INLINE_IMAGE_MIME_TYPES.has(contentType)) {
+      return evt;
+    }
     const buffer = Buffer.from(match[2], 'base64');
     const etag = crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 12);
     eventImageCache.set(evt.id, { buffer, contentType, etag });
@@ -246,7 +292,7 @@ app.get('/api/events/:id/image', async (req, res) => {
       if (evt) extractInlineEventImage(evt);
       cached = eventImageCache.get(eventId);
     }
-    if (!cached) {
+    if (!cached || !ALLOWED_INLINE_IMAGE_MIME_TYPES.has(String(cached.contentType || '').toLowerCase())) {
       return res.status(404).end();
     }
     const quotedEtag = `"${cached.etag}"`;
@@ -331,7 +377,14 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
     if (cleanIdempotencyKey) {
       const existingOrder = await dbService.getOrderByIdempotencyKey(cleanIdempotencyKey, cleanEventId);
       if (existingOrder && existingOrder.status !== 'abandoned' && existingOrder.status !== 'expired' && existingOrder.status !== 'rejected') {
-        return res.status(200).json({ ok: true, order: existingOrder, reused: true });
+        const callerVisitorId = String(tracking?.visitorId || req.body?.visitorId || '').trim();
+        const orderVisitorId = String(existingOrder.tracking?.visitorId || '').trim();
+        const visitorMatches = Boolean(callerVisitorId && orderVisitorId && callerVisitorId === orderVisitorId);
+        if (visitorMatches) {
+          return res.status(200).json({ ok: true, order: existingOrder, reused: true });
+        }
+        const { customerPhone: _p, customerEmail: _e, passCode: _c, ...sanitizedOrder } = existingOrder;
+        return res.status(200).json({ ok: true, order: sanitizedOrder, reused: true });
       }
     }
 
@@ -399,6 +452,9 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
         isAllIn = Boolean(matchedTier.allIn);
       }
     } else {
+      if (eventTiers.length > 0) {
+        return res.status(400).json({ ok: false, error: 'Invalid ticket tier selected for this event.' });
+      }
       const multiplierKey = Object.keys(TIER_MULTIPLIERS).find(
         (k) => k.toLowerCase() === requestedTier.toLowerCase()
       );
@@ -418,6 +474,20 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Invalid ticket pricing configuration.' });
     }
 
+    const clientIp = String(req.ip || req.socket?.remoteAddress || 'unknown').trim();
+    const orderTracking = ticketOrderTracking(tracking || req.body);
+    const MAX_ACTIVE_HELD_SEATS_PER_VISITOR = 12;
+    const activeHeldSeats = await dbService.countActiveHeldSeats({
+      clientIp,
+      visitorId: orderTracking?.visitorId || '',
+    });
+    if (activeHeldSeats + seatsCount > MAX_ACTIVE_HELD_SEATS_PER_VISITOR) {
+      return res.status(429).json({
+        ok: false,
+        error: 'Too many active unpaid seat reservations. Please complete or cancel an existing reservation first.',
+      });
+    }
+
     const reservation = await dbService.reserveEventSeats(event.id, seatsCount);
     if (!reservation.ok) {
       if (reservation.reason === 'capacity_exceeded') {
@@ -430,7 +500,6 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
     }
 
     const settings = await dbService.getSettings();
-    const orderTracking = ticketOrderTracking(tracking || req.body);
     const order = await dbService.createOrder({
       eventId: event.id,
       eventTitle: event.title,
@@ -449,6 +518,7 @@ app.post('/api/orders', publicPostRateLimiter, async (req, res) => {
       payeeName: settings.payeeName,
       idempotencyKey: cleanIdempotencyKey,
       tracking: orderTracking,
+      clientIp,
       seatsReserved: true,
       expiresAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
     });
@@ -526,7 +596,7 @@ app.post('/api/orders/:id/verify', publicPostRateLimiter, async (req, res) => {
     if (err?.statusCode === 409) {
       return res.status(409).json({
         ok: false,
-        error: 'This UPI UTR reference has already been used and claimed for another pass reservation. Duplicate rejected.',
+        error: err.message || 'This UPI UTR reference has already been used and claimed for another pass reservation. Duplicate rejected.',
       });
     }
     console.error('[POST /api/orders/:id/verify]', err);
@@ -584,17 +654,25 @@ app.post('/api/cafe-orders', publicPostRateLimiter, async (req, res) => {
     let totalAmount = 0;
 
     for (const entry of items) {
-      const qty = Math.max(1, Math.min(50, Math.round(Number(entry?.qty || 0))));
-      const menuItem = menuById.get(String(entry?.id || ''));
-      const price = menuItem ? Number(menuItem.price) : Number(entry?.price || 0);
-      const name = menuItem ? menuItem.name : String(entry?.name || '').trim();
-      if (!name || !Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) {
-        return res.status(400).json({ ok: false, error: 'Invalid item in cart.' });
+      const rawQty = Number(entry?.qty);
+      if (!Number.isInteger(rawQty) || rawQty < 1 || rawQty > 50) {
+        return res.status(400).json({ ok: false, error: 'Invalid item quantity in cart.' });
       }
+      const itemId = String(entry?.id || '').trim();
+      const menuItem = menuById.get(itemId);
+      if (!menuItem || menuItem.available === false) {
+        return res.status(400).json({ ok: false, error: 'Invalid or unavailable item in cart.' });
+      }
+      const price = Number(menuItem.price);
+      const name = String(menuItem.name || '').trim();
+      if (!name || !Number.isFinite(price) || price <= 0) {
+        return res.status(400).json({ ok: false, error: 'Invalid item pricing in menu.' });
+      }
+      const qty = rawQty;
       const itemTotal = price * qty;
       totalAmount += itemTotal;
       normalizedItems.push({
-        id: String(entry?.id || menuItem?.id || name),
+        id: menuItem.id,
         name,
         price,
         qty,
@@ -626,9 +704,13 @@ app.post('/api/cafe-orders', publicPostRateLimiter, async (req, res) => {
 // Localhost-only test completion for cafe orders (never active on production domain)
 app.post('/api/cafe-orders/:id/test-confirm', publicPostRateLimiter, async (req, res) => {
   try {
-    const host = String(req.hostname || '').toLowerCase();
-    if (host !== 'localhost' && host !== '127.0.0.1') {
-      return res.status(403).json({ ok: false, error: 'Test confirm is only available on localhost.' });
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(403).json({ ok: false, error: 'Test confirm is disabled in production.' });
+    }
+    const remoteAddr = String(req.socket?.remoteAddress || '').trim();
+    const isLoopback = remoteAddr === '127.0.0.1' || remoteAddr === '::1' || remoteAddr === '::ffff:127.0.0.1';
+    if (!isLoopback) {
+      return res.status(403).json({ ok: false, error: 'Test confirm is only available from localhost.' });
     }
     const order = await dbService.getCafeOrderById(req.params.id);
     if (!order) {
@@ -648,26 +730,24 @@ app.post('/api/cafe-orders/:id/test-confirm', publicPostRateLimiter, async (req,
 
 async function handleCreateRazorpayOrder(req, res) {
   try {
-    const { amount, currency = 'INR', receipt, notes, orderId } = req.body || {};
+    const { currency = 'INR', receipt, notes, orderId } = req.body || {};
     const cleanOrderId = typeof orderId === 'string' ? orderId.trim() : '';
+    if (!cleanOrderId) {
+      return res.status(400).json({ ok: false, error: 'Valid orderId is required.' });
+    }
     const isCafeOrder = cleanOrderId.startsWith('CAFE-');
 
-    let amountPaise = 0;
-    if (cleanOrderId) {
-      const linked = isCafeOrder
-        ? await dbService.getCafeOrderById(cleanOrderId)
-        : await dbService.getOrderById(cleanOrderId);
-      if (!linked) {
-        return res.status(404).json({ ok: false, error: 'Referenced order not found.' });
-      }
-      const finalAmount = Number(linked.totalAmount);
-      if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
-        return res.status(400).json({ ok: false, error: 'Order has an invalid totalAmount.' });
-      }
-      amountPaise = Math.round(finalAmount * 100);
-    } else {
-      amountPaise = Math.round(Number(amount));
+    const linked = isCafeOrder
+      ? await dbService.getCafeOrderById(cleanOrderId)
+      : await dbService.getOrderById(cleanOrderId);
+    if (!linked) {
+      return res.status(404).json({ ok: false, error: 'Referenced order not found.' });
     }
+    const finalAmount = Number(linked.totalAmount);
+    if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+      return res.status(400).json({ ok: false, error: 'Order has an invalid totalAmount.' });
+    }
+    const amountPaise = Math.round(finalAmount * 100);
 
     if (!Number.isFinite(amountPaise) || amountPaise < 100) {
       return res.status(400).json({
@@ -819,6 +899,13 @@ async function handleVerifyRazorpayPayment(req, res) {
     }
 
     const cleanOrderId = typeof orderId === 'string' ? orderId.trim() : '';
+    if (!cleanOrderId) {
+      return res.status(400).json({
+        ok: false,
+        verified: false,
+        error: 'Valid orderId is required.',
+      });
+    }
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({
         ok: false,
@@ -828,27 +915,23 @@ async function handleVerifyRazorpayPayment(req, res) {
     }
 
     const isCafeOrder = cleanOrderId.startsWith('CAFE-');
-    let existingOrder = null;
+    const existingOrder = isCafeOrder
+      ? await dbService.getCafeOrderById(cleanOrderId)
+      : await dbService.getOrderById(cleanOrderId);
+    if (!existingOrder) {
+      return res.status(404).json({
+        ok: false,
+        verified: false,
+        error: 'Order not found.',
+      });
+    }
 
-    if (cleanOrderId) {
-      existingOrder = isCafeOrder
-        ? await dbService.getCafeOrderById(cleanOrderId)
-        : await dbService.getOrderById(cleanOrderId);
-      if (!existingOrder) {
-        return res.status(404).json({
-          ok: false,
-          verified: false,
-          error: 'Order not found.',
-        });
-      }
-
-      if (!existingOrder.razorpayOrderId || existingOrder.razorpayOrderId !== String(razorpay_order_id)) {
-        return res.status(400).json({
-          ok: false,
-          verified: false,
-          error: 'Razorpay order ID does not match this order.',
-        });
-      }
+    if (!existingOrder.razorpayOrderId || existingOrder.razorpayOrderId !== String(razorpay_order_id)) {
+      return res.status(400).json({
+        ok: false,
+        verified: false,
+        error: 'Razorpay order ID does not match this order.',
+      });
     }
 
     const expected = crypto
@@ -866,82 +949,115 @@ async function handleVerifyRazorpayPayment(req, res) {
       });
     }
 
+    const cleanPaymentId = String(razorpay_payment_id).trim();
     let verifiedOrder = null;
-    if (cleanOrderId && existingOrder) {
-      if (isCafeOrder) {
-        verifiedOrder = await dbService.markCafeOrderPaid(cleanOrderId, {
-          razorpayOrderId: String(razorpay_order_id),
-          razorpayPaymentId: String(razorpay_payment_id).trim(),
+
+    if (isCafeOrder) {
+      if (existingOrder.paymentStatus === 'paid' && existingOrder.razorpayPaymentId === cleanPaymentId) {
+        return res.json({
+          ok: true,
+          verified: true,
+          paymentRef: existingOrder.razorpayPaymentId,
+          order: existingOrder,
         });
-        if (verifiedOrder) {
-          void sendCafeOrderPaidEmail(verifiedOrder);
-        }
-      } else {
-        // Idempotent shortcut if webhook or an earlier verified call already captured this order
-        if (existingOrder.status === 'confirmed' && existingOrder.paymentStatus === 'captured') {
-          return res.json({
-            ok: true,
-            verified: true,
-            paymentRef: existingOrder.razorpayPaymentId || razorpay_payment_id,
-            order: existingOrder,
-          });
-        }
-
-        let fetched = null;
-        let lookupReason = '';
-        if (!keyId && typeof app.locals.fetchRazorpayPayment !== 'function') {
-          lookupReason = 'RAZORPAY_KEY_ID is missing; cannot verify capture with Razorpay.';
-        } else {
-          try {
-            const fetchPayment =
-              typeof app.locals.fetchRazorpayPayment === 'function'
-                ? app.locals.fetchRazorpayPayment
-                : async (paymentId) => {
-                    const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
-                    return rzp.payments.fetch(paymentId);
-                  };
-            fetched = await fetchPayment(String(razorpay_payment_id).trim());
-          } catch (fetchErr) {
-            lookupReason = fetchErr?.message || 'Razorpay payment lookup failed.';
-            console.warn('[verify-payment] Razorpay payment lookup failed:', lookupReason);
-          }
-        }
-
-        if (!fetched || fetched.status !== 'captured') {
-          const reason =
-            lookupReason ||
-            (fetched
-              ? `Payment status is ${fetched.status || 'unknown'}, awaiting capture.`
-              : 'Razorpay payment lookup returned empty response.');
-          const pendingOrder = await dbService.markOrderPendingVerification(cleanOrderId, {
-            razorpayPaymentId: String(razorpay_payment_id).trim(),
-            razorpayOrderId: String(razorpay_order_id).trim(),
-            reason,
-          });
-          return res.status(202).json({
-            ok: true,
-            verified: false,
-            pending: true,
-            status: 'pending_verification',
-            paymentRef: razorpay_payment_id,
-            error: reason,
-            order: pendingOrder,
-          });
-        }
-
-        if (fetched.order_id && fetched.order_id !== existingOrder.razorpayOrderId) {
-          return res.status(400).json({
-            ok: false,
-            verified: false,
-            error: 'Razorpay payment order_id does not match this order.',
-          });
-        }
-
-        const captured = await finalizeTicketOrderCapture(existingOrder, fetched, {
-          testMode: Boolean(testMode),
-        });
-        verifiedOrder = captured.verifiedOrder;
       }
+    } else if (existingOrder.status === 'confirmed' && existingOrder.paymentStatus === 'captured') {
+      return res.json({
+        ok: true,
+        verified: true,
+        paymentRef: existingOrder.razorpayPaymentId || cleanPaymentId,
+        order: existingOrder,
+      });
+    }
+
+    let fetched = null;
+    let lookupReason = '';
+    if (!keyId && typeof app.locals.fetchRazorpayPayment !== 'function') {
+      lookupReason = 'RAZORPAY_KEY_ID is missing; cannot verify capture with Razorpay.';
+    } else {
+      try {
+        const fetchPayment =
+          typeof app.locals.fetchRazorpayPayment === 'function'
+            ? app.locals.fetchRazorpayPayment
+            : async (paymentId) => {
+                const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
+                return rzp.payments.fetch(paymentId);
+              };
+        fetched = await fetchPayment(cleanPaymentId);
+      } catch (fetchErr) {
+        lookupReason = fetchErr?.message || 'Razorpay payment lookup failed.';
+        console.warn('[verify-payment] Razorpay payment lookup failed:', lookupReason);
+      }
+    }
+
+    if (!fetched || fetched.status !== 'captured') {
+      const reason =
+        lookupReason ||
+        (fetched
+          ? `Payment status is ${fetched.status || 'unknown'}, awaiting capture.`
+          : 'Razorpay payment lookup returned empty response.');
+      if (isCafeOrder) {
+        return res.status(400).json({
+          ok: false,
+          verified: false,
+          error: reason,
+        });
+      }
+      const pendingOrder = await dbService.markOrderPendingVerification(cleanOrderId, {
+        razorpayPaymentId: cleanPaymentId,
+        razorpayOrderId: String(razorpay_order_id).trim(),
+        reason,
+      });
+      return res.status(202).json({
+        ok: true,
+        verified: false,
+        pending: true,
+        status: 'pending_verification',
+        paymentRef: razorpay_payment_id,
+        error: reason,
+        order: pendingOrder,
+      });
+    }
+
+    if (fetched.order_id && fetched.order_id !== existingOrder.razorpayOrderId) {
+      return res.status(400).json({
+        ok: false,
+        verified: false,
+        error: 'Razorpay payment order_id does not match this order.',
+      });
+    }
+
+    const expectedPaise = Math.round(Number(existingOrder.totalAmount || 0) * 100);
+    const fetchedCurrency = String(fetched.currency || '').toUpperCase();
+    const fetchedAmount = Number(fetched.amount);
+    if (fetchedCurrency !== 'INR') {
+      return res.status(400).json({
+        ok: false,
+        verified: false,
+        error: `Unexpected payment currency: ${fetchedCurrency || 'unknown'}`,
+      });
+    }
+    if (!Number.isFinite(fetchedAmount) || fetchedAmount !== expectedPaise) {
+      return res.status(400).json({
+        ok: false,
+        verified: false,
+        error: `Captured amount mismatch: expected ${expectedPaise} paise, got ${fetched.amount}`,
+      });
+    }
+
+    if (isCafeOrder) {
+      verifiedOrder = await dbService.markCafeOrderPaid(cleanOrderId, {
+        razorpayOrderId: String(razorpay_order_id),
+        razorpayPaymentId: cleanPaymentId,
+      });
+      if (verifiedOrder) {
+        void sendCafeOrderPaidEmail(verifiedOrder);
+      }
+    } else {
+      const captured = await finalizeTicketOrderCapture(existingOrder, fetched, {
+        testMode: Boolean(testMode),
+      });
+      verifiedOrder = captured.verifiedOrder;
     }
 
     return res.json({
@@ -1056,6 +1172,19 @@ app.post('/api/bookings', publicPostRateLimiter, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'hoursOrMonths must be an integer between 1 and 12.' });
     }
 
+    const cleanCustomerName = String(customerName || '').trim().slice(0, 120);
+    const cleanPhone = String(customerPhone || '').trim().slice(0, 30);
+    const cleanEmail = String(customerEmail || '').trim().slice(0, 120);
+    if (!cleanPhone && !cleanEmail) {
+      return res.status(400).json({ ok: false, error: 'A valid contact phone number or email address is required.' });
+    }
+    if (cleanPhone && !isValidPhone(cleanPhone)) {
+      return res.status(400).json({ ok: false, error: 'Please provide a valid 10-15 digit phone number.' });
+    }
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      return res.status(400).json({ ok: false, error: 'Please provide a valid email address.' });
+    }
+
     const cleanServiceId = typeof serviceId === 'string' ? serviceId.trim() : '';
     let resolvedKind = typeof kind === 'string' && kind.trim() ? kind.trim().slice(0, 40) : 'service';
     let resolvedTitle = typeof title === 'string' ? title.trim().slice(0, 150) : '';
@@ -1069,8 +1198,15 @@ app.post('/api/bookings', publicPostRateLimiter, async (req, res) => {
       resolvedKind = catalogItem.kind;
       resolvedTitle = catalogItem.name;
       computedTotal = catalogItem.rate * duration;
-    } else if (!resolvedTitle || resolvedTitle.length < 2) {
-      return res.status(400).json({ ok: false, error: 'A valid serviceId or booking title is required.' });
+    } else {
+      if (!resolvedTitle || resolvedTitle.length < 2) {
+        return res.status(400).json({ ok: false, error: 'A valid serviceId or booking title is required.' });
+      }
+      const requestedRate = Number(body.rate ?? body.totalPaid ?? body.amount);
+      if (!Number.isFinite(requestedRate) || requestedRate <= 0) {
+        return res.status(400).json({ ok: false, error: 'A valid positive rate is required for custom bookings.' });
+      }
+      computedTotal = Math.round(requestedRate * duration);
     }
 
     const cleanUtr = typeof utr === 'string' ? utr.trim().slice(0, 64) : '';
@@ -1081,9 +1217,9 @@ app.post('/api/bookings', publicPostRateLimiter, async (req, res) => {
       detail: String(detail || scheduleNote || '').trim().slice(0, 500),
       hoursOrMonths: duration,
       totalPaid: computedTotal,
-      customerName: String(customerName || '').trim().slice(0, 120),
-      customerPhone: String(customerPhone || '').trim().slice(0, 30),
-      customerEmail: String(customerEmail || '').trim().slice(0, 120),
+      customerName: cleanCustomerName,
+      customerPhone: cleanPhone,
+      customerEmail: cleanEmail,
       scheduleNote: String(scheduleNote || '').trim().slice(0, 500),
       ...(cleanUtr.length >= 4 ? { utr: cleanUtr } : {}),
       status: cleanUtr.length >= 4 ? 'pending_review' : 'awaiting_payment',
@@ -1201,8 +1337,20 @@ app.post('/api/artists/register', publicPostRateLimiter, async (req, res) => {
     if (!name || String(name).trim().length < 2) {
       return res.status(400).json({ ok: false, error: 'Artist or stage name is required.' });
     }
-    if (!phone || !email || !city) {
+    if (!phone || !email || !city || String(city).trim().length < 2) {
       return res.status(400).json({ ok: false, error: 'Phone, email, and city are required.' });
+    }
+    if (!isValidPhone(phone)) {
+      return res.status(400).json({ ok: false, error: 'Please provide a valid 10-15 digit phone number.' });
+    }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ ok: false, error: 'Please provide a valid email address.' });
+    }
+    const hasPositiveRate = [costPerEvent, housePartyRate, regularEventRate, stagePerformanceRate].some(
+      (r) => Number.isFinite(Number(r)) && Number(r) > 0
+    );
+    if (!hasPositiveRate) {
+      return res.status(400).json({ ok: false, error: 'A valid positive performance rate is required.' });
     }
 
     const cleanVideo = String(videoUrl || '').trim();
@@ -1615,10 +1763,15 @@ app.post('/api/ticket-analytics/activity', publicPostRateLimiter, async (req, re
 app.post('/api/ticket-analytics/purchase-match', publicPostRateLimiter, async (req, res) => {
   try {
     const { orderId, tracking } = req.body || {};
-    if (!orderId) {
+    const cleanOrderId = typeof orderId === 'string' ? orderId.trim() : '';
+    if (!cleanOrderId) {
       return res.status(400).json({ ok: false, error: 'orderId is required.' });
     }
-    const saved = await rememberPurchaseMatch(orderId, tracking || req.body, req.body, req.headers['user-agent']);
+    const order = await dbService.getOrderById(cleanOrderId);
+    if (!order) {
+      return res.status(404).json({ ok: false, error: 'Order not found.' });
+    }
+    const saved = await rememberPurchaseMatch(cleanOrderId, tracking || req.body, req.body, req.headers['user-agent']);
     return res.json({ ok: true, saved: Boolean(saved) });
   } catch (err) {
     console.error('[POST /api/ticket-analytics/purchase-match]', err);
@@ -1641,8 +1794,11 @@ app.get('/api/admin/ticket-analytics/export.csv', async (req, res) => {
   try {
     const data = await getTicketAnalytics(req.query || {});
     const esc = (v) => {
-      const s = String(v ?? '');
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) {
+        s = `'${s}`;
+      }
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const lines = [
       ['Section', 'Key', 'MetricA', 'MetricB', 'MetricC', 'MetricD', 'MetricE'].map(esc).join(','),

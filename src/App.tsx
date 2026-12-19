@@ -289,6 +289,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(initialNav.eventId || null);
   const [checkoutEventId, setCheckoutEventId] = useState<string | null>(null);
+  const [checkoutInitialTier, setCheckoutInitialTier] = useState<string | undefined>(undefined);
   const [analyticsTick, setAnalyticsTick] = useState(0);
 
   useEffect(() => {
@@ -296,7 +297,6 @@ export default function App() {
   }, [activeTab, selectedEventId]);
 
   useEffect(() => {
-    if (activeTab === 'admin') return;
     const currentPath =
       typeof window !== 'undefined' ? window.location.pathname : '/';
     const evId = selectedEventId || undefined;
@@ -363,6 +363,15 @@ export default function App() {
     const cleanup = initSmoothScroll();
     return cleanup;
   }, []);
+
+  useEffect(() => {
+    if (!showNotifications) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowNotifications(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showNotifications]);
 
   useEffect(() => {
     const hasOverlayOpen = Boolean(
@@ -790,6 +799,7 @@ export default function App() {
     schedule: 'Live Schedule',
     passes: 'Pass Wallet',
     artists: 'Artists Roster',
+    extras: 'Artist Showcase & Extras',
     gifts: 'Customised Gifts & Hampers',
     menu: 'Café Menu & Order',
     checkin: 'Guest Check-In',
@@ -988,28 +998,34 @@ export default function App() {
                   </div>
                 </div>
                 <div className="space-y-2 max-h-60 overflow-y-auto">
-                  {notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`rounded-2xl p-3 border ${
-                        n.read
-                          ? 'bg-black/25 border-white/5 opacity-70'
-                          : 'bg-white/[0.06] border-white/15'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-white truncate">
-                          {n.title}
-                        </span>
-                        <span className="text-[10px] text-white/45 shrink-0">
-                          {n.timeLabel}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-white/65 leading-snug">
-                        {n.detail}
-                      </p>
+                  {notifications.length === 0 ? (
+                    <div className="rounded-2xl p-4 border border-white/10 bg-black/25 text-center text-xs text-white/50">
+                      You're all caught up — no updates yet.
                     </div>
-                  ))}
+                  ) : (
+                    notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        className={`rounded-2xl p-3 border ${
+                          n.read
+                            ? 'bg-black/25 border-white/5 opacity-70'
+                            : 'bg-white/[0.06] border-white/15'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-white truncate">
+                            {n.title}
+                          </span>
+                          <span className="text-[10px] text-white/45 shrink-0">
+                            {n.timeLabel}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-white/65 leading-snug">
+                          {n.detail}
+                        </p>
+                      </div>
+                    ))
+                  )}
                 </div>
               </motion.div>
             )}
@@ -1040,6 +1056,7 @@ export default function App() {
                 {activeTab === 'search' && <SearchSkeleton />}
                 {activeTab === 'schedule' && <ScheduleSkeleton />}
                 {activeTab === 'passes' && <PassesSkeleton />}
+                {!['explore', 'search', 'schedule', 'passes'].includes(activeTab) && <HomeSkeleton />}
               </motion.div>
             ) : (
               <motion.div
@@ -1056,7 +1073,10 @@ export default function App() {
                     isLoading={isContentLoading}
                     isSaved={Boolean(selectedEvent && savedIds.includes(selectedEvent.id))}
                     onToggleSave={handleToggleSave}
-                    onBook={(evt) => setCheckoutEventId(evt.id)}
+                    onBook={(evt, tierName) => {
+                      setCheckoutInitialTier(tierName);
+                      setCheckoutEventId(evt.id);
+                    }}
                     onBack={() => setSelectedEventId(null)}
                   />
                 ) : (
@@ -1325,10 +1345,15 @@ export default function App() {
         {activeCheckoutEvent && (
           <TicketCalibrationModal
             event={activeCheckoutEvent}
-            onClose={() => setCheckoutEventId(null)}
+            initialTier={checkoutInitialTier}
+            onClose={() => {
+              setCheckoutEventId(null);
+              setCheckoutInitialTier(undefined);
+            }}
             onConfirmPurchase={handleConfirmPurchase}
             onViewPasses={() => {
               setCheckoutEventId(null);
+              setCheckoutInitialTier(undefined);
               handleSelectTab('passes');
             }}
           />
@@ -1360,9 +1385,7 @@ export default function App() {
         onSelectTab={(tab) => handleSelectTab(tab as NavTab)}
       />
 
-      {activeTab !== 'admin' && (
-        <ConsentBanner onConsentChange={() => setAnalyticsTick((t) => t + 1)} />
-      )}
+      <ConsentBanner onConsentChange={() => setAnalyticsTick((t) => t + 1)} />
     </div>
   );
 }

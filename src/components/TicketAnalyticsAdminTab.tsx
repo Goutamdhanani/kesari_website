@@ -157,12 +157,17 @@ export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = (
 
   const handleRetryMeta = async () => {
     setRetryingMeta(true);
+    setError(null);
     try {
-      await fetch('/api/admin/ticket-analytics/retry-meta', {
+      const res = await fetch('/api/admin/ticket-analytics/retry-meta', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({}),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error || `Meta retry failed (${res.status})`);
+      }
       await fetchAnalytics();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Meta retry failed');
@@ -303,6 +308,22 @@ export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = (
           {error}
         </div>
       )}
+
+      {loading && !data ? (
+        <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading ticket analytics">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-20 rounded-2xl bg-white/[0.04] border border-white/10" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="h-28 rounded-2xl bg-white/[0.04] border border-white/10" />
+            <div className="h-28 rounded-2xl bg-white/[0.04] border border-white/10" />
+          </div>
+          <div className="h-44 rounded-2xl bg-white/[0.04] border border-white/10" />
+        </div>
+      ) : (
+        <>
 
       {/* Meta CAPI Delivery Status */}
       {data?.meta && (
@@ -482,7 +503,7 @@ export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = (
               <tbody>
                 {data.daily.map((row) => (
                   <tr key={row.date} className="border-b border-white/5 text-white/85">
-                    <td className="py-1.5 pr-2 tabular-nums">{row.date}</td>
+                    <td className="py-1.5 pr-2 tabular-nums whitespace-nowrap">{row.date}</td>
                     <td className="py-1.5 pr-2 tabular-nums">{row.sessions}</td>
                     <td className="py-1.5 pr-2 tabular-nums">{row.ticketClicks}</td>
                     <td className="py-1.5 pr-2 tabular-nums">{row.paidOrders}</td>
@@ -587,6 +608,8 @@ export const TicketAnalyticsAdminTab: React.FC<TicketAnalyticsAdminTabProps> = (
           </div>
         </div>
       </div>
+        </>
+      )}
     </section>
   );
 };

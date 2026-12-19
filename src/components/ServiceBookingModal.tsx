@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -222,6 +222,14 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
     setSpacePhotoIndex(0);
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const selectedOption =
     visibleOptions.find((o) => o.id === selectedId) ??
     allOptions.find((o) => o.id === selectedId) ??
@@ -323,6 +331,10 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error || 'Could not save enquiry right now. Please try again.');
+        return;
+      }
       const bookingCode = data?.enquiry?.bookingCode || data?.bookingCode || `INQ-${Date.now().toString().slice(-5)}`;
 
       const waMsg = [
@@ -343,7 +355,8 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
         kind: 'space',
         title: selectedOption.name,
         detail: `${detailLine} · Saved to Admin & sent to WhatsApp`,
-        amount: total,
+        hoursOrMonths: activeDuration,
+        totalPaid: total,
         bookingCode,
         createdAt: new Date().toISOString(),
         status: 'pending_review',
@@ -383,6 +396,9 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
       aria-modal="true"
       aria-label={copy.title}
       data-lenis-prevent
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
     >
       <motion.div
@@ -567,9 +583,31 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
             amount={total}
             customerName={customerName}
             customerPhone={customerPhone}
+            customerEmail={customerEmail}
             onChangeName={setCustomerName}
             onChangePhone={setCustomerPhone}
+            onChangeEmail={setCustomerEmail}
             onBack={() => setShowPayment(false)}
+            createBackendOrder={async () => {
+              try {
+                await fetch('/api/bookings', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    serviceId: selectedOption.id,
+                    kind,
+                    title: selectedOption.name,
+                    detail: `${activeDuration} ${selectedOption.unitLabel}`,
+                    hoursOrMonths: activeDuration,
+                    customerName: customerName.trim() || 'Guest',
+                    customerPhone: customerPhone.replace(/\D/g, '').slice(-10),
+                    customerEmail: customerEmail.trim(),
+                    scheduleNote: scheduleNote.trim(),
+                  }),
+                });
+              } catch {}
+              return null;
+            }}
             onPaymentSuccess={({ reference, status }) => finalizeBooking(reference, status)}
           />
         ) : isGearGallery ? (
@@ -1008,7 +1046,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setSelectedId(opt.id)}
+                        onClick={() => selectSpaceId(opt.id)}
                         aria-label={`Select ${opt.name}`}
                         className={`h-1.5 rounded-full transition-all ${
                           idx === activeIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/25 hover:bg-white/50'

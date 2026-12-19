@@ -239,7 +239,7 @@ export async function ensureMetaPixelLoaded(): Promise<string> {
   }
 
   if (!pixelLoaded) {
-    window.fbq('init', pixelId);
+    window.fbq?.('init', pixelId);
     pixelLoaded = true;
   }
   return pixelId;

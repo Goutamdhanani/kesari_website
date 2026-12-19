@@ -194,6 +194,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
   const [activeVideoArtist, setActiveVideoArtist] = useState<StudioArtist | null>(null);
   const [enquiryArtist, setEnquiryArtist] = useState<StudioArtist | null>(null);
   const [enquirySubmitted, setEnquirySubmitted] = useState(false);
+  const [enquirySubmitting, setEnquirySubmitting] = useState(false);
   const [enquiryData, setEnquiryData] = useState({
     name: '',
     phone: '',
@@ -291,14 +292,42 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     }
     const reader = new FileReader();
     reader.onload = () => {
-      const result = String(reader.result || '');
-      setPreviewUrl(result);
-      setFormData((prev) => ({ ...prev, photoUrl: result }));
-      setFormErrors((prev) => {
-        const copy = { ...prev };
-        delete copy.photo;
-        return copy;
-      });
+      const rawDataUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 800;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const scale = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setPreviewUrl(rawDataUrl);
+          setFormData((prev) => ({ ...prev, photoUrl: rawDataUrl }));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.8);
+        setPreviewUrl(compressed);
+        setFormData((prev) => ({ ...prev, photoUrl: compressed }));
+        setFormErrors((prev) => {
+          const copy = { ...prev };
+          delete copy.photo;
+          return copy;
+        });
+      };
+      img.onerror = () => {
+        setFormErrors((prev) => ({
+          ...prev,
+          photo: 'Could not process image. Please choose another file.',
+        }));
+      };
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -403,20 +432,13 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
         confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
       } catch {}
     } catch {
-      // Offline fallback so user can still add artist locally
-      const fallback: StudioArtist = {
-        id: `ART-${Date.now().toString(36).toUpperCase()}`,
-        ...payload,
-        createdAt: new Date().toISOString(),
-      };
-      onArtistAdded(fallback);
-      setSubmittedArtist(fallback);
+      setGeneralError('Unable to reach server. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleEnquirySubmit = (e: React.FormEvent) => {
+  const handleEnquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!enquiryData.name.trim()) errs.name = 'Enter your name.';
@@ -430,7 +452,34 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
       return;
     }
     setEnquiryErrors({});
-    setEnquirySubmitted(true);
+    setEnquirySubmitting(true);
+    try {
+      const artistName = enquiryArtist ? getArtistDisplayName(enquiryArtist) : 'Studio Artist';
+      const res = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'artist',
+          title: `Artist Booking: ${artistName}`,
+          detail: `${enquiryData.eventType} · ${enquiryData.date}${enquiryData.venue ? ` · ${enquiryData.venue}` : ''}`,
+          customerName: enquiryData.name.trim(),
+          customerPhone: enquiryData.phone.replace(/\D/g, '').slice(-10),
+          customerEmail: enquiryData.email.trim(),
+          eventType: enquiryData.eventType,
+          message: `Artist: ${artistName} | Date: ${enquiryData.date} | Venue: ${enquiryData.venue || 'Bangalore'}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEnquiryErrors({ form: data?.error || 'Could not submit enquiry. Please try again.' });
+        return;
+      }
+      setEnquirySubmitted(true);
+    } catch {
+      setEnquiryErrors({ form: 'Unable to reach server. Please try again.' });
+    } finally {
+      setEnquirySubmitting(false);
+    }
   };
 
   const openWhatsAppBooking = () => {
@@ -605,6 +654,9 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                           <img
                             src={artist.photoUrl}
                             alt={displayName}
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                            }}
                             className="w-14 h-14 rounded-2xl object-cover border border-white/15 shrink-0"
                           />
                         ) : (
@@ -726,14 +778,16 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                       )}
                       <button
                         type="button"
+                        disabled={isLocalDemo}
                         onClick={() => {
+                          if (isLocalDemo) return;
                           setEnquiryArtist(artist);
                           setEnquirySubmitted(false);
                           setEnquiryErrors({});
                         }}
-                        className="flex-1 h-9 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 transition-colors"
+                        className="flex-1 h-9 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 disabled:bg-white/15 disabled:text-white/45 disabled:cursor-not-allowed transition-colors"
                       >
-                        Book Artist
+                        {isLocalDemo ? 'Demo Profile' : 'Book Artist'}
                       </button>
                     </div>
                   </article>
@@ -1268,12 +1322,14 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                   />
                 </div>
                 {enquiryErrors.date && <p className="text-[11px] text-rose-300">{enquiryErrors.date}</p>}
+                {enquiryErrors.form && <p className="text-[11px] text-rose-300">{enquiryErrors.form}</p>}
 
                 <button
                   type="submit"
-                  className="w-full h-11 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 transition-colors"
+                  disabled={enquirySubmitting}
+                  className="w-full h-11 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 disabled:opacity-50 transition-colors"
                 >
-                  Continue to WhatsApp Confirmation
+                  {enquirySubmitting ? 'Submitting…' : 'Continue to WhatsApp Confirmation'}
                 </button>
               </form>
             )}
