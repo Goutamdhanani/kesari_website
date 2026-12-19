@@ -1190,6 +1190,11 @@ app.post('/api/artists/register', publicPostRateLimiter, async (req, res) => {
       achievements,
       costPerEvent,
       openMic,
+      languages,
+      performanceFormats,
+      housePartyRate,
+      regularEventRate,
+      stagePerformanceRate,
       extraDetails,
     } = req.body || {};
 
@@ -1229,6 +1234,11 @@ app.post('/api/artists/register', publicPostRateLimiter, async (req, res) => {
       achievements,
       costPerEvent,
       openMic,
+      languages,
+      performanceFormats,
+      housePartyRate,
+      regularEventRate,
+      stagePerformanceRate,
       extraDetails,
     });
     res.status(201).json({ ok: true, artist: dbService.publicArtist(created) });

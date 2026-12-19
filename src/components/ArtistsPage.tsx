@@ -30,9 +30,33 @@ export interface StudioArtist {
   achievements?: string;
   costPerEvent: number;
   openMic: boolean;
+  languages?: string[];
+  performanceFormats?: string[];
+  housePartyRate?: number;
+  regularEventRate?: number;
+  stagePerformanceRate?: number;
   extraDetails?: string;
   createdAt?: string;
 }
+
+const PERFORMANCE_FORMATS = [
+  'Open Mic',
+  'House Parties',
+  'Pubs & Restaurants',
+  'Stage Performances',
+] as const;
+
+const LANGUAGE_OPTIONS = [
+  'English',
+  'Hindi',
+  'Kannada',
+  'Tamil',
+  'Telugu',
+  'Malayalam',
+  'Punjabi',
+  'Marathi',
+  'Bengali',
+] as const;
 
 interface ArtistsPageProps {
   artists: StudioArtist[];
@@ -147,6 +171,11 @@ const LOCAL_DEMO_ARTIST: StudioArtist = {
   achievements: 'Indie Acoustic & Bollywood Unplugged · 90-min live setlist',
   costPerEvent: 12000,
   openMic: true,
+  languages: ['English', 'Hindi', 'Kannada'],
+  performanceFormats: ['Open Mic', 'House Parties', 'Pubs & Restaurants', 'Stage Performances'],
+  housePartyRate: 10000,
+  regularEventRate: 12000,
+  stagePerformanceRate: 25000,
 };
 
 export const ArtistsPage: React.FC<ArtistsPageProps> = ({
@@ -159,7 +188,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
   const [mode, setMode] = useState<'directory' | 'register'>(initialMode);
   const [activeFilter, setActiveFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [openMicOnly, setOpenMicOnly] = useState(false);
+  const [selectedFormat, setSelectedFormat] = useState<string>('All');
 
   // Directory modals
   const [activeVideoArtist, setActiveVideoArtist] = useState<StudioArtist | null>(null);
@@ -183,14 +212,19 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     phone: '',
     email: '',
     city: 'Bangalore',
+    customCity: '',
+    languages: ['English', 'Hindi'] as string[],
+    otherLanguage: '',
+    performanceFormats: ['Open Mic', 'House Parties', 'Pubs & Restaurants', 'Stage Performances'] as string[],
     photoUrl: '',
     videoUrl: '',
     instagram: '',
     channel: '',
     previousEvents: '',
     achievements: '',
-    costPerEvent: '',
-    openMic: true,
+    housePartyRate: '',
+    regularEventRate: '',
+    stagePerformanceRate: '',
     extraDetails: '',
     consent: false,
     b_website: '',
@@ -218,19 +252,28 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
           if (!matched) return false;
         }
       }
-      if (openMicOnly && !artist.openMic) return false;
+      if (selectedFormat !== 'All') {
+        const formats = Array.isArray(artist.performanceFormats) && artist.performanceFormats.length > 0
+          ? artist.performanceFormats
+          : artist.openMic
+            ? ['Open Mic']
+            : [];
+        if (!formats.includes(selectedFormat)) return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matches =
           artist.name?.toLowerCase().includes(q) ||
           artist.genre?.toLowerCase().includes(q) ||
           artist.city?.toLowerCase().includes(q) ||
+          (artist.languages || []).some((l) => l.toLowerCase().includes(q)) ||
+          (artist.performanceFormats || []).some((f) => f.toLowerCase().includes(q)) ||
           (artist.previousEvents || '').toLowerCase().includes(q);
         if (!matches) return false;
       }
       return true;
     });
-  }, [displayRoster, activeFilter, openMicOnly, searchQuery]);
+  }, [displayRoster, activeFilter, selectedFormat, searchQuery]);
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -275,12 +318,34 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       errs.email = 'Enter a valid email address.';
     }
+    const resolvedCity = formData.city === 'Other' ? formData.customCity.trim() : formData.city;
+    if (!resolvedCity) {
+      errs.city = 'Enter your current city.';
+    }
+    const extraLangs = formData.otherLanguage
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const allLanguages = Array.from(new Set([...formData.languages, ...extraLangs]));
+    if (allLanguages.length === 0) {
+      errs.languages = 'Select or enter at least one performance language.';
+    }
+    if (formData.performanceFormats.length === 0) {
+      errs.performanceFormats = 'Select at least one performance format.';
+    }
     if (formData.previousEvents.trim().length < 10) {
       errs.previousEvents = 'Describe past shows or venues (at least 10 characters).';
     }
-    const cost = Number(formData.costPerEvent);
-    if (!formData.costPerEvent || Number.isNaN(cost) || cost < 0) {
-      errs.costPerEvent = 'Enter standard performance fee in ₹ INR.';
+    const houseRate = Number(formData.housePartyRate || 0);
+    const regularRate = Number(formData.regularEventRate || 0);
+    const stageRate = Number(formData.stagePerformanceRate || 0);
+    if (
+      (!formData.housePartyRate && !formData.regularEventRate && !formData.stagePerformanceRate) ||
+      houseRate < 0 ||
+      regularRate < 0 ||
+      stageRate < 0
+    ) {
+      errs.rates = 'Enter at least one rate in ₹ INR (House Party, Regular Event, or Stage Performance).';
     }
     if (!formData.consent) {
       errs.consent = 'Please agree to Kesari displaying your artist profile.';
@@ -310,20 +375,28 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     setSubmitting(true);
     setGeneralError('');
 
+    const nonZeroRates = [houseRate, regularRate, stageRate].filter((r) => r > 0);
+    const primaryCost = regularRate || (nonZeroRates.length > 0 ? Math.min(...nonZeroRates) : 0);
+
     const payload = {
       name: formData.name.trim(),
       genre: formData.genre,
       phone: formData.phone.trim(),
       email: formData.email.trim(),
-      city: formData.city,
+      city: resolvedCity,
+      languages: allLanguages,
+      performanceFormats: formData.performanceFormats,
+      housePartyRate: houseRate,
+      regularEventRate: regularRate,
+      stagePerformanceRate: stageRate,
       photoUrl: formData.photoUrl,
       videoUrl: formData.videoUrl.trim(),
       instagram: formData.instagram.trim(),
       channel: formData.channel.trim(),
       previousEvents: formData.previousEvents.trim(),
       achievements: formData.achievements.trim(),
-      costPerEvent: Number(formData.costPerEvent),
-      openMic: formData.openMic,
+      costPerEvent: primaryCost,
+      openMic: formData.performanceFormats.includes('Open Mic'),
       extraDetails: formData.extraDetails.trim(),
     };
 
@@ -476,17 +549,20 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                 );
               })}
 
-              <button
-                type="button"
-                onClick={() => setOpenMicOnly((v) => !v)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors ${
-                  openMicOnly
-                    ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48] font-semibold'
-                    : 'bg-white/[0.03] text-white/65 border-white/10 hover:text-white'
-                }`}
-              >
-                Open Mic Ready
-              </button>
+              {PERFORMANCE_FORMATS.map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => setSelectedFormat((prev) => (prev === fmt ? 'All' : fmt))}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors ${
+                    selectedFormat === fmt
+                      ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48] font-semibold'
+                      : 'bg-white/[0.03] text-white/65 border-white/10 hover:text-white'
+                  }`}
+                >
+                  {fmt}
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -571,18 +647,51 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                             </div>
                           </div>
                           <p className="text-xs text-white/65 truncate">{artist.genre}</p>
-                          <p className="text-[11px] text-white/45 flex items-center gap-1 mt-0.5">
+                          <p className="text-[11px] text-white/45 flex items-center flex-wrap gap-1 mt-0.5">
                             <MapPin className="w-3 h-3" />
                             <span>{artist.city}</span>
                             {artist.costPerEvent > 0 && (
                               <>
                                 <span>·</span>
                                 <span className="text-white/85 font-medium">
-                                  {formatCurrencyINR(artist.costPerEvent)}/gig
+                                  From {formatCurrencyINR(artist.costPerEvent)}
                                 </span>
                               </>
                             )}
                           </p>
+                          {(artist.languages?.length || artist.performanceFormats?.length) ? (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {(artist.performanceFormats || []).map((fmt) => (
+                                <span
+                                  key={fmt}
+                                  className="px-2 py-0.5 rounded-full text-[9.5px] bg-white/[0.06] text-white/75 border border-white/10"
+                                >
+                                  {fmt}
+                                </span>
+                              ))}
+                              {(artist.languages || []).slice(0, 3).map((lang) => (
+                                <span
+                                  key={lang}
+                                  className="px-2 py-0.5 rounded-full text-[9.5px] bg-white/[0.03] text-white/55 border border-white/10"
+                                >
+                                  {lang}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                          {(artist.housePartyRate || artist.regularEventRate || artist.stagePerformanceRate) ? (
+                            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10.5px] text-white/60 mt-1.5">
+                              {Number(artist.housePartyRate) > 0 && (
+                                <span>House Party: <strong className="text-white/90">{formatCurrencyINR(Number(artist.housePartyRate))}</strong></span>
+                              )}
+                              {Number(artist.regularEventRate) > 0 && (
+                                <span>Event: <strong className="text-white/90">{formatCurrencyINR(Number(artist.regularEventRate))}</strong></span>
+                              )}
+                              {Number(artist.stagePerformanceRate) > 0 && (
+                                <span>Stage: <strong className="text-white/90">{formatCurrencyINR(Number(artist.stagePerformanceRate))}</strong></span>
+                              )}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
 
@@ -794,7 +903,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
 
                 <div>
                   <label className="block text-[10.5px] uppercase tracking-wider text-white/50 mb-1">
-                    Base City *
+                    Current City *
                   </label>
                   <select
                     value={formData.city}
@@ -807,23 +916,16 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                       </option>
                     ))}
                   </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10.5px] uppercase tracking-wider text-white/50 mb-1">
-                    Standard Performance Fee (₹ INR) *
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={formData.costPerEvent}
-                    onChange={(e) => setFormData((p) => ({ ...p, costPerEvent: e.target.value }))}
-                    placeholder="e.g. 8000"
-                    className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
-                  />
-                  {formErrors.costPerEvent && (
-                    <p className="text-[11px] text-rose-300 mt-1">{formErrors.costPerEvent}</p>
+                  {formData.city === 'Other' && (
+                    <input
+                      type="text"
+                      value={formData.customCity}
+                      onChange={(e) => setFormData((p) => ({ ...p, customCity: e.target.value }))}
+                      placeholder="Enter your current city"
+                      className="w-full h-10 px-3.5 mt-2 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                    />
                   )}
+                  {formErrors.city && <p className="text-[11px] text-rose-300 mt-1">{formErrors.city}</p>}
                 </div>
 
                 <div>
@@ -854,6 +956,130 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                     className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
                   />
                 </div>
+              </div>
+
+              {/* Performance Formats (Multi-select) */}
+              <div className="space-y-2">
+                <label className="block text-[10.5px] uppercase tracking-wider text-white/50">
+                  Available For *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {PERFORMANCE_FORMATS.map((fmt) => {
+                    const selected = formData.performanceFormats.includes(fmt);
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() =>
+                          setFormData((p) => ({
+                            ...p,
+                            performanceFormats: selected
+                              ? p.performanceFormats.filter((x) => x !== fmt)
+                              : [...p.performanceFormats, fmt],
+                          }))
+                        }
+                        className={`px-3 py-2.5 rounded-xl text-xs font-medium border text-left transition-colors ${
+                          selected
+                            ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48] font-semibold'
+                            : 'bg-white/[0.03] text-white/75 border-white/10 hover:border-white/30'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    );
+                  })}
+                </div>
+                {formErrors.performanceFormats && (
+                  <p className="text-[11px] text-rose-300">{formErrors.performanceFormats}</p>
+                )}
+              </div>
+
+              {/* Per-Format Pricing */}
+              <div className="space-y-2">
+                <label className="block text-[10.5px] uppercase tracking-wider text-white/50">
+                  Performance Fee (₹ INR) *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-white/65 mb-1">For House Party (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formData.housePartyRate}
+                      onChange={(e) => setFormData((p) => ({ ...p, housePartyRate: e.target.value }))}
+                      placeholder="e.g. 8000"
+                      className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-white/65 mb-1">Regular for Event (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formData.regularEventRate}
+                      onChange={(e) => setFormData((p) => ({ ...p, regularEventRate: e.target.value }))}
+                      placeholder="e.g. 12000"
+                      className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-white/65 mb-1">Stage Performance (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formData.stagePerformanceRate}
+                      onChange={(e) => setFormData((p) => ({ ...p, stagePerformanceRate: e.target.value }))}
+                      placeholder="e.g. 25000"
+                      className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                    />
+                  </div>
+                </div>
+                {formErrors.rates && (
+                  <p className="text-[11px] text-rose-300">{formErrors.rates}</p>
+                )}
+              </div>
+
+              {/* Languages */}
+              <div className="space-y-2">
+                <label className="block text-[10.5px] uppercase tracking-wider text-white/50">
+                  Languages You Perform In *
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {LANGUAGE_OPTIONS.map((lang) => {
+                    const selected = formData.languages.includes(lang);
+                    return (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() =>
+                          setFormData((p) => ({
+                            ...p,
+                            languages: selected
+                              ? p.languages.filter((x) => x !== lang)
+                              : [...p.languages, lang],
+                          }))
+                        }
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                          selected
+                            ? 'bg-white text-[#07070A] border-white font-semibold'
+                            : 'bg-white/[0.03] text-white/70 border-white/10 hover:border-white/30'
+                        }`}
+                      >
+                        {lang}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="text"
+                  value={formData.otherLanguage}
+                  onChange={(e) => setFormData((p) => ({ ...p, otherLanguage: e.target.value }))}
+                  placeholder="Other languages (comma separated, e.g. Gujarati, Urdu)"
+                  className="w-full h-10 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                />
+                {formErrors.languages && (
+                  <p className="text-[11px] text-rose-300">{formErrors.languages}</p>
+                )}
               </div>
 
               <div>
@@ -913,17 +1139,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                 </div>
               </div>
 
-              <label className="flex items-center gap-2.5 text-xs text-white/80 cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={formData.openMic}
-                  onChange={(e) => setFormData((p) => ({ ...p, openMic: e.target.checked }))}
-                  className="rounded border-white/20 accent-[#D8FF48]"
-                />
-                <span>Available for Open Mic &amp; Intimate Studio Showcases</span>
-              </label>
-
-              <label className="flex items-start gap-2.5 text-xs text-white/75 cursor-pointer">
+              <label className="flex items-start gap-2.5 text-xs text-white/75 cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={formData.consent}

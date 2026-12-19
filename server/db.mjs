@@ -1339,6 +1339,21 @@ class DatabaseService {
         ? rawInsta
         : '';
 
+    const performanceFormats = Array.isArray(data.performanceFormats)
+      ? data.performanceFormats.map((f) => String(f || '').trim()).filter(Boolean).slice(0, 10)
+      : data.openMic
+        ? ['Open Mic']
+        : [];
+    const languages = Array.isArray(data.languages)
+      ? data.languages.map((l) => String(l || '').trim()).filter(Boolean).slice(0, 15)
+      : [];
+    const housePartyRate = Math.max(0, Number(data.housePartyRate) || 0);
+    const regularEventRate = Math.max(0, Number(data.regularEventRate) || 0);
+    const stagePerformanceRate = Math.max(0, Number(data.stagePerformanceRate) || 0);
+    const fallbackCost = Math.max(0, Number(data.costPerEvent) || 0);
+    const nonZeroRates = [housePartyRate, regularEventRate, stagePerformanceRate].filter((r) => r > 0);
+    const costPerEvent = fallbackCost > 0 ? fallbackCost : regularEventRate || (nonZeroRates.length > 0 ? Math.min(...nonZeroRates) : 0);
+
     const artist = {
       id: generateServerCode('ART', 4),
       name: String(data.name || '').trim(),
@@ -1346,14 +1361,19 @@ class DatabaseService {
       phone: String(data.phone || '').trim(),
       email: String(data.email || '').trim(),
       city: String(data.city || 'Bangalore').trim(),
+      languages,
+      performanceFormats,
+      housePartyRate,
+      regularEventRate,
+      stagePerformanceRate,
       photoUrl: safePhoto,
       videoUrl: safeVideo,
       instagram: safeInsta,
       channel: safeChannel,
       previousEvents: String(data.previousEvents || '').trim(),
       achievements: String(data.achievements || '').trim(),
-      costPerEvent: Math.max(0, Number(data.costPerEvent) || 0),
-      openMic: Boolean(data.openMic),
+      costPerEvent,
+      openMic: performanceFormats.includes('Open Mic') || Boolean(data.openMic),
       extraDetails: String(data.extraDetails || '').trim(),
       status: 'pending',
       createdAt: new Date().toISOString(),
