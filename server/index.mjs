@@ -1355,9 +1355,22 @@ app.post('/api/artists/register', publicPostRateLimiter, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'A valid positive performance rate is required.' });
     }
 
+    const cleanPhoto = String(photoUrl || '').trim();
+    const isSafeRasterDataUrl =
+      /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(cleanPhoto) &&
+      cleanPhoto.length <= 450_000;
+    const isValidPhoto =
+      Boolean(cleanPhoto) &&
+      (isValidHttpUrl(cleanPhoto) ||
+        (cleanPhoto.startsWith('/') && !cleanPhoto.startsWith('//')) ||
+        isSafeRasterDataUrl);
+    if (!isValidPhoto) {
+      return res.status(400).json({ ok: false, error: 'A valid artist photo (JPEG, PNG, WebP, or GIF) is required.' });
+    }
+
     const cleanVideo = String(videoUrl || '').trim();
-    if (cleanVideo && !isValidHttpUrl(cleanVideo)) {
-      return res.status(400).json({ ok: false, error: 'videoUrl must be a valid http or https URL.' });
+    if (!cleanVideo || !isValidHttpUrl(cleanVideo)) {
+      return res.status(400).json({ ok: false, error: 'A valid sample video URL (http/https) is required.' });
     }
 
     const cleanChannel = String(channel || '').trim();
@@ -1365,11 +1378,7 @@ app.post('/api/artists/register', publicPostRateLimiter, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'channel must be a valid http or https URL.' });
     }
 
-    const cleanInstagram = String(instagram || '').trim();
-    if (cleanInstagram && !isValidHttpUrl(cleanInstagram) && !/^@?[a-zA-Z0-9._]{1,30}$/.test(cleanInstagram)) {
-      return res.status(400).json({ ok: false, error: 'instagram must be a valid http/https URL or handle.' });
-    }
-
+    // Instagram & public identity links are admin-only; ignore public instagram submissions.
     const created = await dbService.createArtist({
       name,
       genre,
@@ -1377,9 +1386,9 @@ app.post('/api/artists/register', publicPostRateLimiter, async (req, res) => {
       email,
       city,
       basedCity: String(basedCity || '').trim().slice(0, 80),
-      photoUrl,
+      photoUrl: cleanPhoto,
       videoUrl: cleanVideo,
-      instagram: cleanInstagram,
+      instagram: '',
       channel: cleanChannel,
       previousEvents,
       achievements,

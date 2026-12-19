@@ -92,7 +92,6 @@ export const SearchEventsView: React.FC<SearchEventsViewProps> = ({
       const displayName = getArtistDisplayName(a);
       const matches =
         !q ||
-        a.name.toLowerCase().includes(q) ||
         displayName.toLowerCase().includes(q) ||
         a.genre.toLowerCase().includes(q) ||
         a.city.toLowerCase().includes(q) ||
@@ -100,7 +99,7 @@ export const SearchEventsView: React.FC<SearchEventsViewProps> = ({
         (a.languages || []).some((l) => l.toLowerCase().includes(q)) ||
         (a.performanceFormats || []).some((f) => f.toLowerCase().includes(q));
       if (!matches) continue;
-      const k = a.name.toLowerCase();
+      const k = a.id;
       if (!seen.has(k)) {
         seen.add(k);
         items.push({

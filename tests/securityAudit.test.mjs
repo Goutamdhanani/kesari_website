@@ -489,9 +489,18 @@ test('Security audit fixes (items 1-8)', async (t) => {
       email: 'artist@example.com',
       city: 'Bangalore',
       costPerEvent: 5000,
+      photoUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/',
+      videoUrl: 'https://youtube.com/watch?v=sample123',
+      instagram: '@should_be_ignored',
     }),
   });
   assert.equal(okArtist.status, 201);
+  const okArtistJson = await okArtist.json();
+  assert.equal(okArtistJson.artist.displayName, 'Kesari Artist');
+  assert.equal('name' in okArtistJson.artist, false);
+  assert.equal('instagram' in okArtistJson.artist, false);
+  assert.equal('phone' in okArtistJson.artist, false);
+  assert.equal('email' in okArtistJson.artist, false);
 
   // 8. /api/events/:id/image: disallow image/svg+xml, allow raster image/png
   const svgImgRes = await fetch(`${baseUrl}/api/events/${svgEventId}/image`);

@@ -1397,8 +1397,11 @@ class DatabaseService {
   // --- ARTISTS ---
   publicArtist(artist) {
     if (!artist) return null;
-    const { phone, email, instagram, ...safe } = artist;
-    return safe;
+    const { name, phone, email, instagram, channel, ...safe } = artist;
+    return {
+      ...safe,
+      displayName: 'Kesari Artist',
+    };
   }
 
   async getArtists() {
