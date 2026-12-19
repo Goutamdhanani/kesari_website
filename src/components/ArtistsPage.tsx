@@ -22,6 +22,7 @@ export interface StudioArtist {
   name: string;
   genre: string;
   city: string;
+  basedCity?: string;
   photoUrl?: string;
   videoUrl?: string;
   instagram?: string;
@@ -213,6 +214,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     phone: '',
     email: '',
     city: 'Bangalore',
+    basedCity: '',
     languages: ['English', 'Hindi'] as string[],
     otherLanguage: '',
     performanceFormats: ['Open Mic', 'House Parties', 'Pubs & Restaurants', 'Stage Performances'] as string[],
@@ -264,6 +266,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
           artist.name?.toLowerCase().includes(q) ||
           artist.genre?.toLowerCase().includes(q) ||
           artist.city?.toLowerCase().includes(q) ||
+          (artist.basedCity || '').toLowerCase().includes(q) ||
           (artist.languages || []).some((l) => l.toLowerCase().includes(q)) ||
           (artist.performanceFormats || []).some((f) => f.toLowerCase().includes(q)) ||
           (artist.previousEvents || '').toLowerCase().includes(q);
@@ -400,6 +403,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
       phone: formData.phone.trim(),
       email: formData.email.trim(),
       city: resolvedCity,
+      basedCity: formData.basedCity.trim(),
       languages: allLanguages,
       performanceFormats: formData.performanceFormats,
       photoUrl: formData.photoUrl,
@@ -685,7 +689,13 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                           <p className="text-xs text-white/65 truncate">{artist.genre}</p>
                           <p className="text-[11px] text-white/45 flex items-center flex-wrap gap-1 mt-0.5">
                             <MapPin className="w-3 h-3" />
-                            <span>{artist.city}</span>
+                            <span>
+                              {artist.city}
+                              {artist.basedCity &&
+                              artist.basedCity.trim().toLowerCase() !== artist.city.trim().toLowerCase()
+                                ? ` (Based: ${artist.basedCity})`
+                                : ''}
+                            </span>
                             {artist.costPerEvent > 0 && (
                               <>
                                 <span>·</span>
@@ -951,6 +961,19 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                     className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
                   />
                   {formErrors.city && <p className="text-[11px] text-rose-300 mt-1">{formErrors.city}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-[10.5px] uppercase tracking-wider text-white/50 mb-1">
+                    Based City
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.basedCity}
+                    onChange={(e) => setFormData((p) => ({ ...p, basedCity: e.target.value }))}
+                    placeholder="e.g. Mumbai (where you're based)"
+                    className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                  />
                 </div>
 
                 <div>

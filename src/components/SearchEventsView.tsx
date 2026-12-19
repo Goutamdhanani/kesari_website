@@ -96,6 +96,7 @@ export const SearchEventsView: React.FC<SearchEventsViewProps> = ({
         displayName.toLowerCase().includes(q) ||
         a.genre.toLowerCase().includes(q) ||
         a.city.toLowerCase().includes(q) ||
+        (a.basedCity || '').toLowerCase().includes(q) ||
         (a.languages || []).some((l) => l.toLowerCase().includes(q)) ||
         (a.performanceFormats || []).some((f) => f.toLowerCase().includes(q));
       if (!matches) continue;

@@ -1452,6 +1452,7 @@ class DatabaseService {
       phone: String(data.phone || '').trim(),
       email: String(data.email || '').trim(),
       city: String(data.city || 'Bangalore').trim(),
+      basedCity: String(data.basedCity || '').trim().slice(0, 80),
       languages,
       performanceFormats,
       housePartyRate,
