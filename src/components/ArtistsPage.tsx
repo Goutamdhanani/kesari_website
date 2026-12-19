@@ -212,7 +212,6 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     phone: '',
     email: '',
     city: 'Bangalore',
-    customCity: '',
     languages: ['English', 'Hindi'] as string[],
     otherLanguage: '',
     performanceFormats: ['Open Mic', 'House Parties', 'Pubs & Restaurants', 'Stage Performances'] as string[],
@@ -318,7 +317,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       errs.email = 'Enter a valid email address.';
     }
-    const resolvedCity = formData.city === 'Other' ? formData.customCity.trim() : formData.city;
+    const resolvedCity = formData.city.trim();
     if (!resolvedCity) {
       errs.city = 'Enter your current city.';
     }
@@ -905,26 +904,13 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                   <label className="block text-[10.5px] uppercase tracking-wider text-white/50 mb-1">
                     Current City *
                   </label>
-                  <select
+                  <input
+                    type="text"
                     value={formData.city}
                     onChange={(e) => setFormData((p) => ({ ...p, city: e.target.value }))}
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#0D0E13] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
-                  >
-                    {CITIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                  {formData.city === 'Other' && (
-                    <input
-                      type="text"
-                      value={formData.customCity}
-                      onChange={(e) => setFormData((p) => ({ ...p, customCity: e.target.value }))}
-                      placeholder="Enter your current city"
-                      className="w-full h-10 px-3.5 mt-2 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
-                    />
-                  )}
+                    placeholder="e.g. Bangalore"
+                    className="w-full h-11 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-white focus:outline-none focus:border-white/35"
+                  />
                   {formErrors.city && <p className="text-[11px] text-rose-300 mt-1">{formErrors.city}</p>}
                 </div>
 
@@ -997,7 +983,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
               {/* Per-Format Pricing */}
               <div className="space-y-2">
                 <label className="block text-[10.5px] uppercase tracking-wider text-white/50">
-                  Performance Fee (₹ INR) *
+                  Performance Fee (₹ INR) — fill at least one *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
