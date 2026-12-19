@@ -899,17 +899,29 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           <img
                             src={artist.photoUrl}
                             alt={artist.name}
-                            className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              const next = e.currentTarget.nextElementSibling as HTMLElement | null;
+                              if (next) next.style.display = 'flex';
+                            }}
+                            className="w-12 h-12 rounded-xl object-cover object-top border border-white/10 shrink-0"
                           />
-                        ) : (
-                          <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-sm font-bold text-white shrink-0">
-                            {artist.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
+                        ) : null}
+                        <div
+                          className={`w-12 h-12 rounded-xl bg-white/10 items-center justify-center text-sm font-bold text-white shrink-0 ${
+                            artist.photoUrl ? 'hidden' : 'flex'
+                          }`}
+                        >
+                          {artist.name.slice(0, 2).toUpperCase()}
+                        </div>
                         <div className="min-w-0">
                           <h4 className="text-sm font-semibold text-white truncate">{artist.name}</h4>
                           <p className="text-xs text-white/60 truncate">
                             {artist.genre} · {artist.city}
+                            {(artist as StudioArtist & { basedCity?: string }).basedCity &&
+                            (artist as StudioArtist & { basedCity?: string }).basedCity !== artist.city
+                              ? ` (Based: ${(artist as StudioArtist & { basedCity?: string }).basedCity})`
+                              : ''}
                           </p>
                           <p className="text-[11px] text-white/45 truncate">
                             {artist.phone || 'No phone'} · {artist.email || 'No email'}
@@ -920,12 +932,33 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border shrink-0 ${
                           isApproved
                             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                            : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                            : artist.status === 'pending'
+                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
                         }`}
                       >
                         {artist.status || 'approved'}
                       </span>
                     </div>
+
+                    {((artist as any).languages?.length > 0 || (artist as any).performanceFormats?.length > 0) && (
+                      <div className="flex flex-wrap gap-1">
+                        {((artist as any).performanceFormats || []).map((f: string) => (
+                          <span key={f} className="px-2 py-0.5 rounded-full text-[10px] bg-white/8 text-white/80 border border-white/10">
+                            {f}
+                          </span>
+                        ))}
+                        {((artist as any).languages || []).map((l: string) => (
+                          <span key={l} className="px-2 py-0.5 rounded-full text-[10px] bg-white/4 text-white/60 border border-white/10">
+                            {l}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {artist.previousEvents && (
+                      <p className="text-[11px] text-white/60 line-clamp-2">{artist.previousEvents}</p>
+                    )}
 
                     <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
                       <span className="text-white/75 font-mono">

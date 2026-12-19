@@ -78,6 +78,7 @@ app.use(
 );
 // Mount raw body parser for Razorpay webhook BEFORE express.json() so HMAC verifies raw bytes
 app.use('/api/payments/razorpay/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
+app.use('/api/artists/register', express.json({ limit: '1mb' }));
 app.use(express.json({ limit: '256kb' }));
 
 // In-memory rate limiter factory

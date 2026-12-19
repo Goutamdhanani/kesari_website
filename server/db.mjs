@@ -1416,8 +1416,14 @@ class DatabaseService {
 
   async createArtist(data) {
     const rawPhoto = String(data.photoUrl || '').trim();
+    const isSafeRasterDataUrl =
+      /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(rawPhoto) &&
+      rawPhoto.length <= 450_000;
     const safePhoto =
-      !rawPhoto || isValidHttpUrl(rawPhoto) || (rawPhoto.startsWith('/') && !rawPhoto.startsWith('//'))
+      !rawPhoto ||
+      isValidHttpUrl(rawPhoto) ||
+      (rawPhoto.startsWith('/') && !rawPhoto.startsWith('//')) ||
+      isSafeRasterDataUrl
         ? rawPhoto
         : '';
     const rawVideo = String(data.videoUrl || '').trim();

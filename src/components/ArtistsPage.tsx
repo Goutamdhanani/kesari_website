@@ -37,6 +37,7 @@ export interface StudioArtist {
   regularEventRate?: number;
   stagePerformanceRate?: number;
   extraDetails?: string;
+  status?: 'pending' | 'approved' | 'rejected' | string;
   createdAt?: string;
 }
 
@@ -147,7 +148,7 @@ function getEmbedVideoUrl(url?: string): string | null {
       const m = url!.match(/youtu\.be\/([^?]+)/);
       if (m?.[1]) return `https://www.youtube.com/embed/${m[1]}?autoplay=1`;
     }
-  } catch {}
+  } catch { }
   return null;
 }
 
@@ -195,7 +196,6 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
   const [activeVideoArtist, setActiveVideoArtist] = useState<StudioArtist | null>(null);
   const [enquiryArtist, setEnquiryArtist] = useState<StudioArtist | null>(null);
   const [enquirySubmitted, setEnquirySubmitted] = useState(false);
-  const [enquirySubmitting, setEnquirySubmitting] = useState(false);
   const [enquiryData, setEnquiryData] = useState({
     name: '',
     phone: '',
@@ -279,17 +279,17 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 8 * 1024 * 1024) {
       setFormErrors((prev) => ({
         ...prev,
-        photo: 'Photo exceeds 5MB limit. Please choose a smaller image.',
+        photo: 'Photo exceeds 8MB limit. Please choose a smaller image.',
       }));
       return;
     }
-    if (!file.type.startsWith('image/')) {
+    if (!/^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.type)) {
       setFormErrors((prev) => ({
         ...prev,
-        photo: 'Please upload a valid JPEG, PNG, or WebP image.',
+        photo: 'Please upload a valid JPEG, PNG, WebP, or GIF image (no SVG).',
       }));
       return;
     }
@@ -298,12 +298,16 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
       const rawDataUrl = String(reader.result || '');
       const img = new Image();
       img.onload = () => {
-        const maxDim = 800;
+        const maxDim = 640;
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
-          const scale = Math.min(maxDim / width, maxDim / height);
-          width = Math.round(width * scale);
-          height = Math.round(height * scale);
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
         }
         const canvas = document.createElement('canvas');
         canvas.width = width;
@@ -315,7 +319,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.8);
+        const compressed = canvas.toDataURL('image/jpeg', 0.78);
         setPreviewUrl(compressed);
         setFormData((prev) => ({ ...prev, photoUrl: compressed }));
         setFormErrors((prev) => {
@@ -327,7 +331,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
       img.onerror = () => {
         setFormErrors((prev) => ({
           ...prev,
-          photo: 'Could not process image. Please choose another file.',
+          photo: 'Could not read that image file. Try another photo.',
         }));
       };
       img.src = rawDataUrl;
@@ -430,13 +434,15 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
         return;
       }
       const created: StudioArtist = data.artist;
-      onArtistAdded(created);
+      if (!created.status || created.status === 'approved') {
+        onArtistAdded(created);
+      }
       setSubmittedArtist(created);
       try {
         confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
-      } catch {}
+      } catch { }
     } catch {
-      setGeneralError('Unable to reach server. Please check your connection and try again.');
+      setGeneralError('Could not save your registration right now. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -456,34 +462,30 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
       return;
     }
     setEnquiryErrors({});
-    setEnquirySubmitting(true);
-    try {
-      const artistName = enquiryArtist ? getArtistDisplayName(enquiryArtist) : 'Studio Artist';
-      const res = await fetch('/api/enquiries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'artist',
-          title: `Artist Booking: ${artistName}`,
-          detail: `${enquiryData.eventType} · ${enquiryData.date}${enquiryData.venue ? ` · ${enquiryData.venue}` : ''}`,
-          customerName: enquiryData.name.trim(),
-          customerPhone: enquiryData.phone.replace(/\D/g, '').slice(-10),
-          customerEmail: enquiryData.email.trim(),
-          eventType: enquiryData.eventType,
-          message: `Artist: ${artistName} | Date: ${enquiryData.date} | Venue: ${enquiryData.venue || 'Bangalore'}`,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setEnquiryErrors({ form: data?.error || 'Could not submit enquiry. Please try again.' });
+    if (enquiryArtist) {
+      try {
+        const res = await fetch('/api/enquiries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'artist_booking',
+            title: `Book Artist: ${getArtistDisplayName(enquiryArtist)}`,
+            detail: `${enquiryData.eventType} · ${enquiryData.date} · ${enquiryData.venue || 'Bangalore'}`,
+            customerName: enquiryData.name.trim(),
+            customerPhone: enquiryData.phone.trim(),
+            customerEmail: enquiryData.email.trim(),
+          }),
+        });
+        if (!res.ok) {
+          setEnquiryErrors({ form: 'Could not save booking enquiry. Please try WhatsApp below.' });
+          return;
+        }
+      } catch {
+        setEnquiryErrors({ form: 'Network error. Please try WhatsApp below.' });
         return;
       }
-      setEnquirySubmitted(true);
-    } catch {
-      setEnquiryErrors({ form: 'Unable to reach server. Please try again.' });
-    } finally {
-      setEnquirySubmitting(false);
     }
+    setEnquirySubmitted(true);
   };
 
   const openWhatsAppBooking = () => {
@@ -575,11 +577,10 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setActiveFilter(cat.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
-                      active
-                        ? 'bg-white text-[#07070A] font-semibold'
-                        : 'bg-white/[0.05] text-white/65 hover:text-white border border-white/10'
-                    }`}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${active
+                      ? 'bg-white text-[#07070A] font-semibold'
+                      : 'bg-white/[0.05] text-white/65 hover:text-white border border-white/10'
+                      }`}
                   >
                     {cat.label}
                   </button>
@@ -591,11 +592,10 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                   key={fmt}
                   type="button"
                   onClick={() => setSelectedFormat((prev) => (prev === fmt ? 'All' : fmt))}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors ${
-                    selectedFormat === fmt
-                      ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48] font-semibold'
-                      : 'bg-white/[0.03] text-white/65 border-white/10 hover:text-white'
-                  }`}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors ${selectedFormat === fmt
+                    ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48] font-semibold'
+                    : 'bg-white/[0.03] text-white/65 border-white/10 hover:text-white'
+                    }`}
                 >
                   {fmt}
                 </button>
@@ -659,15 +659,20 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                             src={artist.photoUrl}
                             alt={displayName}
                             onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                              e.currentTarget.style.display = 'none';
+                              const next = e.currentTarget.nextElementSibling as HTMLElement | null;
+                              if (next) next.style.display = 'flex';
                             }}
-                            className="w-14 h-14 rounded-2xl object-cover border border-white/15 shrink-0"
+                            className="w-14 h-14 rounded-2xl object-cover object-top border border-white/15 shrink-0"
                           />
-                        ) : (
-                          <div className="w-14 h-14 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-base font-bold text-white shrink-0">
-                            {displayName.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
+                        ) : null}
+                        <div
+                          className={`w-14 h-14 rounded-2xl bg-white/[0.06] border border-white/10 items-center justify-center text-base font-bold text-white shrink-0 ${
+                            artist.photoUrl ? 'hidden' : 'flex'
+                          }`}
+                        >
+                          {displayName.slice(0, 2).toUpperCase()}
+                        </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <h3 className="text-base font-semibold text-white truncate">
@@ -788,16 +793,14 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                       )}
                       <button
                         type="button"
-                        disabled={isLocalDemo}
                         onClick={() => {
-                          if (isLocalDemo) return;
                           setEnquiryArtist(artist);
                           setEnquirySubmitted(false);
                           setEnquiryErrors({});
                         }}
-                        className="flex-1 h-9 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 disabled:bg-white/15 disabled:text-white/45 disabled:cursor-not-allowed transition-colors"
+                        className="flex-1 h-9 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 transition-colors"
                       >
-                        {isLocalDemo ? 'Demo Profile' : 'Book Artist'}
+                        Book Artist
                       </button>
                     </div>
                   </article>
@@ -817,10 +820,21 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                 <CheckCircle2 className="w-7 h-7" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">Artist Added to Roster!</h3>
+                <h3 className="text-xl font-bold text-white">
+                  {submittedArtist.status === 'pending'
+                    ? 'Application Submitted!'
+                    : 'Artist Added to Roster!'}
+                </h3>
                 <p className="text-xs text-white/60 mt-1">
-                  {submittedArtist.name} ({submittedArtist.genre}) is now live in the Kesari Artist Directory and Search.
+                  {submittedArtist.status === 'pending'
+                    ? `${submittedArtist.name} (${submittedArtist.genre}) is saved and pending review by Kesari Studio. Once approved, your profile will appear in the Artist Directory and Search.`
+                    : `${submittedArtist.name} (${submittedArtist.genre}) is now live in the Kesari Artist Directory and Search.`}
                 </p>
+                {submittedArtist.id && (
+                  <p className="text-[11px] text-white/45 font-mono mt-2">
+                    Ref ID: {submittedArtist.id}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -1026,11 +1040,10 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                               : [...p.performanceFormats, fmt],
                           }))
                         }
-                        className={`px-3 py-2.5 rounded-xl text-xs font-medium border text-left transition-colors ${
-                          selected
-                            ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48] font-semibold'
-                            : 'bg-white/[0.03] text-white/75 border-white/10 hover:border-white/30'
-                        }`}
+                        className={`px-3 py-2.5 rounded-xl text-xs font-medium border text-left transition-colors ${selected
+                          ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48] font-semibold'
+                          : 'bg-white/[0.03] text-white/75 border-white/10 hover:border-white/30'
+                          }`}
                       >
                         {fmt}
                       </button>
@@ -1080,11 +1093,10 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                               : [...p.languages, lang],
                           }))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                          selected
-                            ? 'bg-white text-[#07070A] border-white font-semibold'
-                            : 'bg-white/[0.03] text-white/70 border-white/10 hover:border-white/30'
-                        }`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${selected
+                          ? 'bg-white text-[#07070A] border-white font-semibold'
+                          : 'bg-white/[0.03] text-white/70 border-white/10 hover:border-white/30'
+                          }`}
                       >
                         {lang}
                       </button>
@@ -1345,14 +1357,12 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                   />
                 </div>
                 {enquiryErrors.date && <p className="text-[11px] text-rose-300">{enquiryErrors.date}</p>}
-                {enquiryErrors.form && <p className="text-[11px] text-rose-300">{enquiryErrors.form}</p>}
 
                 <button
                   type="submit"
-                  disabled={enquirySubmitting}
-                  className="w-full h-11 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 disabled:opacity-50 transition-colors"
+                  className="w-full h-11 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 transition-colors"
                 >
-                  {enquirySubmitting ? 'Submitting…' : 'Continue to WhatsApp Confirmation'}
+                  Continue to WhatsApp Confirmation
                 </button>
               </form>
             )}
