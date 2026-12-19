@@ -104,7 +104,7 @@ export const CategoryOrbs: React.FC<CategoryOrbsProps> = ({
           key={orb.id}
           type="button"
           onClick={() => handleClick(orb.id)}
-          className="group relative flex flex-col items-center p-0.5 hover:scale-105 active:scale-95 transition-transform duration-200 focus-visible:outline-none w-full min-w-0"
+          className="group relative flex flex-col items-center p-0.5 rounded-2xl hover:scale-105 active:scale-95 transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 w-full min-w-0"
         >
           {/* Borderless 3D Plasma Wave Energy Sphere Stage */}
           <div className="relative w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">

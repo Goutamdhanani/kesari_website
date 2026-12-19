@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Bookmark, MapPin, Play } from 'lucide-react';
+import { Bookmark, MapPin, Play, Ticket } from 'lucide-react';
 import {
   GradientTheme,
   StudioEvent,
@@ -318,18 +318,17 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                         <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectEvent(evt);
-                        }}
-                        disabled={!evt.isLive || remaining === 0}
-                        aria-label={`Open tickets for ${evt.title}`}
-                        className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md hover:bg-white text-white/90 hover:text-[#07070A] border border-white/20 flex items-center justify-center transition-all disabled:opacity-40"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                      </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectEvent(evt);
+                    }}
+                    aria-label={`View details for ${evt.title}`}
+                    className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md hover:bg-white text-white/90 hover:text-[#07070A] border border-white/20 flex items-center justify-center transition-all"
+                  >
+                    <Ticket className="w-3.5 h-3.5" />
+                  </button>
                     </div>
                   </div>
 
@@ -353,8 +352,12 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                     </div>
 
                     <div className="mt-3 flex items-center justify-end pt-2.5 border-t border-white/10 text-xs">
-                      <span className="text-[11px] font-medium text-[#D8FF48] tabular-nums">
-                        {evt.isLive ? 'View Details' : 'Paused'}
+                      <span
+                        className={`text-[11px] font-medium tabular-nums ${
+                          remaining === 0 ? 'text-rose-300' : evt.isLive ? 'text-[#D8FF48]' : 'text-white/55'
+                        }`}
+                      >
+                        {remaining === 0 ? 'Sold Out' : evt.isLive ? 'View Details' : 'Paused'}
                       </span>
                     </div>
                   </div>
@@ -399,8 +402,17 @@ export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.28, delay: Math.min(index * 0.03, 0.25) }}
                 whileTap={{ scale: 0.98 }}
+                role="button"
+                tabIndex={0}
                 onClick={() => (onBookUs ? onBookUs(item.title) : onViewAll())}
-                className={`cursor-pointer relative ${showAllExperiences
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (onBookUs) onBookUs(item.title);
+                    else onViewAll();
+                  }
+                }}
+                className={`cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${showAllExperiences
                   ? 'w-full h-[250px]'
                   : 'w-[235px] sm:w-[265px] h-[245px] sm:h-[268px] shrink-0 snap-start'
                   } rounded-[24px] sm:rounded-[28px] border transition-all overflow-hidden group ${hasBakedPosterText

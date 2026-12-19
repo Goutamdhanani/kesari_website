@@ -352,6 +352,7 @@ export default function App() {
   }, [activeTab, selectedEventId, analyticsTick]);
   const [activeServiceKind, setActiveServiceKind] = useState<ServiceKind | null>(null);
   const [organiseOpen, setOrganiseOpen] = useState<boolean>(false);
+  const [organiseInitialConcept, setOrganiseInitialConcept] = useState<string>('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showStudioMenu, setShowStudioMenu] = useState(false);
   const [activeStudioSubPage, setActiveStudioSubPage] = useState<string>(
@@ -1089,7 +1090,10 @@ export default function App() {
                         <CategoryOrbs
                           selectedCategory={selectedCategory}
                           onSelectCategory={setSelectedCategory}
-                          onOpenOrganise={() => setOrganiseOpen(true)}
+                          onOpenOrganise={() => {
+                            setOrganiseInitialConcept('');
+                            setOrganiseOpen(true);
+                          }}
                           onOpenAccessories={() => handleSelectTab('artists')}
                           onOpenArtist={() => handleSelectTab('extras')}
                           onOpenEvents={() => {
@@ -1156,7 +1160,10 @@ export default function App() {
                   onToggleSave={handleToggleSave}
                   onSelectEvent={handleOpenEvent}
                   onViewAll={() => handleSelectTab('schedule')}
-                  onBookUs={() => setOrganiseOpen(true)}
+                  onBookUs={(title) => {
+                    setOrganiseInitialConcept(title || '');
+                    setOrganiseOpen(true);
+                  }}
                 />
 
                 {/* Studio Services + Organise Your Event Bento */}
@@ -1164,7 +1171,10 @@ export default function App() {
                   <StudioServicesSection
                     bookingsCount={bookings.length}
                     onOpenService={(kind) => setActiveServiceKind(kind)}
-                    onPlanEvent={() => setOrganiseOpen(true)}
+                    onPlanEvent={() => {
+                      setOrganiseInitialConcept('');
+                      setOrganiseOpen(true);
+                    }}
                   />
                 </LazySection>
 
@@ -1371,7 +1381,11 @@ export default function App() {
         {/* Organise Your Event Modal */}
         {organiseOpen && (
           <OrganiseEventModal
-            onClose={() => setOrganiseOpen(false)}
+            initialConcept={organiseInitialConcept}
+            onClose={() => {
+              setOrganiseOpen(false);
+              setOrganiseInitialConcept('');
+            }}
             onSubmitInquiry={handleSubmitOrganiseInquiry}
           />
         )}

@@ -95,7 +95,9 @@ export const SearchEventsView: React.FC<SearchEventsViewProps> = ({
         a.name.toLowerCase().includes(q) ||
         displayName.toLowerCase().includes(q) ||
         a.genre.toLowerCase().includes(q) ||
-        a.city.toLowerCase().includes(q);
+        a.city.toLowerCase().includes(q) ||
+        (a.languages || []).some((l) => l.toLowerCase().includes(q)) ||
+        (a.performanceFormats || []).some((f) => f.toLowerCase().includes(q));
       if (!matches) continue;
       const k = a.name.toLowerCase();
       if (!seen.has(k)) {
@@ -160,8 +162,10 @@ export const SearchEventsView: React.FC<SearchEventsViewProps> = ({
     );
   }, [q]);
 
-  // Café Food & Beverages (live backend menu + fallback)
-  const activeCafeMenu = cafeMenu && cafeMenu.length > 0 ? cafeMenu : DEFAULT_CAFE_MENU;
+  // Café Food & Beverages (live backend menu + fallback, excluding hidden/disabled items)
+  const activeCafeMenu = (cafeMenu && cafeMenu.length > 0 ? cafeMenu : DEFAULT_CAFE_MENU).filter(
+    (item) => (item as MenuItem & { available?: boolean }).available !== false
+  );
   const matchingFood = useMemo(() => {
     if (!q) return activeCafeMenu;
     return activeCafeMenu.filter(

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -19,6 +19,7 @@ import { VENUE_PHOTOS } from './GallerySection';
 
 interface OrganiseEventModalProps {
   onClose: () => void;
+  initialConcept?: string;
   onSubmitInquiry: (params: {
     format: string;
     capacityRange: string;
@@ -91,12 +92,21 @@ const STUDIO_ROOMS = [
 
 export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
   onClose,
+  initialConcept = '',
   onSubmitInquiry,
 }) => {
   const [format, setFormat] = useState('Live Gig');
   const [capacityRange, setCapacityRange] = useState('Up to 120');
   const [venueRoom, setVenueRoom] = useState(STUDIO_ROOMS[0].id);
-  const [dateAndConcept, setDateAndConcept] = useState('');
+  const [dateAndConcept, setDateAndConcept] = useState(initialConcept);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<StudioBooking | null>(null);
   const [spacePhotoIndex, setSpacePhotoIndex] = useState(0);
@@ -158,6 +168,9 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
       aria-modal="true"
       aria-label="Organise Your Event"
       data-lenis-prevent
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
     >
       <motion.div

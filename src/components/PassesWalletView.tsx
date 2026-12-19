@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Bell, Calendar, CheckCircle2, QrCode, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Calendar, Check, CheckCircle2, Copy, QrCode, X } from 'lucide-react';
+import QRCode from 'qrcode';
 import { TicketPass, formatCurrencyINR } from '../utils/studioLogic';
 
 interface PassesWalletViewProps {
@@ -14,14 +15,69 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
   onExploreEvents,
 }) => {
   const [activeQrPass, setActiveQrPass] = useState<TicketPass | null>(null);
-  const [reminderArmed, setReminderArmed] = useState(false);
-  const [calendarBanner, setCalendarBanner] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const totalPasses = passes.length;
   const checkedInCount = passes.filter((p) => p.checkedIn).length;
   const sweepDeg = totalPasses > 0 ? Math.round((checkedInCount / totalPasses) * 270) : 45;
 
   const firstPending = passes.find((p) => !p.checkedIn) ?? passes[0] ?? null;
+
+  useEffect(() => {
+    if (!activeQrPass) {
+      setQrDataUrl('');
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(activeQrPass.passCode, {
+      width: 280,
+      margin: 2,
+      color: { dark: '#050507', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveQrPass(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [activeQrPass]);
+
+  const handleCopyCode = (code: string) => {
+    void navigator.clipboard?.writeText(code).catch(() => {});
+    setCopiedCode(true);
+    window.setTimeout(() => setCopiedCode(false), 1800);
+  };
+
+  const handleDownloadIcs = (pass: TicketPass) => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Kesari Studio//Ticket Pass//EN',
+      'BEGIN:VEVENT',
+      `UID:${pass.passCode}@thekesari.com`,
+      `SUMMARY:${pass.eventTitle.replace(/[\r\n,;]/g, ' ')}`,
+      `LOCATION:${pass.venue.replace(/[\r\n,;]/g, ' ')}`,
+      `DESCRIPTION:Pass Code: ${pass.passCode} | ${pass.quantity}x ${pass.tier}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kesari-${pass.passCode}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-6">
@@ -76,15 +132,9 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
           Present your pass code at the Kesari Studio gate (Koramangala) to complete check-in.
         </p>
 
-        {calendarBanner && (
-          <p className="mt-3 text-xs text-[#9CD3FF] font-medium">
-            {totalPasses} upcoming event schedule{totalPasses === 1 ? '' : 's'} synced to pass timeline.
-          </p>
-        )}
-
-        {reminderArmed && (
-          <p className="mt-2 text-xs text-[#D8FF48] font-medium">
-            Gate reminder armed 60 minutes before doors open.
+        {copiedCode && (
+          <p className="mt-3 text-xs text-[#D8FF48] font-medium">
+            Pass code copied to clipboard.
           </p>
         )}
 
@@ -92,14 +142,11 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
         <div className="mt-6 w-full max-w-sm flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setCalendarBanner((v) => !v)}
-            aria-label="Sync event schedule"
-            aria-pressed={calendarBanner}
-            className={`w-12 h-12 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
-              calendarBanner
-                ? 'bg-white/20 border-white/35 text-white'
-                : 'bg-white/[0.06] border-white/10 text-white/80 hover:bg-white/12'
-            }`}
+            disabled={!firstPending}
+            onClick={() => firstPending && handleDownloadIcs(firstPending)}
+            aria-label="Download calendar invite for next pass"
+            title="Download calendar invite"
+            className="w-12 h-12 rounded-full border bg-white/[0.06] border-white/10 text-white/80 hover:bg-white/12 disabled:opacity-40 flex items-center justify-center transition-colors shrink-0"
           >
             <Calendar className="w-4 h-4" />
           </button>
@@ -120,16 +167,17 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setReminderArmed((v) => !v)}
-            aria-label="Toggle gate reminder"
-            aria-pressed={reminderArmed}
-            className={`w-12 h-12 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
-              reminderArmed
+            disabled={!firstPending}
+            onClick={() => firstPending && handleCopyCode(firstPending.passCode)}
+            aria-label="Copy pass code"
+            title="Copy pass code"
+            className={`w-12 h-12 rounded-full border flex items-center justify-center transition-colors shrink-0 disabled:opacity-40 ${
+              copiedCode
                 ? 'bg-[#D8FF48]/20 border-[#D8FF48]/60 text-[#D8FF48]'
                 : 'bg-white/[0.06] border-white/10 text-white/80 hover:bg-white/12'
             }`}
           >
-            <Bell className="w-4 h-4" />
+            {copiedCode ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
           </button>
         </div>
       </section>
@@ -164,8 +212,14 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[11px] text-white/55">
-                      {pass.tier} · {pass.quantity} {pass.quantity === 1 ? 'Seat' : 'Seats'} ·{' '}
-                      {pass.dateLabel} · {pass.timeLabel}
+                      {[
+                        pass.tier,
+                        `${pass.quantity} ${pass.quantity === 1 ? 'Seat' : 'Seats'}`,
+                        pass.dateLabel,
+                        pass.timeLabel,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                     <h4 className="mt-1 text-[15px] font-semibold text-white truncate">
                       {pass.eventTitle}
@@ -231,6 +285,9 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`QR Pass for ${activeQrPass.eventTitle}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveQrPass(null);
+          }}
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4"
         >
           <div className="surface-cerulean w-full max-w-[360px] rounded-[34px] p-6 text-center relative">
@@ -251,33 +308,17 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
               {activeQrPass.venue} · {activeQrPass.dateLabel}
             </p>
 
-            {/* Deterministic Dot-Matrix QR Pattern */}
-            <div className="my-5 mx-auto w-44 h-44 rounded-3xl bg-white p-4 flex items-center justify-center">
-              <svg viewBox="0 0 90 90" className="w-full h-full" aria-hidden="true">
-                {Array.from({ length: 9 }).map((_, r) =>
-                  Array.from({ length: 9 }).map((__, c) => {
-                    const hash =
-                      (activeQrPass.passCode.charCodeAt((r + c) % activeQrPass.passCode.length) +
-                        r * 7 +
-                        c * 13) %
-                      3;
-                    const corner =
-                      (r < 2 && c < 2) || (r < 2 && c > 6) || (r > 6 && c < 2);
-                    if (!corner && hash === 0) return null;
-                    return (
-                      <rect
-                        key={`${r}-${c}`}
-                        x={c * 10 + 1}
-                        y={r * 10 + 1}
-                        width={8}
-                        height={8}
-                        rx={2}
-                        fill="#050507"
-                      />
-                    );
-                  })
-                )}
-              </svg>
+            {/* Real Scannable QR Code */}
+            <div className="my-5 mx-auto w-48 h-48 rounded-3xl bg-white p-3 flex items-center justify-center overflow-hidden">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`QR Code for ${activeQrPass.passCode}`}
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <QrCode className="w-16 h-16 text-black/25 animate-pulse" />
+              )}
             </div>
 
             <div className="font-dot text-2xl text-white">{activeQrPass.passCode}</div>

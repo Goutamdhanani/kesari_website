@@ -148,6 +148,10 @@ export const BentoMetricsRow: React.FC<BentoMetricsRowProps> = ({
             alt={currentGift.title}
             loading="lazy"
             decoding="async"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = '/assets/gifts/gift_02.jpg';
+            }}
             className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
           />
           {/* Smooth bottom fade into #0B0C10 */}

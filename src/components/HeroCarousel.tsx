@@ -122,7 +122,8 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 x: { type: 'spring', stiffness: 300, damping: 30 },
                 opacity: { duration: 0.28 },
               }}
-              className="relative w-full p-5 sm:p-7 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between"
+              onClick={() => onSelectEvent(activeEvent)}
+              className="relative w-full p-5 sm:p-7 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between cursor-pointer"
             >
               {/* Right-Weighted Event Photography Layer so left text stays on pure dark */}
               <img
@@ -186,7 +187,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 <p className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-white/75 uppercase tracking-wider">
                   <Calendar className="w-3.5 h-3.5 text-white/70 shrink-0" />
                   <span>
-                    {activeEvent.dateLabel} · {activeEvent.timeLabel}
+                    {[activeEvent.dateLabel, activeEvent.timeLabel].filter(Boolean).join(' · ')}
                   </span>
                 </p>
 
@@ -223,7 +224,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={handlePrev}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePrev();
+                      }}
                       aria-label="Previous featured event"
                       className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#121422]/85 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white/80 hover:text-white transition-all active:scale-95"
                     >
@@ -231,7 +235,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={handleNext}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleNext();
+                      }}
                       aria-label="Next featured event"
                       className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#121422]/85 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white/80 hover:text-white transition-all active:scale-95"
                     >
@@ -242,14 +249,16 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                   {/* Clean Solid White Ticket Action Button */}
                   <button
                     type="button"
-                    onClick={() => onSelectEvent(activeEvent)}
-                    disabled={!activeEvent.isLive || remaining === 0}
-                    className="h-9 sm:h-12 px-3 sm:px-7 rounded-full bg-white hover:bg-white/90 text-black font-semibold text-xs sm:text-[14px] shadow-[0_2px_14px_rgba(255,255,255,0.18)] transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectEvent(activeEvent);
+                    }}
+                    className="h-9 sm:h-12 px-3 sm:px-7 rounded-full bg-white hover:bg-white/90 text-black font-semibold text-xs sm:text-[14px] shadow-[0_2px_14px_rgba(255,255,255,0.18)] transition-all active:scale-95 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"
                   >
                     <Ticket className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-black rotate-[-15deg] stroke-[2.2]" />
                     <span>
                       {!activeEvent.isLive
-                        ? 'Paused'
+                        ? 'View Details'
                         : remaining === 0
                           ? 'Sold Out'
                           : 'Buy Ticket'}

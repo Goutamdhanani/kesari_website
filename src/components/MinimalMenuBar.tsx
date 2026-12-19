@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -89,6 +89,15 @@ export const MinimalMenuBar: React.FC<MinimalMenuBarProps> = ({
   const [activeDesktopSection, setActiveDesktopSection] = useState<MainSectionKey>('about');
   // Mobile accordion expanded section (defaults to 'about')
   const [expandedMobileSection, setExpandedMobileSection] = useState<MainSectionKey | null>('about');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const sectionOrder: MainSectionKey[] = ['about', 'connect', 'help'];
   const activeDesktopMeta = SECTION_META[activeDesktopSection];

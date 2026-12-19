@@ -224,6 +224,21 @@ export const EventExtrasPage: React.FC<EventExtrasPageProps> = ({
         </div>
 
         {/* Activities Grid */}
+        {filtered.length === 0 ? (
+          <div className="rounded-[24px] border border-white/10 bg-white/[0.02] p-8 text-center space-y-3">
+            <p className="text-sm font-medium text-white/80">No activities match &ldquo;{search}&rdquo;.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setCategory('All');
+              }}
+              className="h-9 px-4 rounded-full bg-white text-[#07070A] text-xs font-semibold hover:bg-white/90"
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map((item) => (
             <article
@@ -237,6 +252,10 @@ export const EventExtrasPage: React.FC<EventExtrasPageProps> = ({
                     alt={item.title}
                     loading="lazy"
                     decoding="async"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = '/assets/events/kesari_stage_inside.jpg';
+                    }}
                     className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                   />
                   <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 backdrop-blur-md text-white/90 border border-white/15">
@@ -264,6 +283,7 @@ export const EventExtrasPage: React.FC<EventExtrasPageProps> = ({
             </article>
           ))}
         </div>
+        )}
       </section>
     </div>
   );
