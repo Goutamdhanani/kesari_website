@@ -255,7 +255,13 @@ async function getCachedContentPayload() {
       dbService.getSettings(),
       dbService.getCafeMenu(),
     ]);
-    const { checkinWebhookUrl: _privateWebhook, ...publicSettings } = rawSettings || {};
+    const {
+      checkinWebhookUrl: _privateWebhook,
+      cafeDefault: _privateCafeDefault,
+      cafeDefaultUpdatedAt: _privateCafeDefaultUpdatedAt,
+      cafeProfiles: _privateCafeProfiles,
+      ...publicSettings
+    } = rawSettings || {};
     const lightEvents = (events || []).map(extractInlineEventImage);
     const payload = JSON.stringify({
       ok: true,
@@ -340,7 +346,7 @@ app.get('/api/content', async (req, res) => {
 // Public Cafe Menu
 app.get('/api/cafe-menu', async (req, res) => {
   try {
-    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+    res.set('Cache-Control', 'no-store');
     const items = await dbService.getCafeMenu();
     res.json({ ok: true, items, categories: MENU_CATEGORIES });
   } catch (err) {
@@ -1481,6 +1487,7 @@ app.post('/api/admin/logout', (req, res) => {
 // Admin Dashboard Data
 app.get('/api/admin/data', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store');
     const events = await dbService.getEvents();
     const artists = await dbService.getArtists();
     const orders = await dbService.getOrders();
@@ -1531,7 +1538,21 @@ app.delete('/api/admin/cafe-orders/:id', async (req, res) => {
   }
 });
 
-// Admin Cafe Menu CRUD
+// Admin Cafe Menu CRUD (uncached live DB state)
+app.get('/api/admin/cafe-menu', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const [items, defaultInfo] = await Promise.all([
+      dbService.getCafeMenu({ strict: true }),
+      dbService.getCafeDefaultInfo(),
+    ]);
+    res.json({ ok: true, items, defaultInfo, categories: MENU_CATEGORIES });
+  } catch (err) {
+    console.error('[GET /api/admin/cafe-menu]', err);
+    res.status(500).json({ ok: false, error: 'Failed to load café menu from database.' });
+  }
+});
+
 app.post('/api/admin/cafe-menu', async (req, res) => {
   try {
     const { name, price } = req.body || {};
@@ -1549,7 +1570,14 @@ app.post('/api/admin/cafe-menu', async (req, res) => {
 
 app.put('/api/admin/cafe-menu/:id', async (req, res) => {
   try {
-    const item = await dbService.saveCafeItem(req.body || {}, req.params.id);
+    const body = req.body || {};
+    if (
+      Object.prototype.hasOwnProperty.call(body, 'price') &&
+      (!Number.isFinite(Number(body.price)) || Number(body.price) <= 0)
+    ) {
+      return res.status(400).json({ ok: false, error: 'Price must be greater than ₹0.' });
+    }
+    const item = await dbService.saveCafeItem(body, req.params.id);
     invalidateContentCache();
     res.json({ ok: true, item });
   } catch (err) {
@@ -1571,9 +1599,9 @@ app.delete('/api/admin/cafe-menu/:id', async (req, res) => {
 
 app.post('/api/admin/cafe-menu/reset', async (req, res) => {
   try {
-    const items = await dbService.resetCafeMenu();
+    const result = await dbService.resetCafeMenu();
     invalidateContentCache();
-    res.json({ ok: true, items });
+    res.json({ ok: true, ...result });
   } catch (err) {
     console.error('[POST /api/admin/cafe-menu/reset]', err);
     res.status(500).json({ ok: false, error: 'Internal server error.' });
@@ -1583,6 +1611,7 @@ app.post('/api/admin/cafe-menu/reset', async (req, res) => {
 app.post('/api/admin/cafe-menu/set-default', async (req, res) => {
   try {
     const summary = await dbService.setCafeDefault();
+    invalidateContentCache();
     res.json({ ok: true, ...summary });
   } catch (err) {
     console.error('[POST /api/admin/cafe-menu/set-default]', err);
@@ -1592,6 +1621,7 @@ app.post('/api/admin/cafe-menu/set-default', async (req, res) => {
 
 app.get('/api/admin/cafe-menu/profiles', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store');
     const profiles = await dbService.getCafeProfiles();
     res.json({ ok: true, profiles });
   } catch (err) {

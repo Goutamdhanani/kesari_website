@@ -1373,22 +1373,29 @@ class DatabaseService {
   }
 
   async updateSettings(patch) {
+    await this.ensureReady();
     const { _id: _ignoreId, ...safePatch } = patch && typeof patch === 'object' ? patch : {};
-    const updated = {
-      ...(await this.getSettings()),
-      ...safePatch,
-      updatedAt: new Date().toISOString(),
-    };
+    const now = new Date().toISOString();
 
     if (this.isUsingMongo) {
       await this.mongoDb.collection('settings').updateOne(
         { _id: 'main' },
-        { $set: updated },
+        { $set: { ...safePatch, updatedAt: now } },
         { upsert: true }
       );
-      return updated;
+      const saved = await this.mongoDb.collection('settings').findOne({ _id: 'main' });
+      if (saved) {
+        const { _id, ...rest } = saved;
+        return rest;
+      }
+      return { ...safePatch, updatedAt: now };
     }
 
+    const updated = {
+      ...(await this.getSettings()),
+      ...safePatch,
+      updatedAt: now,
+    };
     this.localData.settings = updated;
     this.saveLocalFile();
     return updated;
@@ -1563,7 +1570,7 @@ class DatabaseService {
   }
 
   // --- CAFE MENU ---
-  async getCafeMenu() {
+  async getCafeMenu({ strict = false } = {}) {
     await this.ensureReady();
     if (this.isUsingMongo) {
       try {
@@ -1572,6 +1579,7 @@ class DatabaseService {
         return DEFAULT_CAFE_MENU;
       } catch (err) {
         console.warn('[DB] getCafeMenu Mongo fallback:', err.message);
+        if (strict) throw err;
       }
     }
     if (!Array.isArray(this.localData.cafeMenu) || this.localData.cafeMenu.length === 0) {
@@ -1582,23 +1590,60 @@ class DatabaseService {
   }
 
   async saveCafeItem(itemData, itemId) {
+    await this.ensureReady();
     const id = itemId || itemData.id || `cafe-${Date.now().toString(36)}`;
+    let existing = null;
+
+    if (itemId) {
+      if (this.isUsingMongo) {
+        const doc = await this.mongoDb.collection('cafe_menu').findOne({ id });
+        if (doc) {
+          const { _id, ...rest } = doc;
+          existing = rest;
+        }
+      } else {
+        const list = await this.getCafeMenu();
+        existing = list.find((i) => i.id === id) || null;
+      }
+    }
+
+    const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj || {}, key);
+    const hasBadgeKey = hasOwn(itemData, 'badge');
+    const cleanBadge = hasBadgeKey ? String(itemData.badge || '').trim() : existing?.badge;
+
     const item = {
       id,
-      name: String(itemData.name || '').trim(),
-      category: String(itemData.category || 'Mains').trim(),
-      categoryId: String(itemData.categoryId || 'mains').trim(),
-      price: Number(itemData.price) || 0,
-      ...(itemData.badge ? { badge: String(itemData.badge).trim() } : {}),
-      isVeg: itemData.isVeg !== false,
-      available: itemData.available !== false,
+      name: hasOwn(itemData, 'name') && String(itemData.name || '').trim()
+        ? String(itemData.name).trim()
+        : String(existing?.name || itemData.name || '').trim(),
+      category: hasOwn(itemData, 'category') && String(itemData.category || '').trim()
+        ? String(itemData.category).trim()
+        : String(existing?.category || 'Mains').trim(),
+      categoryId: hasOwn(itemData, 'categoryId') && String(itemData.categoryId || '').trim()
+        ? String(itemData.categoryId).trim()
+        : String(existing?.categoryId || 'mains').trim(),
+      price: hasOwn(itemData, 'price') && Number.isFinite(Number(itemData.price))
+        ? Number(itemData.price)
+        : Number(existing?.price ?? 0),
+      isVeg: hasOwn(itemData, 'isVeg') ? itemData.isVeg !== false : existing?.isVeg !== false,
+      available: hasOwn(itemData, 'available')
+        ? itemData.available !== false
+        : existing?.available !== false,
       updatedAt: new Date().toISOString(),
     };
 
+    if (cleanBadge) {
+      item.badge = cleanBadge;
+    }
+
     if (this.isUsingMongo) {
+      const updateOp = { $set: item };
+      if (hasBadgeKey && !cleanBadge) {
+        updateOp.$unset = { badge: '' };
+      }
       await this.mongoDb.collection('cafe_menu').updateOne(
         { id },
-        { $set: item },
+        updateOp,
         { upsert: true }
       );
       return item;
@@ -1607,7 +1652,11 @@ class DatabaseService {
     const list = await this.getCafeMenu();
     const idx = list.findIndex((i) => i.id === id);
     if (idx >= 0) {
-      list[idx] = { ...list[idx], ...item };
+      const nextItem = { ...list[idx], ...item };
+      if (hasBadgeKey && !cleanBadge) {
+        delete nextItem.badge;
+      }
+      list[idx] = nextItem;
     } else {
       list.unshift(item);
     }
@@ -1617,6 +1666,7 @@ class DatabaseService {
   }
 
   async deleteCafeItem(itemId) {
+    await this.ensureReady();
     if (this.isUsingMongo) {
       await this.mongoDb.collection('cafe_menu').deleteOne({ id: itemId });
       return true;
@@ -1633,19 +1683,26 @@ class DatabaseService {
       ...rest,
       available: rest.available !== false,
     }));
-    if (cleaned.length === 0) return this.getCafeMenu();
+    if (cleaned.length === 0) return { items: await this.getCafeMenu({ strict: true }), keptOffCount: 0 };
 
     // Never delete existing or extra-added menu items.
     // Only turn ON items that were ON in the snapshot; every other item
     // (including any extra items added later) stays in the menu and turns OFF.
-    const current = await this.getCafeMenu();
+    const current = await this.getCafeMenu({ strict: true });
     const onIds = new Set(cleaned.filter((i) => i.available !== false).map((i) => i.id));
+    const snapIds = new Set(cleaned.map((i) => i.id));
     const currentById = new Map(current.map((item) => [item.id, item]));
 
-    const merged = current.map(({ _id, ...rest }) => ({
-      ...rest,
-      available: onIds.has(rest.id),
-    }));
+    let keptOffCount = 0;
+    const merged = current.map(({ _id, ...rest }) => {
+      const isExtra = !snapIds.has(rest.id);
+      const nextAvailable = onIds.has(rest.id);
+      if (isExtra && !nextAvailable) keptOffCount += 1;
+      return {
+        ...rest,
+        available: nextAvailable,
+      };
+    });
 
     for (const snapItem of cleaned) {
       if (!currentById.has(snapItem.id)) {
@@ -1667,53 +1724,135 @@ class DatabaseService {
       if (ops.length > 0) {
         await this.mongoDb.collection('cafe_menu').bulkWrite(ops);
       }
-      return merged;
+      return { items: merged, keptOffCount };
     }
 
     this.localData.cafeMenu = merged;
     this.saveLocalFile();
-    return this.localData.cafeMenu;
+    return { items: this.localData.cafeMenu, keptOffCount };
+  }
+
+  resolveCafeDefaultSource(settings) {
+    if (Array.isArray(settings?.cafeDefault) && settings.cafeDefault.length > 0) {
+      return {
+        source: 'saved-default',
+        sourceName: 'Saved Default',
+        profileId: null,
+        updatedAt: settings.cafeDefaultUpdatedAt || null,
+        items: settings.cafeDefault,
+      };
+    }
+
+    const profiles = Array.isArray(settings?.cafeProfiles) ? settings.cafeProfiles : [];
+    const defaultProfile = profiles.find(
+      (p) =>
+        String(p?.name || '').trim().toLowerCase() === 'default' &&
+        Array.isArray(p?.items) &&
+        p.items.length > 0
+    );
+    if (defaultProfile) {
+      return {
+        source: 'profile-default',
+        sourceName: defaultProfile.name,
+        profileId: defaultProfile.id || null,
+        updatedAt: defaultProfile.updatedAt || null,
+        items: defaultProfile.items,
+      };
+    }
+
+    return {
+      source: 'builtin-default',
+      sourceName: 'Built-in Default',
+      profileId: null,
+      updatedAt: null,
+      items: DEFAULT_CAFE_MENU,
+    };
+  }
+
+  async getCafeDefaultInfo() {
+    const settings = await this.getSettings();
+    const resolved = this.resolveCafeDefaultSource(settings);
+    return {
+      source: resolved.source,
+      sourceName: resolved.sourceName,
+      profileId: resolved.profileId,
+      updatedAt: resolved.updatedAt,
+      count: resolved.items.length,
+      onCount: resolved.items.filter((i) => i.available !== false).length,
+    };
   }
 
   async setCafeDefault() {
-    const current = await this.getCafeMenu();
+    const current = await this.getCafeMenu({ strict: true });
     const snapshot = current.map(({ _id, ...rest }) => ({
       ...rest,
       available: rest.available !== false,
     }));
+    const updatedAt = new Date().toISOString();
     await this.updateSettings({
       cafeDefault: snapshot,
-      cafeDefaultUpdatedAt: new Date().toISOString(),
+      cafeDefaultUpdatedAt: updatedAt,
     });
+    const onCount = snapshot.filter((i) => i.available !== false).length;
     return {
       count: snapshot.length,
-      onCount: snapshot.filter((i) => i.available !== false).length,
+      onCount,
+      defaultInfo: {
+        source: 'saved-default',
+        sourceName: 'Saved Default',
+        profileId: null,
+        updatedAt,
+        count: snapshot.length,
+        onCount,
+      },
     };
   }
 
   async resetCafeMenu() {
     const settings = await this.getSettings();
-    const source =
-      Array.isArray(settings?.cafeDefault) && settings.cafeDefault.length > 0
-        ? settings.cafeDefault
-        : DEFAULT_CAFE_MENU;
-    return this.applyCafeSnapshot(source);
+    const resolved = this.resolveCafeDefaultSource(settings);
+    const { items, keptOffCount } = await this.applyCafeSnapshot(resolved.items);
+    const onCount = items.filter((i) => i.available !== false).length;
+    return {
+      items,
+      source: resolved.source,
+      sourceName: resolved.sourceName,
+      profileId: resolved.profileId,
+      onCount,
+      totalCount: items.length,
+      keptOffCount,
+      defaultInfo: {
+        source: resolved.source,
+        sourceName: resolved.sourceName,
+        profileId: resolved.profileId,
+        updatedAt: resolved.updatedAt,
+        count: resolved.items.length,
+        onCount: resolved.items.filter((i) => i.available !== false).length,
+      },
+    };
   }
 
-  async getCafeProfiles() {
+  toPublicCafeProfile(profile) {
+    if (!profile) return null;
+    const { items, ...meta } = profile;
+    return meta;
+  }
+
+  async getCafeProfiles({ includeItems = false } = {}) {
     const settings = await this.getSettings();
-    return Array.isArray(settings?.cafeProfiles) ? settings.cafeProfiles : [];
+    const profiles = Array.isArray(settings?.cafeProfiles) ? settings.cafeProfiles : [];
+    return includeItems ? profiles : profiles.map((p) => this.toPublicCafeProfile(p));
   }
 
   async saveCafeProfile(name) {
     const cleanName = String(name || '').trim();
     if (!cleanName) throw new Error('Profile name is required.');
-    const current = await this.getCafeMenu();
+    const current = await this.getCafeMenu({ strict: true });
     const snapshot = current.map(({ _id, ...rest }) => ({
       ...rest,
       available: rest.available !== false,
     }));
-    const profiles = await this.getCafeProfiles();
+    const profiles = await this.getCafeProfiles({ includeItems: true });
     const existingIdx = profiles.findIndex(
       (p) => String(p.name || '').toLowerCase() === cleanName.toLowerCase()
     );
@@ -1730,22 +1869,29 @@ class DatabaseService {
         ? profiles.map((p, i) => (i === existingIdx ? profile : p))
         : [profile, ...profiles];
     await this.updateSettings({ cafeProfiles: nextProfiles });
-    return { profile, profiles: nextProfiles };
+    return {
+      profile: this.toPublicCafeProfile(profile),
+      profiles: nextProfiles.map((p) => this.toPublicCafeProfile(p)),
+    };
   }
 
   async applyCafeProfile(profileId) {
-    const profiles = await this.getCafeProfiles();
+    const profiles = await this.getCafeProfiles({ includeItems: true });
     const target = profiles.find((p) => p.id === profileId);
     if (!target || !Array.isArray(target.items)) return null;
-    const items = await this.applyCafeSnapshot(target.items);
-    return { profile: target, items };
+    const { items, keptOffCount } = await this.applyCafeSnapshot(target.items);
+    return {
+      profile: this.toPublicCafeProfile(target),
+      items,
+      keptOffCount,
+    };
   }
 
   async deleteCafeProfile(profileId) {
-    const profiles = await this.getCafeProfiles();
+    const profiles = await this.getCafeProfiles({ includeItems: true });
     const nextProfiles = profiles.filter((p) => p.id !== profileId);
     await this.updateSettings({ cafeProfiles: nextProfiles });
-    return nextProfiles;
+    return nextProfiles.map((p) => this.toPublicCafeProfile(p));
   }
 
   async deleteArtist(artistId) {
