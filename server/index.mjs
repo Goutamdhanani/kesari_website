@@ -8,7 +8,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import Razorpay from 'razorpay';
-import { dbService, SERVICE_CATALOG, TIER_MULTIPLIERS, isValidHttpUrl } from './db.mjs';
+import { dbService, SERVICE_CATALOG, TIER_MULTIPLIERS, isValidHttpUrl, isGoogleDriveUrl } from './db.mjs';
 import { MENU_CATEGORIES } from './cafeMenuData.mjs';
 import {
   sendTicketConfirmationEmail,
@@ -1376,8 +1376,11 @@ app.post('/api/artists/register', publicPostRateLimiter, async (req, res) => {
     }
 
     const cleanVideo = String(videoUrl || '').trim();
-    if (!cleanVideo || !isValidHttpUrl(cleanVideo)) {
-      return res.status(400).json({ ok: false, error: 'A valid sample video URL (http/https) is required.' });
+    if (!cleanVideo || !isGoogleDriveUrl(cleanVideo)) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Only Google Drive links (https://drive.google.com/...) are allowed. Other format not allowed.',
+      });
     }
 
     const cleanChannel = String(channel || '').trim();

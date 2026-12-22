@@ -480,6 +480,21 @@ test('Security audit fixes (items 1-8)', async (t) => {
   });
   assert.equal(badArtistRate.status, 400);
 
+  const nonDriveArtist = await fetch(`${baseUrl}/api/artists/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Non Drive Artist',
+      phone: '9876543210',
+      email: 'artist@example.com',
+      city: 'Bangalore',
+      costPerEvent: 5000,
+      photoUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/',
+      videoUrl: 'https://youtube.com/watch?v=sample123',
+    }),
+  });
+  assert.equal(nonDriveArtist.status, 400);
+
   const okArtist = await fetch(`${baseUrl}/api/artists/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -489,14 +504,16 @@ test('Security audit fixes (items 1-8)', async (t) => {
       email: 'artist@example.com',
       city: 'Bangalore',
       costPerEvent: 5000,
+      singerWithGuitarist: true,
       photoUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/',
-      videoUrl: 'https://youtube.com/watch?v=sample123',
+      videoUrl: 'https://drive.google.com/file/d/1AbCDefGhIjKlMnOpQrStUvWxYz/view?usp=sharing',
       instagram: '@should_be_ignored',
     }),
   });
   assert.equal(okArtist.status, 201);
   const okArtistJson = await okArtist.json();
   assert.equal(okArtistJson.artist.displayName, 'Kesari Artist');
+  assert.equal(okArtistJson.artist.singerWithGuitarist, true);
   assert.equal('name' in okArtistJson.artist, false);
   assert.equal('instagram' in okArtistJson.artist, false);
   assert.equal('phone' in okArtistJson.artist, false);

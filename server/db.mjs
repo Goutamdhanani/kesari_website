@@ -288,6 +288,18 @@ export function isValidHttpUrl(value) {
   }
 }
 
+export function isGoogleDriveUrl(value) {
+  if (!value || typeof value !== 'string') return false;
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === 'drive.google.com' || host === 'drive.usercontent.google.com';
+  } catch {
+    return false;
+  }
+}
+
 export function generateServerCode(prefix, byteLen = 4) {
   return `${prefix}-${crypto.randomBytes(byteLen).toString('hex').toUpperCase()}`;
 }
@@ -1822,7 +1834,7 @@ class DatabaseService {
         ? rawPhoto
         : '';
     const rawVideo = String(data.videoUrl || '').trim();
-    const safeVideo = rawVideo && isValidHttpUrl(rawVideo) ? rawVideo : '';
+    const safeVideo = rawVideo && isGoogleDriveUrl(rawVideo) ? rawVideo : '';
     const rawChannel = String(data.channel || '').trim();
     const safeChannel = rawChannel && isValidHttpUrl(rawChannel) ? rawChannel : '';
     const rawInsta = String(data.instagram || '').trim();
