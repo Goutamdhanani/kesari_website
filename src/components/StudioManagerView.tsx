@@ -181,6 +181,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   const [artistSaveBusy, setArtistSaveBusy] = useState(false);
   const [artistSaveMsg, setArtistSaveMsg] = useState<string | null>(null);
   const [artistOverrides, setArtistOverrides] = useState<Record<string, any>>({});
+  const [copiedMetaUrl, setCopiedMetaUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!initialSettings) return;
@@ -648,8 +649,8 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
               </div>
             )}
 
-            {/* Mobile Horizontal Pill Nav */}
-            <div className="flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+            {/* Mobile Easy-Tap Tab Grid (no hidden horizontal scrolling) */}
+            <div className="grid grid-cols-3 sm:grid-cols-5 lg:hidden gap-2">
               {allNavItems.map(({ id, label, count, highlight, Icon }) => {
                 const isActive = activeTab === id;
                 return (
@@ -657,20 +658,20 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     key={id}
                     type="button"
                     onClick={() => setActiveTab(id)}
-                    className={`h-9 px-3.5 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 border ${
+                    className={`min-h-[54px] px-2 py-2 rounded-2xl text-[11px] font-semibold transition-colors flex flex-col items-center justify-center gap-1 border relative ${
                       isActive
                         ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
                         : highlight
                           ? 'bg-[#D8FF48]/12 text-[#D8FF48] border-[#D8FF48]/35'
-                          : 'bg-white/5 text-white/75 border-white/10 hover:text-white'
+                          : 'bg-white/[0.04] text-white/80 border-white/10 hover:text-white'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{label}</span>
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="leading-tight text-center truncate max-w-full">{label}</span>
                     {typeof count === 'number' && (
                       <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
-                          isActive ? 'bg-black/15 text-black' : 'bg-white/10 text-white/80'
+                        className={`absolute top-1.5 right-1.5 text-[9.5px] font-bold px-1.5 py-0.2 rounded-full tabular-nums ${
+                          isActive ? 'bg-black/20 text-black' : highlight ? 'bg-[#D8FF48] text-[#07070A]' : 'bg-white/15 text-white'
                         }`}
                       >
                         {count}
@@ -842,41 +843,41 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-xs text-white/55 tabular-nums">
-                      Base {formatCurrencyINR(evt.basePrice)}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-white/10">
+                    <span className="text-xs text-white/65 tabular-nums">
+                      Base price: <strong className="text-white">{formatCurrencyINR(evt.basePrice)}</strong>
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {onUpdateEvent && (
                         <button
                           type="button"
                           onClick={() => openEditEvent(evt)}
                           aria-label={`Edit event ${evt.title}`}
-                          className="h-9 px-3 rounded-full bg-white/10 hover:bg-[#D8FF48] text-white/85 hover:text-[#07070A] text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                          className="h-10 px-4 rounded-xl bg-white/10 hover:bg-[#D8FF48] text-white hover:text-[#07070A] text-xs font-semibold flex items-center gap-1.5 transition-colors flex-1 sm:flex-none justify-center"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           <span>Edit</span>
-                        </button>
-                      )}
-                      {onDeleteEvent && (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteEvent(evt.id)}
-                          aria-label={`Delete event ${evt.title}`}
-                          className="w-9 h-9 rounded-full bg-white/5 hover:bg-rose-500/20 text-white/60 hover:text-rose-300 flex items-center justify-center transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => onDoorSale(evt.id)}
                         disabled={evt.sold >= evt.capacity}
-                        className="min-h-[38px] px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center gap-1.5 disabled:opacity-40 transition-colors"
+                        className="h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 disabled:opacity-40 transition-colors flex-1 sm:flex-none justify-center"
                       >
                         <UserPlus className="w-3.5 h-3.5" />
-                        <span>+1 Door Sale</span>
+                        <span>+1 Sale</span>
                       </button>
+                      {onDeleteEvent && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteEvent(evt.id)}
+                          aria-label={`Delete event ${evt.title}`}
+                          className="w-10 h-10 rounded-xl bg-rose-500/12 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center transition-colors shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -1020,81 +1021,129 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     )}
 
                     {isEditing && artistDraft && (
-                      <div className="p-3 rounded-2xl bg-black/40 border border-white/10 space-y-2 text-xs">
-                        <div className="grid grid-cols-2 gap-2">
-                          <input
-                            type="text"
-                            placeholder="Name"
-                            value={artistDraft.name}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, name: e.target.value })}
-                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Genre"
-                            value={artistDraft.genre}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, genre: e.target.value })}
-                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Current City"
-                            value={artistDraft.city}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, city: e.target.value })}
-                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Based City"
-                            value={artistDraft.basedCity}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, basedCity: e.target.value })}
-                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
-                          />
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="Min Fee ₹"
-                            value={artistDraft.costPerEvent}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, costPerEvent: Number(e.target.value) || 0 })}
-                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white font-mono"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Sample Video URL"
-                            value={artistDraft.videoUrl}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, videoUrl: e.target.value })}
-                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Portfolio / Channel URL"
-                            value={artistDraft.channel}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, channel: e.target.value })}
-                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Instagram (private)"
-                            value={artistDraft.instagram}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, instagram: e.target.value })}
-                            className="h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-white"
+                      <div className="p-4 rounded-2xl bg-black/45 border border-white/15 space-y-3">
+                        <p className="text-xs font-bold text-[#D8FF48] uppercase tracking-wider">
+                          Edit Artist Details
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-white/75 mb-1">
+                              Real / Stage Name (Private)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="Artist name"
+                              value={artistDraft.name}
+                              onChange={(e) => setArtistDraft({ ...artistDraft, name: e.target.value })}
+                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-white/75 mb-1">
+                              Genre / Category
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Singer / Vocalist"
+                              value={artistDraft.genre}
+                              onChange={(e) => setArtistDraft({ ...artistDraft, genre: e.target.value })}
+                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-white/75 mb-1">
+                              Current City
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Bangalore"
+                              value={artistDraft.city}
+                              onChange={(e) => setArtistDraft({ ...artistDraft, city: e.target.value })}
+                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-white/75 mb-1">
+                              Based City
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Mumbai"
+                              value={artistDraft.basedCity}
+                              onChange={(e) => setArtistDraft({ ...artistDraft, basedCity: e.target.value })}
+                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-white/75 mb-1">
+                              Minimum Fee (₹ INR)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="e.g. 8000"
+                              value={artistDraft.costPerEvent}
+                              onChange={(e) => setArtistDraft({ ...artistDraft, costPerEvent: Number(e.target.value) || 0 })}
+                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-white/75 mb-1">
+                              Sample Video Link (Public)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="https://youtube.com/..."
+                              value={artistDraft.videoUrl}
+                              onChange={(e) => setArtistDraft({ ...artistDraft, videoUrl: e.target.value })}
+                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-white/75 mb-1">
+                              Portfolio / Channel (Admin Only)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="https://..."
+                              value={artistDraft.channel}
+                              onChange={(e) => setArtistDraft({ ...artistDraft, channel: e.target.value })}
+                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-white/75 mb-1">
+                              Instagram Handle (Admin Only)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="@handle"
+                              value={artistDraft.instagram}
+                              onChange={(e) => setArtistDraft({ ...artistDraft, instagram: e.target.value })}
+                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-white/75 mb-1">
+                            Past Shows &amp; Bio
+                          </label>
+                          <textarea
+                            rows={3}
+                            placeholder="Write short bio and past performances"
+                            value={artistDraft.previousEvents}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, previousEvents: e.target.value })}
+                            className="w-full p-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
                           />
                         </div>
-                        <textarea
-                          rows={2}
-                          placeholder="Past shows & bio"
-                          value={artistDraft.previousEvents}
-                          onChange={(e) => setArtistDraft({ ...artistDraft, previousEvents: e.target.value })}
-                          className="w-full p-2 rounded-lg bg-black/50 border border-white/15 text-white"
-                        />
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-1">
                           <button
                             type="button"
                             onClick={() => {
                               setEditingArtistId(null);
                               setArtistDraft(null);
                             }}
-                            className="px-3 py-1 rounded-full bg-white/10 text-white/80 text-[11px]"
+                            className="h-11 px-5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
                           >
                             Cancel
                           </button>
@@ -1129,7 +1178,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                                 setArtistSaveBusy(false);
                               }
                             }}
-                            className="px-3 py-1 rounded-full bg-[#D8FF48] text-[#07070A] font-bold text-[11px] disabled:opacity-50"
+                            className="h-11 px-5 rounded-xl bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] font-bold text-xs disabled:opacity-50"
                           >
                             {artistSaveBusy ? 'Saving...' : 'Save Changes'}
                           </button>
@@ -1137,11 +1186,11 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
-                      <span className="text-white/75 font-mono">
-                        Fee: {formatCurrencyINR(artist.costPerEvent || 0)}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-white/10">
+                      <span className="text-xs text-white/75 font-mono">
+                        Min Fee: <strong className="text-white">{formatCurrencyINR(artist.costPerEvent || 0)}</strong>
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
                           onClick={() => {
@@ -1159,7 +1208,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                               achievements: artist.achievements || '',
                             });
                           }}
-                          className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium"
+                          className="h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex-1 sm:flex-none"
                         >
                           Edit
                         </button>
@@ -1167,7 +1216,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onReviewArtist(artist.id, 'approved')}
-                            className="px-3 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-[11px] font-semibold"
+                            className="h-10 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-xs font-semibold flex-1 sm:flex-none"
                           >
                             Approve
                           </button>
@@ -1176,7 +1225,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onReviewArtist(artist.id, 'rejected')}
-                            className="px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-[11px] font-semibold"
+                            className="h-10 px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-xs font-semibold flex-1 sm:flex-none"
                           >
                             Hide
                           </button>
@@ -1186,9 +1235,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                             type="button"
                             onClick={() => onDeleteArtist(artist.id)}
                             aria-label={`Delete ${artist.name}`}
-                            className="w-7 h-7 rounded-full bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 flex items-center justify-center"
+                            className="w-10 h-10 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 flex items-center justify-center shrink-0"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         )}
                       </div>
@@ -1843,112 +1892,116 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. AMOUR – Yash Raj Films Live Tribute"
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">Artist or Host</label>
+                  <label className="text-xs font-medium text-white/80 block mb-1">Artist or Host</label>
                   <input
                     type="text"
                     value={artistOrHost}
                     onChange={(e) => setArtistOrHost(e.target.value)}
                     placeholder="e.g. Amour String Ensemble"
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">Badge Tag</label>
+                  <label className="text-xs font-medium text-white/80 block mb-1">Badge Tag (Optional)</label>
                   <input
                     type="text"
                     value={badge}
                     onChange={(e) => setBadge(e.target.value)}
-                    placeholder="e.g. 🎻 Yash Raj Tribute"
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    placeholder="e.g. Live Music"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">Venue Room</label>
+                  <label className="text-xs font-medium text-white/80 block mb-1">Venue / Hall *</label>
                   <input
                     type="text"
                     required
                     value={venue}
                     onChange={(e) => setVenue(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    placeholder="e.g. Grove Hall, Kesari Studio"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">City</label>
+                  <label className="text-xs font-medium text-white/80 block mb-1">City *</label>
                   <input
                     type="text"
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    placeholder="e.g. Bangalore"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">Date Label *</label>
+                  <label className="text-xs font-medium text-white/80 block mb-1">Date (shown on card) *</label>
                   <input
                     type="text"
                     required
                     value={dateLabel}
                     onChange={(e) => setDateLabel(e.target.value)}
-                    placeholder="e.g. Sun 1 Nov"
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    placeholder="e.g. Sun 20 Dec"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">Time Label *</label>
+                  <label className="text-xs font-medium text-white/80 block mb-1">Start Time *</label>
                   <input
                     type="text"
                     required
                     value={timeLabel}
                     onChange={(e) => setTimeLabel(e.target.value)}
-                    placeholder="e.g. 18:00"
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    placeholder="e.g. 17:00 or 5:00 PM"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">Base Price (₹) *</label>
+                  <label className="text-xs font-medium text-white/80 block mb-1">Base Ticket Price (₹) *</label>
                   <input
                     type="number"
                     required
                     min={0}
                     value={basePrice}
                     onChange={(e) => setBasePrice(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    placeholder="e.g. 349"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm font-mono focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">Guest Capacity *</label>
+                  <label className="text-xs font-medium text-white/80 block mb-1">Total Seats / Capacity *</label>
                   <input
                     type="number"
                     required
                     min={10}
                     value={capacity}
                     onChange={(e) => setCapacity(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    placeholder="e.g. 100"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm font-mono focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="text-xs text-white/70 block mb-1">
-                    Event Image URL (CloudFront, Unsplash, or local /assets/)
+                  <label className="text-xs font-medium text-white/80 block mb-1">
+                    Poster Image URL
                   </label>
                   <input
                     type="text"
                     value={imageUrl}
                     onChange={(e) => setImageUrl(e.target.value)}
                     placeholder="https://... or /assets/events/ev_rock.jpg"
-                    className="w-full h-10 px-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                   />
                 </div>
 
@@ -2043,7 +2096,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           })),
                         ]);
                       }}
-                      className="h-7 px-2.5 rounded-full bg-[#D8FF48]/15 hover:bg-[#D8FF48]/25 border border-[#D8FF48]/35 text-[10.5px] font-semibold text-[#D8FF48]"
+                      className="h-10 px-3.5 rounded-xl bg-[#D8FF48]/15 hover:bg-[#D8FF48]/25 border border-[#D8FF48]/35 text-xs font-semibold text-[#D8FF48]"
                     >
                       +4 Slots
                     </button>
@@ -2060,80 +2113,105 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           },
                         ])
                       }
-                      className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1"
+                      className="h-10 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                     >
-                      <Plus className="w-3 h-3" />
+                      <Plus className="w-3.5 h-3.5" />
                       <span>Add Slot</span>
                     </button>
                   </div>
                 </div>
                 {shows.map((s, idx) => (
-                  <div key={s.id} className="grid grid-cols-[1fr_92px_92px_28px] gap-1.5 items-center">
-                    <input
-                      type="text"
-                      placeholder="Date (e.g. Sun 21 Dec)"
-                      value={s.dateLabel}
-                      onChange={(e) =>
-                        setShows((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, dateLabel: e.target.value } : row)),
-                        )
-                      }
-                      className="h-8 px-2.5 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Start 19:00"
-                      value={s.timeLabel}
-                      onChange={(e) =>
-                        setShows((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, timeLabel: e.target.value } : row)),
-                        )
-                      }
-                      className="h-8 px-2 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
-                    />
-                    <input
-                      type="text"
-                      placeholder="End 22:00"
-                      value={s.endTime || ''}
-                      onChange={(e) =>
-                        setShows((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, endTime: e.target.value } : row)),
-                        )
-                      }
-                      className="h-8 px-2 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShows((prev) => prev.filter((_, i) => i !== idx))}
-                      aria-label="Remove show"
-                      className="h-8 w-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                  <div
+                    key={s.id}
+                    className="rounded-xl bg-black/45 border border-white/10 p-3 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-white/80">
+                        Show #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShows((prev) => prev.filter((_, i) => i !== idx))}
+                        className="h-8 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-medium inline-flex items-center gap-1"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-white/65 mb-1">
+                          Show Date
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Sun 21 Dec"
+                          value={s.dateLabel}
+                          onChange={(e) =>
+                            setShows((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, dateLabel: e.target.value } : row)),
+                            )
+                          }
+                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-white/65 mb-1">
+                          Start Time
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 19:00"
+                          value={s.timeLabel}
+                          onChange={(e) =>
+                            setShows((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, timeLabel: e.target.value } : row)),
+                            )
+                          }
+                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-white/65 mb-1">
+                          End Time (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 22:00"
+                          value={s.endTime || ''}
+                          onChange={(e) =>
+                            setShows((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, endTime: e.target.value } : row)),
+                            )
+                          }
+                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                        />
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
 
               {/* Optional Multiple Ticket Tiers Builder */}
-              <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
-                    <p className="text-xs font-semibold text-white">
-                      Multiple Ticket Tiers (Optional)
+                    <p className="text-sm font-semibold text-white">
+                      Ticket Tiers (Optional)
                     </p>
-                    <p className="text-[10.5px] text-white/45">
-                      Custom ticket types (e.g. Solo, Duo, Squad).
+                    <p className="text-xs text-white/55">
+                      Add bundles like Solo (1 seat), Duo (2 seats), Squad (4 seats).
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-white/75 cursor-pointer">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-white/80 cursor-pointer h-10 px-3 rounded-xl bg-white/5 border border-white/10">
                       <input
                         type="checkbox"
                         checked={allInPricing}
                         onChange={(e) => setAllInPricing(e.target.checked)}
-                        className="accent-[#D8FF48]"
+                        className="accent-[#D8FF48] w-4 h-4"
                       />
-                      <span>All-in (0% fee)</span>
+                      <span>All-in (no extra fee)</span>
                     </label>
                     <button
                       type="button"
@@ -2143,147 +2221,172 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           { id: `tier-${Date.now()}`, name: '', price: Number(basePrice) || 499, seatsPerUnit: 1, allIn: allInPricing, perks: '' },
                         ])
                       }
-                      className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1"
+                      className="h-10 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                     >
-                      <Plus className="w-3 h-3" />
+                      <Plus className="w-3.5 h-3.5" />
                       <span>Add Tier</span>
                     </button>
                   </div>
                 </div>
                 {tiers.map((t, idx) => (
-                  <div key={t.id} className="grid grid-cols-[1fr_76px_54px_1fr_28px] gap-1.5 items-center">
-                    <input
-                      type="text"
-                      placeholder="Tier (e.g. Duo)"
-                      value={t.name}
-                      onChange={(e) =>
-                        setTiers((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)),
-                        )
-                      }
-                      className="h-8 px-2.5 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="₹"
-                      value={t.price}
-                      onChange={(e) =>
-                        setTiers((prev) =>
-                          prev.map((row, i) =>
-                            i === idx ? { ...row, price: Number(e.target.value) || 0 } : row,
-                          ),
-                        )
-                      }
-                      className="h-8 px-2 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      max="20"
-                      title="Seats reserved per pass"
-                      placeholder="Seats"
-                      value={t.seatsPerUnit ?? 1}
-                      onChange={(e) =>
-                        setTiers((prev) =>
-                          prev.map((row, i) =>
-                            i === idx ? { ...row, seatsPerUnit: Math.max(1, Number(e.target.value) || 1) } : row,
-                          ),
-                        )
-                      }
-                      className="h-8 px-2 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Perks (optional)"
-                      value={t.perks || ''}
-                      onChange={(e) =>
-                        setTiers((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, perks: e.target.value } : row)),
-                        )
-                      }
-                      className="h-8 px-2.5 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
-                      aria-label="Remove tier"
-                      className="h-8 w-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                  <div
+                    key={t.id}
+                    className="rounded-xl bg-black/45 border border-white/10 p-3 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-white/80">
+                        Tier #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
+                        className="h-8 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-medium inline-flex items-center gap-1"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-white/65 mb-1">
+                          Tier Name
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Duo Pass (For Two)"
+                          value={t.name}
+                          onChange={(e) =>
+                            setTiers((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)),
+                            )
+                          }
+                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-medium text-white/65 mb-1">
+                            Price (₹ INR)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            placeholder="599"
+                            value={t.price}
+                            onChange={(e) =>
+                              setTiers((prev) =>
+                                prev.map((row, i) =>
+                                  i === idx ? { ...row, price: Number(e.target.value) || 0 } : row,
+                                ),
+                              )
+                            }
+                            className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-white/65 mb-1">
+                            Seats Included
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="20"
+                            placeholder="1"
+                            value={t.seatsPerUnit ?? 1}
+                            onChange={(e) =>
+                              setTiers((prev) =>
+                                prev.map((row, i) =>
+                                  i === idx ? { ...row, seatsPerUnit: Math.max(1, Number(e.target.value) || 1) } : row,
+                                ),
+                              )
+                            }
+                            className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                          />
+                        </div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-medium text-white/65 mb-1">
+                          Short Description / Perks (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 2 entries · Best value · All-in"
+                          value={t.perks || ''}
+                          onChange={(e) =>
+                            setTiers((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, perks: e.target.value } : row)),
+                            )
+                          }
+                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                        />
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
 
               {/* Meta Ads & Conversion Tracking (enabled by default for all future events) */}
-              <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-white">
-                      Meta Conversion Tracking (Pixel + CAPI)
+                    <p className="text-sm font-semibold text-white">
+                      Meta Conversion Tracking
                     </p>
-                    <p className="text-[10.5px] text-white/45">
-                      Tracks PageView, ViewContent, InitiateCheckout &amp; deduplicated Purchase.
+                    <p className="text-xs text-white/55">
+                      Tracks Pixel &amp; Conversions API purchases automatically.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-white cursor-pointer shrink-0 h-10 px-3 rounded-xl bg-white/5 border border-white/10">
                     <input
                       type="checkbox"
                       checked={metaTrackingEnabled}
                       onChange={(e) => setMetaTrackingEnabled(e.target.checked)}
-                      className="accent-[#D8FF48]"
+                      className="accent-[#D8FF48] w-4 h-4"
                     />
-                    <span>{metaTrackingEnabled ? 'Enabled' : 'Disabled'}</span>
+                    <span>{metaTrackingEnabled ? 'On' : 'Off'}</span>
                   </label>
                 </div>
                 {metaTrackingEnabled && (
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      placeholder="Optional utm_campaign slug (e.g. show_bengaluru_20261225)"
-                      value={metaCampaign}
-                      onChange={(e) => setMetaCampaign(e.target.value)}
-                      className="w-full h-8 px-2.5 rounded-lg bg-black/45 border border-white/15 text-[11px] text-white font-mono"
-                    />
+                  <div className="space-y-2.5">
+                    <div>
+                      <label className="block text-[11px] font-medium text-white/65 mb-1">
+                        Campaign Name (Optional, for Meta Ads URLs)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. maa_da_laadla_bengaluru_20261220"
+                        value={metaCampaign}
+                        onChange={(e) => setMetaCampaign(e.target.value)}
+                        className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                      />
+                    </div>
                     {editingEventId && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const slug =
-                              metaCampaign.trim() ||
-                              title
-                                .toLowerCase()
-                                .replace(/[^a-z0-9]+/g, '_')
-                                .replace(/^_|_$/g, '')
-                                .slice(0, 48) ||
-                              editingEventId;
-                            const url = `https://thekesari.com/event/${editingEventId}?utm_source=meta&utm_medium=paid_social&utm_campaign=${encodeURIComponent(slug)}&utm_content=crimson_stage`;
-                            void navigator.clipboard?.writeText(url);
-                          }}
-                          className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-white"
-                        >
-                          Copy Meta Ad URL (crimson_stage)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const slug =
-                              metaCampaign.trim() ||
-                              title
-                                .toLowerCase()
-                                .replace(/[^a-z0-9]+/g, '_')
-                                .replace(/^_|_$/g, '')
-                                .slice(0, 48) ||
-                              editingEventId;
-                            const url = `https://thekesari.com/event/${editingEventId}?utm_source=meta&utm_medium=paid_social&utm_campaign=${encodeURIComponent(slug)}&utm_content=ivory_editorial`;
-                            void navigator.clipboard?.writeText(url);
-                          }}
-                          className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-white"
-                        >
-                          Copy Meta Ad URL (ivory_editorial)
-                        </button>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        {(['crimson_stage', 'ivory_editorial'] as const).map((variantKey) => (
+                          <button
+                            key={variantKey}
+                            type="button"
+                            onClick={() => {
+                              const slug =
+                                metaCampaign.trim() ||
+                                title
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9]+/g, '_')
+                                  .replace(/^_|_$/g, '')
+                                  .slice(0, 48) ||
+                                editingEventId;
+                              const url = `https://thekesari.com/event/${editingEventId}?utm_source=meta&utm_medium=paid_social&utm_campaign=${encodeURIComponent(slug)}&utm_content=${variantKey}`;
+                              void navigator.clipboard?.writeText(url);
+                              setCopiedMetaUrl(variantKey);
+                              window.setTimeout(() => setCopiedMetaUrl(null), 1800);
+                            }}
+                            className="h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex-1"
+                          >
+                            {copiedMetaUrl === variantKey
+                              ? `Copied ${variantKey}!`
+                              : `Copy Ad URL (${variantKey})`}
+                          </button>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -2315,7 +2418,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full h-11 rounded-full bg-[#D8FF48] text-[#07070A] font-bold text-xs hover:bg-[#C8EE38] transition-colors"
+                className="w-full h-12 rounded-2xl bg-[#D8FF48] text-[#07070A] font-bold text-sm hover:bg-[#C8EE38] transition-colors"
               >
                 {editingEventId ? 'Save Event Changes' : 'Publish Live Drop'}
               </button>
