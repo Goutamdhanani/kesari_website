@@ -1842,6 +1842,27 @@ app.post('/api/admin/bookings/clear', async (req, res) => {
   }
 });
 
+// Admin Notification Read State
+app.post('/api/admin/enquiries/mark-read', async (req, res) => {
+  try {
+    const result = await dbService.markNotificationsRead('inquiries', req.body?.id);
+    return res.json(result);
+  } catch (err) {
+    console.error('[POST /api/admin/enquiries/mark-read]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/orders/mark-read', async (req, res) => {
+  try {
+    const result = await dbService.markNotificationsRead('orders', req.body?.id);
+    return res.json(result);
+  } catch (err) {
+    console.error('[POST /api/admin/orders/mark-read]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
 // Admin Update Settings
 app.put('/api/admin/settings', async (req, res) => {
   try {

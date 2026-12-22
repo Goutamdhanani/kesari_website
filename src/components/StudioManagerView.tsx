@@ -78,6 +78,7 @@ interface StudioManagerViewProps {
     bookingCode?: string;
     status?: string;
     expiresAt?: string;
+    adminRead?: boolean;
     createdAt?: string;
   }>;
   initialSettings?: Record<string, any>;
@@ -100,6 +101,8 @@ interface StudioManagerViewProps {
   onClearEnquiries?: (scope: 'expired' | 'all') => void | Promise<void>;
   onDeleteBooking?: (bookingId: string) => void | Promise<void>;
   onClearBookings?: (scope: 'expired' | 'all') => void | Promise<void>;
+  onMarkInquiriesRead?: (itemId?: string) => void | Promise<void>;
+  onMarkOrdersRead?: (itemId?: string) => void | Promise<void>;
   onReviewArtist?: (artistId: string, status: 'approved' | 'rejected') => void;
   onDeleteArtist?: (artistId: string) => void;
 }
@@ -135,6 +138,8 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   onClearEnquiries,
   onDeleteBooking,
   onClearBookings,
+  onMarkInquiriesRead,
+  onMarkOrdersRead,
   onReviewArtist,
   onDeleteArtist,
 }) => {
@@ -556,15 +561,30 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
 
       {/* Main Restructured Admin Shell: Grouped Sidebar (Desktop) + Scrollable Pills (Mobile) */}
       {(() => {
+        const navNowMs = Date.now();
         const activeFoodCount = cafeOrders.filter(
           (o) => o.paymentStatus === 'paid' && ['active', 'preparing', 'ready'].includes(o.status),
         ).length;
-        const totalInquiriesCount = bookings.length + enquiries.length;
-        const corporateCallbacks = enquiries.filter(
+        const activeEnquiriesList = enquiries.filter((eq) => !isRecordExpired(eq, events, navNowMs));
+        const activeBookingsList = bookings.filter((b) => !isRecordExpired(b as any, events, navNowMs));
+        const unreadInquiriesList = activeEnquiriesList.filter((eq) => !eq.adminRead);
+        const unreadBookingsList = activeBookingsList.filter((b) => !b.adminRead);
+        const unreadInquiriesCount = unreadInquiriesList.length + unreadBookingsList.length;
+        const totalInquiriesCount = activeEnquiriesList.length + activeBookingsList.length;
+
+        const activePassesList = passes.filter((p) => !isPassExpired(p, events, navNowMs));
+        const unreadOrdersCount = activePassesList.filter(
+          (p) => !p.adminRead && !['rejected', 'abandoned'].includes(String(p.status || '')),
+        ).length;
+
+        const pendingArtistsCount = artists.filter((a) => a.status === 'pending').length;
+
+        const corporateCallbacks = activeEnquiriesList.filter(
           (eq) => eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || '')),
         );
         const latestCallback = corporateCallbacks[0];
         const latestCallbackPhone = latestCallback?.customerPhone || latestCallback?.phone || '';
+        const latestNewEnquiry = unreadInquiriesList[0];
 
         const navGroups: Array<{
           label: string;
@@ -572,6 +592,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             id: AdminTab;
             label: string;
             count?: number;
+            newCount?: number;
             highlight?: boolean;
             Icon: React.ComponentType<{ className?: string }>;
           }>;
@@ -584,6 +605,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 id: 'food_orders',
                 label: 'Food Orders',
                 count: activeFoodCount,
+                newCount: activeFoodCount,
                 highlight: activeFoodCount > 0,
                 Icon: UtensilsCrossed,
               },
@@ -591,10 +613,18 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 id: 'enquiries',
                 label: 'Inquiries',
                 count: totalInquiriesCount,
-                highlight: enquiries.length > 0,
+                newCount: unreadInquiriesCount,
+                highlight: unreadInquiriesCount > 0,
                 Icon: Phone,
               },
-              { id: 'orders', label: 'Ticket Orders', count: passes.length, Icon: FileText },
+              {
+                id: 'orders',
+                label: 'Ticket Orders',
+                count: activePassesList.length,
+                newCount: unreadOrdersCount,
+                highlight: unreadOrdersCount > 0,
+                Icon: FileText,
+              },
               { id: 'ticket_analytics', label: 'Ticket Analytics', Icon: BarChart3 },
             ],
           },
@@ -606,7 +636,8 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 id: 'artists',
                 label: 'Artists',
                 count: artists.length,
-                highlight: artists.some((a) => a.status === 'pending'),
+                newCount: pendingArtistsCount,
+                highlight: pendingArtistsCount > 0,
                 Icon: UserPlus,
               },
               { id: 'qr', label: 'QR Links', Icon: QrCode },
@@ -619,7 +650,48 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
 
         return (
           <div className="space-y-5">
-            {/* Corporate Callback / New Enquiries Spotlight Banner */}
+            {/* Green New Notifications Banner */}
+            {unreadInquiriesCount > 0 && activeTab !== 'enquiries' && (
+              <div className="rounded-2xl bg-emerald-500/12 border border-emerald-400/45 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-emerald-500 text-[#050507] flex items-center justify-center shrink-0 relative">
+                    <Phone className="w-4 h-4" />
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <span>{unreadInquiriesCount} New {unreadInquiriesCount === 1 ? 'Notification' : 'Notifications'}</span>
+                    </p>
+                    <p className="text-xs text-white/90 truncate">
+                      {latestNewEnquiry
+                        ? `${latestNewEnquiry.title || 'Enquiry'} · ${latestNewEnquiry.customerName || latestNewEnquiry.name || ''} ${latestNewEnquiry.customerPhone || latestNewEnquiry.phone || ''}`
+                        : 'New service booking / enquiry awaiting review'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {onMarkInquiriesRead && (
+                    <button
+                      type="button"
+                      onClick={() => void onMarkInquiriesRead()}
+                      className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold inline-flex items-center gap-1"
+                    >
+                      <Check className="w-3 h-3 text-emerald-300" />
+                      <span>Mark Read</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('enquiries')}
+                    className="h-8 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#050507] text-xs font-bold"
+                  >
+                    View New ({unreadInquiriesCount})
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Corporate Callback Spotlight Banner */}
             {corporateCallbacks.length > 0 && activeTab !== 'enquiries' && (
               <div className="rounded-2xl bg-[#D8FF48]/12 border border-[#D8FF48]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -662,7 +734,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     onClick={() => setActiveTab('enquiries')}
                     className="h-8 px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
                   >
-                    View All ({enquiries.length})
+                    View All ({totalInquiriesCount})
                   </button>
                 </div>
               </div>
@@ -670,8 +742,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
 
             {/* Mobile Easy-Tap Tab Grid (no hidden horizontal scrolling) */}
             <div className="grid grid-cols-3 sm:grid-cols-5 lg:hidden gap-2">
-              {allNavItems.map(({ id, label, count, highlight, Icon }) => {
+              {allNavItems.map(({ id, label, count, newCount, highlight, Icon }) => {
                 const isActive = activeTab === id;
+                const badgeCount = highlight && newCount ? newCount : count;
                 return (
                   <button
                     key={id}
@@ -681,19 +754,26 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       isActive
                         ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
                         : highlight
-                          ? 'bg-[#D8FF48]/12 text-[#D8FF48] border-[#D8FF48]/35'
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/50'
                           : 'bg-white/[0.04] text-white/80 border-white/10 hover:text-white'
                     }`}
                   >
+                    {highlight && !isActive && (
+                      <span className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    )}
                     <Icon className="w-4 h-4 shrink-0" />
                     <span className="leading-tight text-center truncate max-w-full">{label}</span>
-                    {typeof count === 'number' && (
+                    {typeof badgeCount === 'number' && (
                       <span
                         className={`absolute top-1.5 right-1.5 text-[9.5px] font-bold px-1.5 py-0.2 rounded-full tabular-nums ${
-                          isActive ? 'bg-black/20 text-black' : highlight ? 'bg-[#D8FF48] text-[#07070A]' : 'bg-white/15 text-white'
+                          isActive
+                            ? 'bg-black/20 text-black'
+                            : highlight
+                              ? 'bg-emerald-400 text-[#050507]'
+                              : 'bg-white/15 text-white'
                         }`}
                       >
-                        {count}
+                        {highlight && newCount ? `${newCount} new` : badgeCount}
                       </span>
                     )}
                   </button>
@@ -712,7 +792,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/40">
                       {group.label}
                     </p>
-                    {group.items.map(({ id, label, count, highlight, Icon }) => {
+                    {group.items.map(({ id, label, count, newCount, highlight, Icon }) => {
                       const isActive = activeTab === id;
                       return (
                         <button
@@ -723,11 +803,14 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                             isActive
                               ? 'bg-[#D8FF48] text-[#07070A]'
                               : highlight
-                                ? 'text-[#D8FF48] bg-[#D8FF48]/10 hover:bg-[#D8FF48]/18'
+                                ? 'text-emerald-300 bg-emerald-500/15 border border-emerald-400/40 hover:bg-emerald-500/25'
                                 : 'text-white/75 hover:bg-white/[0.06] hover:text-white'
                           }`}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
+                            {highlight && !isActive && (
+                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                            )}
                             <Icon className="w-4 h-4 shrink-0" />
                             <span className="truncate">{label}</span>
                           </span>
@@ -736,12 +819,14 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
                                 isActive
                                   ? 'bg-black/15 text-black'
-                                  : highlight
-                                    ? 'bg-[#D8FF48]/20 text-[#D8FF48]'
-                                    : 'bg-white/10 text-white/70'
+                                  : highlight && newCount
+                                    ? 'bg-emerald-400 text-[#050507]'
+                                    : highlight
+                                      ? 'bg-emerald-500/25 text-emerald-300'
+                                      : 'bg-white/10 text-white/70'
                               }`}
                             >
-                              {count}
+                              {highlight && !isActive && newCount ? `${newCount} new` : count}
                             </span>
                           )}
                         </button>
@@ -1407,6 +1492,16 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                   All ({passes.length})
                 </button>
               </div>
+              {onMarkOrdersRead && activePasses.some((p) => !p.adminRead) && (
+                <button
+                  type="button"
+                  onClick={() => void onMarkOrdersRead()}
+                  className="h-9 px-3.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Mark All Read</span>
+                </button>
+              )}
               {onClearOrders && expiredPasses.length > 0 && (
                 <button
                   type="button"
@@ -1448,15 +1543,26 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             <div className="space-y-2.5">
               {visiblePasses.map((p) => {
                 const expired = isPassExpired(p, events, nowMs);
+                const isNewOrder = !expired && !p.adminRead && !['rejected', 'abandoned'].includes(String(p.status || ''));
                 return (
                 <div
                   key={p.id}
                   className={`surface-charcoal rounded-[22px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border ${
-                    expired ? 'border-white/5 opacity-70' : 'border-white/10'
+                    expired
+                      ? 'border-white/5 opacity-70'
+                      : isNewOrder
+                        ? 'border-emerald-400/55 bg-emerald-950/20'
+                        : 'border-white/10'
                   }`}
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
+                      {isNewOrder && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-500 text-[#050507]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#050507]" />
+                          <span>New</span>
+                        </span>
+                      )}
                       <span className="font-dot text-lg text-white">{p.passCode}</span>
                       <span
                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
@@ -1524,6 +1630,17 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           Reject
                         </button>
                       </>
+                    )}
+                    {isNewOrder && onMarkOrdersRead && (
+                      <button
+                        type="button"
+                        onClick={() => void onMarkOrdersRead(p.id)}
+                        title="Mark notification as read"
+                        aria-label={`Mark ${p.passCode} as read`}
+                        className="w-9 h-9 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 flex items-center justify-center transition-colors"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
                     )}
                     {onDeleteOrder && (
                       <button
@@ -1594,6 +1711,16 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {onMarkInquiriesRead && (activeEnquiries.some((e) => !e.adminRead) || activeBookings.some((b) => !b.adminRead)) && (
+                  <button
+                    type="button"
+                    onClick={() => void onMarkInquiriesRead()}
+                    className="h-8 px-3 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[11px] font-semibold text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <Check className="w-3 h-3" />
+                    <span>Mark All Read</span>
+                  </button>
+                )}
                 {onClearEnquiries && totalExpiredCount > 0 && (
                   <button
                     type="button"
@@ -1658,6 +1785,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {filteredEnquiries.map((eq) => {
                   const isExpired = isRecordExpired(eq, events, nowMs);
+                  const isNewNotification = !isExpired && !eq.adminRead;
                   const displayName = eq.customerName || eq.name || eq.title || 'Studio Enquiry';
                   const displayPhone = (eq.customerPhone || eq.phone || '').trim();
                   const displayEmail = (eq.customerEmail || eq.email || '').trim();
@@ -1687,14 +1815,22 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       className={`surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border ${
                         isExpired
                           ? 'border-white/5 opacity-70'
-                          : isCallback
-                            ? 'border-[#D8FF48]/45 bg-[#11140A]'
-                            : 'border-white/12'
+                          : isNewNotification
+                            ? 'border-emerald-400/55 bg-emerald-950/20'
+                            : isCallback
+                              ? 'border-[#D8FF48]/45 bg-[#11140A]'
+                              : 'border-white/12'
                       }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2 flex-wrap">
+                            {isNewNotification && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-500 text-[#050507]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#050507]" />
+                                <span>New</span>
+                              </span>
+                            )}
                             <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider">
                               {typeLabel}
                             </span>
@@ -1788,6 +1924,17 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                               </a>
                             </>
                           )}
+                          {isNewNotification && onMarkInquiriesRead && (
+                            <button
+                              type="button"
+                              onClick={() => void onMarkInquiriesRead(eq.id)}
+                              title="Mark notification as read"
+                              aria-label={`Mark enquiry ${eq.title || displayName} as read`}
+                              className="w-8 h-8 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 flex items-center justify-center transition-colors"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           {onDeleteEnquiry && (
                             <button
                               type="button"
@@ -1810,18 +1957,31 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
 
                 {filteredBookings.map((b) => {
                   const isExpired = isRecordExpired(b as any, events, nowMs);
+                  const isNewBooking = !isExpired && !b.adminRead;
                   return (
                   <div
                     key={b.id}
                     className={`surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border ${
-                      isExpired ? 'border-white/5 opacity-70' : 'border-white/10'
+                      isExpired
+                        ? 'border-white/5 opacity-70'
+                        : isNewBooking
+                          ? 'border-emerald-400/55 bg-emerald-950/20'
+                          : 'border-white/10'
                     }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
-                          {b.kind} Booking
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {isNewBooking && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-500 text-[#050507]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#050507]" />
+                              <span>New</span>
+                            </span>
+                          )}
+                          <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
+                            {b.kind} Booking
+                          </span>
+                        </div>
                         {isExpired && (
                           <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/25">
                             Expired

@@ -81,6 +81,7 @@ export interface TicketPass {
   status?: 'confirmed' | 'pending_review' | 'awaiting_payment' | 'rejected' | 'expired' | 'abandoned';
   expiresAt?: string;
   expiredAt?: string;
+  adminRead?: boolean;
 }
 
 export interface StudioBooking {
@@ -92,7 +93,8 @@ export interface StudioBooking {
   totalPaid: number;
   bookingCode: string;
   createdAt: string;
-  status?: 'pending' | 'pending_review' | 'awaiting_payment' | 'confirmed' | 'rejected';
+  status?: 'pending' | 'pending_review' | 'awaiting_payment' | 'confirmed' | 'rejected' | 'expired';
+  adminRead?: boolean;
 }
 
 export interface StudioNotification {

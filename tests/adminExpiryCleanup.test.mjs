@@ -122,6 +122,25 @@ test('Admin expiry (1 day after event end), year rollover, and clear/delete APIs
   assert.equal(adminData.enquiries.find((e) => e.id === spamEnq.id).status, 'pending_review');
   assert.equal(adminData.bookings.find((b) => b.id === pastBooking.id).status, 'expired');
 
+  // 5b. Mark individual notification read and mark all read
+  const markOneRes = await fetch(`${baseUrl}/api/admin/enquiries/mark-read`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ id: spamEnq.id }),
+  });
+  assert.equal(markOneRes.status, 200);
+  const enqsAfterRead = await dbService.getEnquiries();
+  assert.equal(enqsAfterRead.find((e) => e.id === spamEnq.id).adminRead, true);
+  assert.notEqual(enqsAfterRead.find((e) => e.id === pastEnq.id).adminRead, true);
+
+  const markOrdersRes = await fetch(`${baseUrl}/api/admin/orders/mark-read`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({}),
+  });
+  assert.equal(markOrdersRes.status, 200);
+  assert.equal((await dbService.getOrders()).every((o) => o.adminRead === true), true);
+
   // 6. Check-in on expired pass returns 410
   const expiredCheckinRes = await fetch(`${baseUrl}/api/admin/orders/${pastOrder.id}/checkin`, {
     method: 'POST',

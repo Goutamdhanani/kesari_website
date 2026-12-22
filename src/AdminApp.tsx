@@ -89,6 +89,7 @@ export const AdminApp: React.FC = () => {
       utr: o.utr,
       expiresAt: o.expiresAt,
       expiredAt: o.expiredAt,
+      adminRead: Boolean(o.adminRead),
     };
   };
 
@@ -431,6 +432,39 @@ export const AdminApp: React.FC = () => {
     }
   };
 
+  const handleMarkInquiriesRead = async (itemId?: string) => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    setEnquiries((prev) =>
+      prev.map((eq: any) => (!itemId || eq.id === itemId ? { ...eq, adminRead: true } : eq))
+    );
+    setBookings((prev) =>
+      prev.map((b) => (!itemId || b.id === itemId ? { ...b, adminRead: true } : b))
+    );
+    await fetch('/api/admin/enquiries/mark-read', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(itemId ? { id: itemId } : {}),
+    }).catch(() => {});
+  };
+
+  const handleMarkOrdersRead = async (itemId?: string) => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    setPasses((prev) =>
+      prev.map((p) => (!itemId || p.id === itemId ? { ...p, adminRead: true } : p))
+    );
+    await fetch('/api/admin/orders/mark-read', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(itemId ? { id: itemId } : {}),
+    }).catch(() => {});
+  };
+
   const handleReviewOrder = (passId: string, status: 'confirmed' | 'rejected') => {
     setPasses((prev) =>
       prev.map((p) =>
@@ -659,6 +693,8 @@ export const AdminApp: React.FC = () => {
           onClearEnquiries={handleClearEnquiries}
           onDeleteBooking={handleDeleteBooking}
           onClearBookings={handleClearBookings}
+          onMarkInquiriesRead={handleMarkInquiriesRead}
+          onMarkOrdersRead={handleMarkOrdersRead}
           onReviewArtist={(artistId, status) => {
             setArtists((prev) =>
               prev.map((a) => (a.id === artistId ? { ...a, status } : a))

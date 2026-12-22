@@ -1621,6 +1621,44 @@ class DatabaseService {
     return { deletedCount: before - this.localData.bookings.length };
   }
 
+  async markNotificationsRead(kind, itemId) {
+    await this.ensureReady();
+    const nowIso = new Date().toISOString();
+    const cleanId = itemId ? String(itemId).trim() : null;
+    const collections =
+      kind === 'orders'
+        ? [{ col: 'orders', localKey: 'orders' }]
+        : kind === 'bookings'
+          ? [{ col: 'bookings', localKey: 'bookings' }]
+          : [
+              { col: 'enquiries', localKey: 'enquiries' },
+              { col: 'bookings', localKey: 'bookings' },
+            ];
+
+    if (this.isUsingMongo) {
+      for (const { col } of collections) {
+        const filter = cleanId ? { id: cleanId } : { adminRead: { $ne: true } };
+        await this.mongoDb.collection(col).updateMany(filter, {
+          $set: { adminRead: true, adminReadAt: nowIso },
+        });
+      }
+      return { ok: true };
+    }
+
+    for (const { localKey } of collections) {
+      const arr = this.localData[localKey];
+      if (!Array.isArray(arr)) continue;
+      for (const item of arr) {
+        if (!cleanId || item.id === cleanId) {
+          item.adminRead = true;
+          item.adminReadAt = nowIso;
+        }
+      }
+    }
+    this.saveLocalFile();
+    return { ok: true };
+  }
+
   // --- SERVICE BOOKINGS & ENQUIRIES ---
   async getBookings() {
     if (this.isUsingMongo) {
