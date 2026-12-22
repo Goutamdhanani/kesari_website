@@ -1867,6 +1867,7 @@ class DatabaseService {
       achievements: String(data.achievements || '').trim(),
       costPerEvent,
       openMic: performanceFormats.includes('Open Mic') || Boolean(data.openMic),
+      singerWithGuitarist: Boolean(data.singerWithGuitarist),
       extraDetails: String(data.extraDetails || '').trim(),
       status: 'pending',
       createdAt: new Date().toISOString(),
@@ -1914,6 +1915,9 @@ class DatabaseService {
     }
     if (['pending', 'approved', 'rejected'].includes(patch.status)) {
       updates.status = patch.status;
+    }
+    if (patch.singerWithGuitarist !== undefined) {
+      updates.singerWithGuitarist = Boolean(patch.singerWithGuitarist);
     }
 
     if (this.isUsingMongo) {

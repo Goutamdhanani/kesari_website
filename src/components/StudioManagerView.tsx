@@ -201,6 +201,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     instagram: string;
     previousEvents: string;
     achievements: string;
+    singerWithGuitarist: boolean;
   } | null>(null);
   const [artistSaveBusy, setArtistSaveBusy] = useState(false);
   const [artistSaveMsg, setArtistSaveMsg] = useState<string | null>(null);
@@ -1143,8 +1144,13 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       </span>
                     </div>
 
-                    {((artist as any).languages?.length > 0 || (artist as any).performanceFormats?.length > 0) && (
+                    {((artist as any).languages?.length > 0 || (artist as any).performanceFormats?.length > 0 || (artist as any).singerWithGuitarist) && (
                       <div className="flex flex-wrap gap-1">
+                        {(artist as any).singerWithGuitarist && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold">
+                            Singer + Guitarist
+                          </span>
+                        )}
                         {((artist as any).performanceFormats || []).map((f: string) => (
                           <span key={f} className="px-2 py-0.5 rounded-full text-[10px] bg-white/8 text-white/80 border border-white/10">
                             {f}
@@ -1308,6 +1314,15 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                             className="w-full p-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
                           />
                         </div>
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-white/85 cursor-pointer px-3 py-2 rounded-xl bg-white/5 border border-white/10">
+                          <input
+                            type="checkbox"
+                            checked={artistDraft.singerWithGuitarist}
+                            onChange={(e) => setArtistDraft({ ...artistDraft, singerWithGuitarist: e.target.checked })}
+                            className="accent-[#D8FF48] w-4 h-4"
+                          />
+                          <span>Singer with Guitarist</span>
+                        </label>
                         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-1">
                           <button
                             type="button"
@@ -1378,6 +1393,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                               instagram: (artist as any).instagram || '',
                               previousEvents: artist.previousEvents || '',
                               achievements: artist.achievements || '',
+                              singerWithGuitarist: Boolean((artist as any).singerWithGuitarist),
                             });
                           }}
                           className="h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex-1 sm:flex-none"
