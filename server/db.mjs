@@ -1242,14 +1242,42 @@ class DatabaseService {
   }
 
   async checkInOrder(orderId) {
+    await this.ensureReady();
     const cleanId = String(orderId || '').trim();
     if (!cleanId) return { status: 'not_found' };
-    const checkedInAt = new Date().toISOString();
+    const nowMs = Date.now();
+    const checkedInAt = new Date(nowMs).toISOString();
+
+    const preCheck = await this.getOrderById(cleanId);
+    if (!preCheck) return { status: 'not_found' };
+    if (preCheck.status === 'expired') {
+      return { status: 'expired', order: preCheck };
+    }
+    const events = await this.getEvents();
+    const expiryMs = this.computeOrderExpiryMs(preCheck, events, nowMs);
+    if (expiryMs !== null && nowMs >= expiryMs) {
+      const expiresAt = new Date(expiryMs).toISOString();
+      if (this.isUsingMongo) {
+        await this.mongoDb.collection('orders').updateOne(
+          { id: cleanId },
+          { $set: { status: 'expired', expiredAt: checkedInAt, expiresAt } }
+        );
+      } else {
+        const ord = (this.localData.orders || []).find((o) => o.id === cleanId);
+        if (ord) {
+          ord.status = 'expired';
+          ord.expiredAt = checkedInAt;
+          ord.expiresAt = expiresAt;
+          this.saveLocalFile();
+        }
+      }
+      return { status: 'expired', order: { ...preCheck, status: 'expired', expiredAt: checkedInAt, expiresAt } };
+    }
 
     if (this.isUsingMongo) {
       const col = this.mongoDb.collection('orders');
       const res = await col.findOneAndUpdate(
-        { id: cleanId, checkedIn: { $ne: true } },
+        { id: cleanId, checkedIn: { $ne: true }, status: { $ne: 'expired' } },
         { $set: { checkedIn: true, checkedInAt } },
         { returnDocument: 'after' }
       );
@@ -1272,6 +1300,325 @@ class DatabaseService {
     order.checkedInAt = checkedInAt;
     this.saveLocalFile();
     return { status: 'checked_in', order };
+  }
+
+  parseDateTimeISTMs(dateLabel, timeLabel = '23:59', nowMs = Date.now()) {
+    const raw = String(dateLabel || '').trim();
+    if (!raw) return null;
+    const months = {
+      jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
+      may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
+      sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+    };
+    const tRaw = String(timeLabel || '23:59').trim();
+    let hours = 23;
+    let minutes = 59;
+    const ampm = tRaw.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i);
+    if (ampm) {
+      hours = parseInt(ampm[1], 10);
+      minutes = ampm[2] ? parseInt(ampm[2], 10) : 0;
+      const p = ampm[3].toUpperCase();
+      if (p === 'PM' && hours < 12) hours += 12;
+      if (p === 'AM' && hours === 12) hours = 0;
+    } else {
+      const hm = tRaw.match(/(\d{1,2}):(\d{2})/);
+      if (hm) {
+        hours = Math.min(23, Math.max(0, parseInt(hm[1], 10)));
+        minutes = Math.min(59, Math.max(0, parseInt(hm[2], 10)));
+      }
+    }
+    const hh = String(hours).padStart(2, '0');
+    const min = String(minutes).padStart(2, '0');
+
+    const istToday = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(nowMs)).split('-').map(Number);
+    let year = istToday[0];
+    let month = istToday[1] - 1;
+    let day = istToday[2];
+    const lower = raw.toLowerCase();
+
+    if (lower === 'tonight' || lower === 'today') {
+      // keep today
+    } else if (lower === 'tomorrow') {
+      const tmr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date(nowMs + 86400000)).split('-').map(Number);
+      year = tmr[0]; month = tmr[1] - 1; day = tmr[2];
+    } else {
+      const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const dmy = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})$/);
+      if (iso) {
+        year = parseInt(iso[1], 10); month = parseInt(iso[2], 10) - 1; day = parseInt(iso[3], 10);
+      } else if (dmy) {
+        day = parseInt(dmy[1], 10); month = parseInt(dmy[2], 10) - 1; year = parseInt(dmy[3], 10);
+      } else {
+        const mMatch = lower.match(/\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\b/);
+        const dMatch = lower.match(/\b(\d{1,2})(?:st|nd|rd|th)?\b/);
+        const yMatch = lower.match(/\b(20\d{2})\b/);
+        if (!mMatch || !dMatch) return null;
+        month = months[mMatch[1]];
+        day = parseInt(dMatch[1], 10);
+        if (yMatch) {
+          year = parseInt(yMatch[1], 10);
+        } else {
+          const testTs = Date.parse(`${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}T${hh}:${min}:00+05:30`);
+          if (Number.isFinite(testTs) && nowMs - testTs > 180 * 86400000) {
+            year += 1;
+          }
+        }
+      }
+    }
+    const ts = Date.parse(`${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}T${hh}:${min}:00+05:30`);
+    return Number.isFinite(ts) ? ts : null;
+  }
+
+  getEventLastShowMs(evt, nowMs = Date.now()) {
+    if (!evt || evt.isRecurring) return null;
+    const candidates = [];
+    const primary = this.parseDateTimeISTMs(evt.dateLabel, evt.timeLabel || '23:59', nowMs);
+    if (primary !== null) candidates.push(primary);
+    if (Array.isArray(evt.shows)) {
+      for (const s of evt.shows) {
+        if (!s?.dateLabel) continue;
+        const ts = this.parseDateTimeISTMs(s.dateLabel, s.endTime || s.timeLabel || evt.timeLabel || '23:59', nowMs);
+        if (ts !== null) candidates.push(ts);
+      }
+    }
+    return candidates.length > 0 ? Math.max(...candidates) : null;
+  }
+
+  computeOrderExpiryMs(order, events, nowMs = Date.now()) {
+    const ONE_DAY_MS = 86400000;
+    const linked = order?.eventId ? events.find((e) => e.id === order.eventId) : null;
+    if (linked) {
+      const lastMs = this.getEventLastShowMs(linked, nowMs);
+      return lastMs !== null ? lastMs + ONE_DAY_MS : null;
+    }
+    if (order?.dateLabel) {
+      const ms = this.parseDateTimeISTMs(order.dateLabel, order.timeLabel || '23:59', nowMs);
+      return ms !== null ? ms + ONE_DAY_MS : null;
+    }
+    return null;
+  }
+
+  computeRecordExpiryMs(record, events, nowMs = Date.now()) {
+    const ONE_DAY_MS = 86400000;
+    if (record?.eventId) {
+      const linked = events.find((e) => e.id === record.eventId);
+      if (linked) {
+        const lastMs = this.getEventLastShowMs(linked, nowMs);
+        if (lastMs !== null) return lastMs + ONE_DAY_MS;
+      }
+    }
+    const rawDate = record?.preferredDate || record?.eventDate || '';
+    if (rawDate) {
+      const ms = this.parseDateTimeISTMs(rawDate, '23:59', nowMs);
+      if (ms !== null) return ms + ONE_DAY_MS;
+    }
+    return null;
+  }
+
+  async expireStaleRecords(nowMs = Date.now()) {
+    await this.ensureReady();
+    const events = await this.getEvents();
+    const nowIso = new Date(nowMs).toISOString();
+    let expiredOrders = 0;
+    let expiredEnquiries = 0;
+    let expiredBookings = 0;
+
+    if (this.isUsingMongo) {
+      const [orders, enquiries, bookings] = await Promise.all([
+        this.mongoDb.collection('orders').find({ status: { $nin: ['expired', 'abandoned', 'rejected'] } }).toArray(),
+        this.mongoDb.collection('enquiries').find({ status: { $ne: 'expired' } }).toArray(),
+        this.mongoDb.collection('bookings').find({ status: { $ne: 'expired' } }).toArray(),
+      ]);
+
+      const orderOps = [];
+      for (const o of orders) {
+        const expMs = this.computeOrderExpiryMs(o, events, nowMs);
+        if (expMs !== null && nowMs >= expMs) {
+          orderOps.push({
+            updateOne: {
+              filter: { id: o.id },
+              update: { $set: { status: 'expired', expiredAt: nowIso, expiresAt: new Date(expMs).toISOString() } },
+            },
+          });
+        }
+      }
+      if (orderOps.length > 0) {
+        await this.mongoDb.collection('orders').bulkWrite(orderOps);
+        expiredOrders = orderOps.length;
+      }
+
+      const enqOps = [];
+      for (const eq of enquiries) {
+        const expMs = this.computeRecordExpiryMs(eq, events, nowMs);
+        if (expMs !== null && nowMs >= expMs) {
+          enqOps.push({
+            updateOne: {
+              filter: { id: eq.id },
+              update: { $set: { status: 'expired', expiredAt: nowIso, expiresAt: new Date(expMs).toISOString() } },
+            },
+          });
+        }
+      }
+      if (enqOps.length > 0) {
+        await this.mongoDb.collection('enquiries').bulkWrite(enqOps);
+        expiredEnquiries = enqOps.length;
+      }
+
+      const bookOps = [];
+      for (const b of bookings) {
+        const expMs = this.computeRecordExpiryMs(b, events, nowMs);
+        if (expMs !== null && nowMs >= expMs) {
+          bookOps.push({
+            updateOne: {
+              filter: { id: b.id },
+              update: { $set: { status: 'expired', expiredAt: nowIso, expiresAt: new Date(expMs).toISOString() } },
+            },
+          });
+        }
+      }
+      if (bookOps.length > 0) {
+        await this.mongoDb.collection('bookings').bulkWrite(bookOps);
+        expiredBookings = bookOps.length;
+      }
+      return { expiredOrders, expiredEnquiries, expiredBookings };
+    }
+
+    let dirty = false;
+    for (const o of this.localData.orders || []) {
+      if (['expired', 'abandoned', 'rejected'].includes(o.status)) continue;
+      const expMs = this.computeOrderExpiryMs(o, events, nowMs);
+      if (expMs !== null && nowMs >= expMs) {
+        o.status = 'expired';
+        o.expiredAt = nowIso;
+        o.expiresAt = new Date(expMs).toISOString();
+        expiredOrders += 1;
+        dirty = true;
+      }
+    }
+    for (const eq of this.localData.enquiries || []) {
+      if (eq.status === 'expired') continue;
+      const expMs = this.computeRecordExpiryMs(eq, events, nowMs);
+      if (expMs !== null && nowMs >= expMs) {
+        eq.status = 'expired';
+        eq.expiredAt = nowIso;
+        eq.expiresAt = new Date(expMs).toISOString();
+        expiredEnquiries += 1;
+        dirty = true;
+      }
+    }
+    for (const b of this.localData.bookings || []) {
+      if (b.status === 'expired') continue;
+      const expMs = this.computeRecordExpiryMs(b, events, nowMs);
+      if (expMs !== null && nowMs >= expMs) {
+        b.status = 'expired';
+        b.expiredAt = nowIso;
+        b.expiresAt = new Date(expMs).toISOString();
+        expiredBookings += 1;
+        dirty = true;
+      }
+    }
+    if (dirty) this.saveLocalFile();
+    return { expiredOrders, expiredEnquiries, expiredBookings };
+  }
+
+  async deleteOrder(orderId) {
+    await this.ensureReady();
+    const cleanId = String(orderId || '').trim();
+    if (!cleanId) return false;
+    if (this.isUsingMongo) {
+      await this.mongoDb.collection('orders').deleteOne({ id: cleanId });
+      return true;
+    }
+    this.localData.orders = (this.localData.orders || []).filter((o) => o.id !== cleanId);
+    this.saveLocalFile();
+    return true;
+  }
+
+  async clearOrders({ scope = 'expired', resetEventSold = false } = {}) {
+    await this.ensureReady();
+    let deletedCount = 0;
+    if (this.isUsingMongo) {
+      const filter = scope === 'all' ? {} : { status: 'expired' };
+      const res = await this.mongoDb.collection('orders').deleteMany(filter);
+      deletedCount = res.deletedCount || 0;
+      if (scope === 'all' && resetEventSold) {
+        await this.mongoDb.collection('events').updateMany({}, { $set: { sold: 0 } });
+      }
+      return { deletedCount, resetEventSold: scope === 'all' && resetEventSold };
+    }
+    const before = (this.localData.orders || []).length;
+    this.localData.orders =
+      scope === 'all' ? [] : (this.localData.orders || []).filter((o) => o.status !== 'expired');
+    deletedCount = before - this.localData.orders.length;
+    if (scope === 'all' && resetEventSold && Array.isArray(this.localData.events)) {
+      this.localData.events = this.localData.events.map((e) => ({ ...e, sold: 0 }));
+    }
+    this.saveLocalFile();
+    return { deletedCount, resetEventSold: scope === 'all' && resetEventSold };
+  }
+
+  async deleteEnquiry(enquiryId) {
+    await this.ensureReady();
+    const cleanId = String(enquiryId || '').trim();
+    if (!cleanId) return false;
+    if (this.isUsingMongo) {
+      await this.mongoDb.collection('enquiries').deleteOne({ id: cleanId });
+      return true;
+    }
+    this.localData.enquiries = (this.localData.enquiries || []).filter((e) => e.id !== cleanId);
+    this.saveLocalFile();
+    return true;
+  }
+
+  async clearEnquiries({ scope = 'expired' } = {}) {
+    await this.ensureReady();
+    if (this.isUsingMongo) {
+      const filter = scope === 'all' ? {} : { status: 'expired' };
+      const res = await this.mongoDb.collection('enquiries').deleteMany(filter);
+      return { deletedCount: res.deletedCount || 0 };
+    }
+    const before = (this.localData.enquiries || []).length;
+    this.localData.enquiries =
+      scope === 'all' ? [] : (this.localData.enquiries || []).filter((e) => e.status !== 'expired');
+    this.saveLocalFile();
+    return { deletedCount: before - this.localData.enquiries.length };
+  }
+
+  async deleteBooking(bookingId) {
+    await this.ensureReady();
+    const cleanId = String(bookingId || '').trim();
+    if (!cleanId) return false;
+    if (this.isUsingMongo) {
+      await this.mongoDb.collection('bookings').deleteOne({ id: cleanId });
+      return true;
+    }
+    this.localData.bookings = (this.localData.bookings || []).filter((b) => b.id !== cleanId);
+    this.saveLocalFile();
+    return true;
+  }
+
+  async clearBookings({ scope = 'expired' } = {}) {
+    await this.ensureReady();
+    if (this.isUsingMongo) {
+      const filter = scope === 'all' ? {} : { status: 'expired' };
+      const res = await this.mongoDb.collection('bookings').deleteMany(filter);
+      return { deletedCount: res.deletedCount || 0 };
+    }
+    const before = (this.localData.bookings || []).length;
+    this.localData.bookings =
+      scope === 'all' ? [] : (this.localData.bookings || []).filter((b) => b.status !== 'expired');
+    this.saveLocalFile();
+    return { deletedCount: before - this.localData.bookings.length };
   }
 
   // --- SERVICE BOOKINGS & ENQUIRIES ---

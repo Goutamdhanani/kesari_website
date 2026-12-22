@@ -1488,6 +1488,7 @@ app.post('/api/admin/logout', (req, res) => {
 app.get('/api/admin/data', async (req, res) => {
   try {
     res.set('Cache-Control', 'no-store');
+    await dbService.expireStaleRecords();
     const events = await dbService.getEvents();
     const artists = await dbService.getArtists();
     const orders = await dbService.getOrders();
@@ -1750,12 +1751,15 @@ app.post('/api/admin/orders/:id/review', async (req, res) => {
   }
 });
 
-// Admin Atomic Pass Check-In (rejects replay)
+// Admin Atomic Pass Check-In (rejects replay & expired passes)
 app.post('/api/admin/orders/:id/checkin', async (req, res) => {
   try {
     const result = await dbService.checkInOrder(req.params.id);
     if (result.status === 'not_found') {
       return res.status(404).json({ ok: false, error: 'Order not found.' });
+    }
+    if (result.status === 'expired') {
+      return res.status(410).json({ ok: false, error: 'Pass expired (1 day after event ended).' });
     }
     if (result.status === 'already_checked_in') {
       return res.status(409).json({ ok: false, error: 'Order pass has already been checked in.' });
@@ -1763,6 +1767,77 @@ app.post('/api/admin/orders/:id/checkin', async (req, res) => {
     return res.json({ ok: true, order: result.order });
   } catch (err) {
     console.error('[POST /api/admin/orders/:id/checkin]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Admin Delete / Clear Ticket Orders
+app.delete('/api/admin/orders/:id', async (req, res) => {
+  try {
+    await dbService.deleteOrder(req.params.id);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[DELETE /api/admin/orders/:id]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/orders/clear', async (req, res) => {
+  try {
+    const scope = req.body?.scope === 'all' ? 'all' : 'expired';
+    const resetEventSold = Boolean(req.body?.resetEventSold);
+    await dbService.expireStaleRecords();
+    const result = await dbService.clearOrders({ scope, resetEventSold });
+    if (resetEventSold) invalidateContentCache();
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('[POST /api/admin/orders/clear]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Admin Delete / Clear Enquiries
+app.delete('/api/admin/enquiries/:id', async (req, res) => {
+  try {
+    await dbService.deleteEnquiry(req.params.id);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[DELETE /api/admin/enquiries/:id]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/enquiries/clear', async (req, res) => {
+  try {
+    const scope = req.body?.scope === 'all' ? 'all' : 'expired';
+    await dbService.expireStaleRecords();
+    const result = await dbService.clearEnquiries({ scope });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('[POST /api/admin/enquiries/clear]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Admin Delete / Clear Service Bookings
+app.delete('/api/admin/bookings/:id', async (req, res) => {
+  try {
+    await dbService.deleteBooking(req.params.id);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[DELETE /api/admin/bookings/:id]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/bookings/clear', async (req, res) => {
+  try {
+    const scope = req.body?.scope === 'all' ? 'all' : 'expired';
+    await dbService.expireStaleRecords();
+    const result = await dbService.clearBookings({ scope });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('[POST /api/admin/bookings/clear]', err);
     return res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });

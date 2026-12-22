@@ -36,7 +36,10 @@ import {
   StudioMetrics,
   TicketPass,
   formatCurrencyINR,
+  isPassExpired,
   isPastEvent,
+  isRecordExpired,
+  parseEventStartTimestamp,
   parseFydoHTMLOrUrl,
 } from '../utils/studioLogic';
 import { StudioArtist } from './ArtistsPage';
@@ -73,6 +76,8 @@ interface StudioManagerViewProps {
     message?: string;
     notes?: string;
     bookingCode?: string;
+    status?: string;
+    expiresAt?: string;
     createdAt?: string;
   }>;
   initialSettings?: Record<string, any>;
@@ -89,6 +94,12 @@ interface StudioManagerViewProps {
   onUpdateEvent?: (event: StudioEvent) => void;
   onDeleteEvent?: (eventId: string) => void;
   onReviewOrder?: (passId: string, status: 'confirmed' | 'rejected') => void;
+  onDeleteOrder?: (passId: string) => void | Promise<void>;
+  onClearOrders?: (scope: 'expired' | 'all', resetEventSold?: boolean) => void | Promise<void>;
+  onDeleteEnquiry?: (enquiryId: string) => void | Promise<void>;
+  onClearEnquiries?: (scope: 'expired' | 'all') => void | Promise<void>;
+  onDeleteBooking?: (bookingId: string) => void | Promise<void>;
+  onClearBookings?: (scope: 'expired' | 'all') => void | Promise<void>;
   onReviewArtist?: (artistId: string, status: 'approved' | 'rejected') => void;
   onDeleteArtist?: (artistId: string) => void;
 }
@@ -118,11 +129,19 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   onUpdateEvent,
   onDeleteEvent,
   onReviewOrder,
+  onDeleteOrder,
+  onClearOrders,
+  onDeleteEnquiry,
+  onClearEnquiries,
+  onDeleteBooking,
+  onClearBookings,
   onReviewArtist,
   onDeleteArtist,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('events');
-  const [enquiryFilter, setEnquiryFilter] = useState<'all' | 'corporate' | 'space' | 'gifts' | 'bookings'>('all');
+  const [eventsFilter, setEventsFilter] = useState<'upcoming' | 'past' | 'all'>('upcoming');
+  const [ordersFilter, setOrdersFilter] = useState<'active' | 'expired' | 'all'>('active');
+  const [enquiryFilter, setEnquiryFilter] = useState<'all' | 'corporate' | 'space' | 'gifts' | 'bookings' | 'expired'>('all');
 
   const [showCreateModal, setShowCreateModal] = useState(Boolean(openCreateOnMount));
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -557,44 +576,44 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             Icon: React.ComponentType<{ className?: string }>;
           }>;
         }> = [
-          {
-            label: 'Operations',
-            items: [
-              { id: 'events', label: 'Events', count: events.length, Icon: Layers },
-              {
-                id: 'food_orders',
-                label: 'Food Orders',
-                count: activeFoodCount,
-                highlight: activeFoodCount > 0,
-                Icon: UtensilsCrossed,
-              },
-              {
-                id: 'enquiries',
-                label: 'Inquiries',
-                count: totalInquiriesCount,
-                highlight: enquiries.length > 0,
-                Icon: Phone,
-              },
-              { id: 'orders', label: 'Ticket Orders', count: passes.length, Icon: FileText },
-              { id: 'ticket_analytics', label: 'Ticket Analytics', Icon: BarChart3 },
-            ],
-          },
-          {
-            label: 'Catalog & Studio',
-            items: [
-              { id: 'cafe', label: 'Café Menu', Icon: Coffee },
-              {
-                id: 'artists',
-                label: 'Artists',
-                count: artists.length,
-                highlight: artists.some((a) => a.status === 'pending'),
-                Icon: UserPlus,
-              },
-              { id: 'qr', label: 'QR Links', Icon: QrCode },
-              { id: 'settings', label: 'Settings', Icon: Settings },
-            ],
-          },
-        ];
+            {
+              label: 'Operations',
+              items: [
+                { id: 'events', label: 'Events', count: events.length, Icon: Layers },
+                {
+                  id: 'food_orders',
+                  label: 'Food Orders',
+                  count: activeFoodCount,
+                  highlight: activeFoodCount > 0,
+                  Icon: UtensilsCrossed,
+                },
+                {
+                  id: 'enquiries',
+                  label: 'Inquiries',
+                  count: totalInquiriesCount,
+                  highlight: enquiries.length > 0,
+                  Icon: Phone,
+                },
+                { id: 'orders', label: 'Ticket Orders', count: passes.length, Icon: FileText },
+                { id: 'ticket_analytics', label: 'Ticket Analytics', Icon: BarChart3 },
+              ],
+            },
+            {
+              label: 'Catalog & Studio',
+              items: [
+                { id: 'cafe', label: 'Café Menu', Icon: Coffee },
+                {
+                  id: 'artists',
+                  label: 'Artists',
+                  count: artists.length,
+                  highlight: artists.some((a) => a.status === 'pending'),
+                  Icon: UserPlus,
+                },
+                { id: 'qr', label: 'QR Links', Icon: QrCode },
+                { id: 'settings', label: 'Settings', Icon: Settings },
+              ],
+            },
+          ];
 
         const allNavItems = navGroups.flatMap((g) => g.items);
 
@@ -658,21 +677,19 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     key={id}
                     type="button"
                     onClick={() => setActiveTab(id)}
-                    className={`min-h-[54px] px-2 py-2 rounded-2xl text-[11px] font-semibold transition-colors flex flex-col items-center justify-center gap-1 border relative ${
-                      isActive
-                        ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
-                        : highlight
-                          ? 'bg-[#D8FF48]/12 text-[#D8FF48] border-[#D8FF48]/35'
-                          : 'bg-white/[0.04] text-white/80 border-white/10 hover:text-white'
-                    }`}
+                    className={`min-h-[54px] px-2 py-2 rounded-2xl text-[11px] font-semibold transition-colors flex flex-col items-center justify-center gap-1 border relative ${isActive
+                      ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                      : highlight
+                        ? 'bg-[#D8FF48]/12 text-[#D8FF48] border-[#D8FF48]/35'
+                        : 'bg-white/[0.04] text-white/80 border-white/10 hover:text-white'
+                      }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <span className="leading-tight text-center truncate max-w-full">{label}</span>
                     {typeof count === 'number' && (
                       <span
-                        className={`absolute top-1.5 right-1.5 text-[9.5px] font-bold px-1.5 py-0.2 rounded-full tabular-nums ${
-                          isActive ? 'bg-black/20 text-black' : highlight ? 'bg-[#D8FF48] text-[#07070A]' : 'bg-white/15 text-white'
-                        }`}
+                        className={`absolute top-1.5 right-1.5 text-[9.5px] font-bold px-1.5 py-0.2 rounded-full tabular-nums ${isActive ? 'bg-black/20 text-black' : highlight ? 'bg-[#D8FF48] text-[#07070A]' : 'bg-white/15 text-white'
+                          }`}
                       >
                         {count}
                       </span>
@@ -700,13 +717,12 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           key={id}
                           type="button"
                           onClick={() => setActiveTab(id)}
-                          className={`w-full h-10 px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-between gap-2 ${
-                            isActive
-                              ? 'bg-[#D8FF48] text-[#07070A]'
-                              : highlight
-                                ? 'text-[#D8FF48] bg-[#D8FF48]/10 hover:bg-[#D8FF48]/18'
-                                : 'text-white/75 hover:bg-white/[0.06] hover:text-white'
-                          }`}
+                          className={`w-full h-10 px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-between gap-2 ${isActive
+                            ? 'bg-[#D8FF48] text-[#07070A]'
+                            : highlight
+                              ? 'text-[#D8FF48] bg-[#D8FF48]/10 hover:bg-[#D8FF48]/18'
+                              : 'text-white/75 hover:bg-white/[0.06] hover:text-white'
+                            }`}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
                             <Icon className="w-4 h-4 shrink-0" />
@@ -714,13 +730,12 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           </span>
                           {typeof count === 'number' && (
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
-                                isActive
-                                  ? 'bg-black/15 text-black'
-                                  : highlight
-                                    ? 'bg-[#D8FF48]/20 text-[#D8FF48]'
-                                    : 'bg-white/10 text-white/70'
-                              }`}
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${isActive
+                                ? 'bg-black/15 text-black'
+                                : highlight
+                                  ? 'bg-[#D8FF48]/20 text-[#D8FF48]'
+                                  : 'bg-white/10 text-white/70'
+                                }`}
                             >
                               {count}
                             </span>
@@ -735,22 +750,88 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
               <div className="min-w-0 space-y-5">
 
       {/* TAB 1: Events Inventory */}
-      {activeTab === 'events' && (
+      {activeTab === 'events' && (() => {
+        const nowMs = Date.now();
+        const upcomingEvents = events
+          .filter((e) => !isPastEvent(e, nowMs))
+          .sort((a, b) => (parseEventStartTimestamp(a, nowMs) ?? Number.MAX_SAFE_INTEGER) - (parseEventStartTimestamp(b, nowMs) ?? Number.MAX_SAFE_INTEGER));
+        const pastEvents = events
+          .filter((e) => isPastEvent(e, nowMs))
+          .sort((a, b) => (parseEventStartTimestamp(b, nowMs) ?? 0) - (parseEventStartTimestamp(a, nowMs) ?? 0));
+        const visibleEvents =
+          eventsFilter === 'past'
+            ? pastEvents
+            : eventsFilter === 'all'
+              ? [...upcomingEvents, ...pastEvents]
+              : upcomingEvents;
+
+        return (
         <section aria-label="Manage your events" className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-base font-semibold text-white">Event Inventory</h3>
-            <button
-              type="button"
-              onClick={() => setShowCreateModal(true)}
-              className="min-h-[40px] px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Drop</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
+            <div>
+              <h3 className="text-base font-semibold text-white">Event Inventory</h3>
+              <p className="text-[11px] text-white/50">
+                {upcomingEvents.length} upcoming · {pastEvents.length} past
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center p-1 rounded-full bg-white/[0.05] border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setEventsFilter('upcoming')}
+                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                    eventsFilter === 'upcoming'
+                      ? 'bg-[#D8FF48] text-[#07070A]'
+                      : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  Upcoming ({upcomingEvents.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEventsFilter('past')}
+                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                    eventsFilter === 'past'
+                      ? 'bg-[#D8FF48] text-[#07070A]'
+                      : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  Past Events ({pastEvents.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEventsFilter('all')}
+                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                    eventsFilter === 'all'
+                      ? 'bg-[#D8FF48] text-[#07070A]'
+                      : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  All ({events.length})
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(true)}
+                className="min-h-[38px] px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Drop</span>
+              </button>
+            </div>
           </div>
 
+          {visibleEvents.length === 0 ? (
+            <div className="surface-charcoal rounded-[26px] p-8 text-center text-xs text-white/55 border border-white/10">
+              {eventsFilter === 'past'
+                ? 'No past events yet.'
+                : eventsFilter === 'upcoming'
+                  ? 'No upcoming events right now.'
+                  : 'No events found.'}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {events.map((evt) => {
+            {visibleEvents.map((evt) => {
               const pct = evt.capacity > 0 ? Math.round((evt.sold / evt.capacity) * 100) : 0;
               const past = isPastEvent(evt);
               return (
@@ -805,43 +886,62 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       </span>
                       <button
                         type="button"
-                        role="switch"
-                        aria-checked={evt.isLive}
-                        aria-label={`Toggle live sales for ${evt.title}`}
-                        onClick={() => onToggleLive(evt.id)}
-                        className={`relative w-11 h-6 rounded-full p-0.5 transition-colors ${
-                          evt.isLive ? 'bg-[#6F78E8]' : 'bg-white/15'
-                        }`}
+                        onClick={() => setShowCreateModal(true)}
+                        className="min-h-[40px] px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
                       >
-                        <span
-                          className={`block w-5 h-5 rounded-full bg-white transition-transform ${
-                            evt.isLive ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                        />
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>New Drop</span>
                       </button>
                     </div>
-                  </div>
 
-                  {/* Capacity Bar — Click sold count to view ticket buyers */}
-                  <div>
-                    <div className="flex items-center justify-between text-xs text-white/65 tabular-nums mb-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setBuyersModalEvent(evt)}
-                        title="Click to see who bought tickets"
-                        className="underline decoration-dotted underline-offset-4 hover:text-[#D8FF48] transition-colors text-left"
-                      >
-                        {evt.sold} / {evt.capacity} sold ({pct}%)
-                      </button>
-                      <span>{formatCurrencyINR(evt.sold * evt.basePrice)}</span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#D8FF48] transition-all duration-300"
-                        style={{ width: `${Math.min(100, pct)}%` }}
-                      />
-                    </div>
-                  </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                      {events.map((evt) => {
+                        const pct = evt.capacity > 0 ? Math.round((evt.sold / evt.capacity) * 100) : 0;
+                        const past = isPastEvent(evt);
+                        return (
+                          <article
+                            key={evt.id}
+                            className="surface-charcoal rounded-[26px] p-4 sm:p-5 flex flex-col gap-3.5"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <p className="text-[11px] text-white/55">
+                                    {evt.dateLabel} · {evt.timeLabel} · {evt.venue}
+                                  </p>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${past
+                                      ? 'bg-white/5 text-white/45 border-white/10'
+                                      : evt.isLive
+                                        ? 'bg-[#D8FF48]/15 text-[#D8FF48] border-[#D8FF48]/30'
+                                        : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                      }`}
+                                  >
+                                    {past ? 'Past Event' : evt.isLive ? 'Live Upcoming' : 'Paused'}
+                                  </span>
+                                  {evt.isRecurring && (
+                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-sky-500/15 text-sky-300 border-sky-500/30">
+                                      Recurring · {evt.recurrenceRule || 'Weekly'}
+                                    </span>
+                                  )}
+                                  {evt.shows && evt.shows.length > 1 && (
+                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-violet-500/15 text-violet-300 border-violet-500/30">
+                                      {evt.shows.length} Shows
+                                    </span>
+                                  )}
+                                  {evt.tiers && evt.tiers.length > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-white/8 text-white/75 border-white/15">
+                                      {evt.tiers.length} Tiers
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="text-[15px] font-semibold text-white truncate mt-0.5">
+                                  {evt.title}
+                                </h4>
+                                {evt.room && (
+                                  <p className="text-[11px] text-[#D8FF48] mt-0.5">{evt.room}</p>
+                                )}
+                              </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-white/10">
                     <span className="text-xs text-white/65 tabular-nums">
@@ -884,307 +984,757 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
               );
             })}
           </div>
-        </section>
-      )}
-
-      {/* TAB 1.5: Artists Roster Management */}
-      {activeTab === 'artists' && (
-        <section aria-label="Manage registered artists" className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-base font-semibold text-white">Artists Roster &amp; Applications</h3>
-            <a
-              href="/artists/register"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[36px] px-4 rounded-full bg-white text-[#07070A] text-xs font-semibold flex items-center gap-1.5 hover:bg-white/90 transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Artist</span>
-            </a>
-          </div>
-
-          {artistSaveMsg && (
-            <div className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-[#D8FF48]">
-              {artistSaveMsg}
-            </div>
           )}
-          {artists.length === 0 ? (
-            <div className="surface-charcoal rounded-[24px] p-8 text-center text-sm text-white/60">
-              No artists registered yet. Artists added on <code className="text-white">/artists</code> will appear here.
+        </section>
+        );
+      })()}
+
+                            {activeTab === 'food_orders' && (
+                              <FoodOrdersAdminTab
+                                initialOrders={cafeOrders}
+                                onOrdersChange={onCafeOrdersChange}
+                              />
+                            )}
+
+                            {activeTab === 'qr' && <QrStudioTab />}
+
+                            {activeTab === 'ticket_analytics' && <TicketAnalyticsAdminTab events={events} />}
+
+                            {/* TAB 2: UPI Orders & Verification */}
+                            {activeTab === 'orders' && (
+                              <section aria-label="Customer Orders" className="space-y-3">
+                                <div className="flex items-center justify-between px-1">
+                                  <div>
+                                    <h3 className="text-base font-semibold text-white">UPI Orders &amp; Gate Passes</h3>
+                                    <p className="text-xs text-white/60">
+                                      Review guest transaction references (UTRs) and confirm entry tickets.
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {passes.length === 0 ? (
+                                  <div className="surface-charcoal rounded-[26px] p-8 text-center text-white/60 text-xs">
+                                    No orders logged yet. Guest ticket purchases will show up here.
+                                  </div>
+                                ) : (
+                                  <div className="space-y-2.5">
+                                    {passes.map((p) => (
+                                      <div
+                                        key={p.id}
+                                        className="surface-charcoal rounded-[22px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-white/10"
+                                      >
+                                        <div className="space-y-1 min-w-0">
+                                          <div className="flex items-center gap-2">
+                                            <span className="font-dot text-lg text-white">{p.passCode}</span>
+                                            <span
+                                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${p.status === 'pending_review'
+                                                ? 'bg-[#D8FF48]/15 text-[#D8FF48]'
+                                                : p.status === 'confirmed' || p.checkedIn
+                                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                                  : 'bg-white/10 text-white/70'
+                                                }`}
+                                            >
+                                              {p.status === 'pending_review'
+                                                ? 'Awaiting UTR Review'
+                                                : p.checkedIn
+                                                  ? 'Checked In'
+                                                  : 'Confirmed'}
+                                            </span>
+                                          </div>
+                                          <p className="text-xs font-semibold text-white">{p.eventTitle}</p>
+                                          <p className="text-[11px] text-white/60">
+                                            {p.quantity}× {p.tier} · {formatCurrencyINR(p.totalPaid)} · {p.dateLabel}
+                                          </p>
+                                          {p.utr && (
+                                            <p className="text-[11px] text-[#D8FF48] font-mono">
+                                              UTR: <span className="select-all">{p.utr}</span>
+                                            </p>
+                                          )}
+                                        </div>
+
+                                        <div className="flex items-center gap-2 shrink-0">
+                                          {p.status === 'pending_review' && onReviewOrder && (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() => onReviewOrder(p.id, 'confirmed')}
+                                                className="h-9 px-3.5 rounded-full bg-[#D8FF48] text-black text-xs font-bold hover:bg-[#C8EE38] transition-colors"
+                                              >
+                                                Confirm &amp; Mint
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => onReviewOrder(p.id, 'rejected')}
+                                                className="h-9 px-3 rounded-full bg-white/10 text-rose-300 text-xs font-semibold hover:bg-rose-500/20 transition-colors"
+                                              >
+                                                Reject
+                                              </button>
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </section>
+                            )}
+
+                            {/* TAB 3: Enquiries & Service Bookings */}
+                            {activeTab === 'enquiries' && (() => {
+                              const filteredEnquiries = enquiries.filter((eq) => {
+                                if (enquiryFilter === 'bookings') return false;
+                                if (enquiryFilter === 'corporate') {
+                                  return eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
+                                }
+                                if (enquiryFilter === 'space') {
+                                  return eq.type === 'space' || /space|venue|hall/i.test(String(eq.title || ''));
+                                }
+                                if (enquiryFilter === 'gifts') {
+                                  return eq.type === 'gift' || eq.type === 'hamper' || /gift|hamper/i.test(String(eq.title || ''));
+                                }
+                                return true;
+                              });
+                              const filteredBookings =
+                                enquiryFilter === 'all' || enquiryFilter === 'bookings' ? bookings : [];
+
+                              return (
+                                <section aria-label="Bookings and Enquiries" className="space-y-4">
+                                  <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+                                    <div>
+                                      <h3 className="text-base font-semibold text-white">
+                                        Bookings &amp; Inquiries ({bookings.length + enquiries.length})
+                                      </h3>
+                                      <p className="text-xs text-white/50">
+                                        All corporate callbacks, space rental queries, gift enquiries, and service bookings.
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                                      {[
+                                        { id: 'all', label: `All (${bookings.length + enquiries.length})` },
+                                        { id: 'corporate', label: 'Corporate' },
+                                        { id: 'space', label: 'Space Rental' },
+                                        { id: 'gifts', label: 'Gifts' },
+                                        { id: 'bookings', label: `Service (${bookings.length})` },
+                                      ].map((f) => (
+                                        <button
+                                          key={f.id}
+                                          type="button"
+                                          onClick={() => setEnquiryFilter(f.id as typeof enquiryFilter)}
+                                          className={`h-8 px-3 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors ${enquiryFilter === f.id
+                                            ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                                            : 'bg-white/5 text-white/65 border-white/10 hover:text-white'
+                                            }`}
+                                        >
+                                          {f.label}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {filteredEnquiries.length === 0 && filteredBookings.length === 0 ? (
+                                    <div className="surface-charcoal rounded-[26px] p-8 text-center text-white/55 text-xs border border-white/10">
+                                      No enquiries or bookings match this filter yet.
+                                    </div>
+                                  ) : (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                      {filteredEnquiries.map((eq) => {
+                                        const displayName = eq.customerName || eq.name || eq.title || 'Studio Enquiry';
+                                        const displayPhone = (eq.customerPhone || eq.phone || '').trim();
+                                        const displayEmail = (eq.customerEmail || eq.email || '').trim();
+                                        const cleanDigits = displayPhone.replace(/\D/g, '').slice(-10);
+                                        const displayDetail = [eq.detail, eq.message, eq.notes].filter(Boolean).join(' · ');
+                                        const isCallback =
+                                          eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
+                                        const typeLabel =
+                                          eq.type === 'corporate_callback'
+                                            ? 'Corporate Callback'
+                                            : eq.type === 'space'
+                                              ? 'Space Rental Enquiry'
+                                              : eq.type || 'Event Enquiry';
+                                        const metaTags = [
+                                          eq.eventType,
+                                          eq.preferredDate,
+                                          eq.guestCount ? `${eq.guestCount} guests` : '',
+                                          eq.budget,
+                                          eq.companyOrOccasion,
+                                          eq.quantityTier,
+                                          eq.brandingStyle,
+                                        ].filter(Boolean);
+
+                                        return (
+                                          <div
+                                            key={eq.id}
+                                            className={`surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border ${isCallback ? 'border-[#D8FF48]/45 bg-[#11140A]' : 'border-white/12'
+                                              }`}
+                                          >
+                                            <div className="space-y-2">
+                                              <div className="flex items-start justify-between gap-2">
+                                                <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider">
+                                                  {typeLabel}
+                                                </span>
+                                                {eq.createdAt && (
+                                                  <span className="text-[10px] text-white/40 whitespace-nowrap">
+                                                    {new Date(eq.createdAt).toLocaleString('en-IN', {
+                                                      day: 'numeric',
+                                                      month: 'short',
+                                                      hour: '2-digit',
+                                                      minute: '2-digit',
+                                                    })}
+                                                  </span>
+                                                )}
+                                              </div>
+
+                                              <div>
+                                                <h4 className="text-sm font-bold text-white leading-snug">
+                                                  {eq.title || displayName}
+                                                </h4>
+                                                {displayName && displayName !== eq.title && (
+                                                  <p className="text-xs text-white/75 mt-0.5">{displayName}</p>
+                                                )}
+                                              </div>
+
+                                              {/* Highlighted Contact Number & Email */}
+                                              {(displayPhone || displayEmail) && (
+                                                <div className="rounded-xl bg-black/40 border border-white/10 px-3 py-2 space-y-1">
+                                                  {displayPhone && (
+                                                    <a
+                                                      href={`tel:${displayPhone}`}
+                                                      className="flex items-center gap-2 text-sm font-mono font-bold text-white hover:text-[#D8FF48]"
+                                                    >
+                                                      <Phone className="w-3.5 h-3.5 text-[#D8FF48] shrink-0" />
+                                                      <span>{displayPhone}</span>
+                                                    </a>
+                                                  )}
+                                                  {displayEmail && (
+                                                    <p className="text-[11px] text-white/60 truncate">{displayEmail}</p>
+                                                  )}
+                                                </div>
+                                              )}
+
+                                              {displayDetail && (
+                                                <p className="text-xs text-white/75 leading-relaxed">{displayDetail}</p>
+                                              )}
+
+                                              {metaTags.length > 0 && (
+                                                <div className="flex flex-wrap gap-1.5">
+                                                  {metaTags.map((tag, i) => (
+                                                    <span
+                                                      key={i}
+                                                      className="px-2 py-0.5 rounded-full text-[10px] bg-white/8 text-white/75 border border-white/10"
+                                                    >
+                                                      {tag}
+                                                    </span>
+                                                  ))}
+                                                </div>
+                                              )}
+                                            </div>
+
+                                            <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                                              <span className="text-[10px] font-mono text-white/40">
+                                                {eq.bookingCode ? `#${eq.bookingCode}` : eq.id}
+                                              </span>
+                                              <div className="flex items-center gap-1.5">
+                                                {cleanDigits.length === 10 && (
+                                                  <>
+                                                    <a
+                                                      href={`tel:+91${cleanDigits}`}
+                                                      className="h-8 px-3 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-[11px] font-bold inline-flex items-center gap-1"
+                                                    >
+                                                      <Phone className="w-3 h-3" />
+                                                      <span>Call</span>
+                                                    </a>
+                                                    <a
+                                                      href={KESARI_CONTACT.whatsappUrl(
+                                                        `Hi${displayName && displayName !== 'Corporate Callback' ? ` ${displayName}` : ''}, reaching out from Kesari Studio regarding your enquiry (${typeLabel}).`,
+                                                      )}
+                                                      target="_blank"
+                                                      rel="noreferrer"
+                                                      className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                                                    >
+                                                      <MessageSquare className="w-3 h-3" />
+                                                      <span>WhatsApp</span>
+                                                    </a>
+                                                  </>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+
+                                      {filteredBookings.map((b) => (
+                                        <div
+                                          key={b.id}
+                                          className="surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border border-white/10"
+                                        >
+                                          <div className="space-y-1">
+                                            <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
+                                              {b.kind} Booking
+                                            </span>
+                                            <h4 className="text-sm font-semibold text-white">{b.title}</h4>
+                                            <p className="text-xs text-white/65">{b.detail}</p>
+                                          </div>
+                                          <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                                            <span className="text-[11px] font-mono text-white/45">
+                                              #{b.bookingCode} · {formatCurrencyINR(b.totalPaid)}
+                                            </span>
+                                            <span
+                                              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${b.status === 'confirmed'
+                                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                                : b.status === 'rejected'
+                                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                                }`}
+                                            >
+                                              {b.status === 'confirmed'
+                                                ? 'Confirmed'
+                                                : b.status === 'rejected'
+                                                  ? 'Rejected'
+                                                  : b.status === 'awaiting_payment'
+                                                    ? 'Awaiting Payment'
+                                                    : 'Pending Review'}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </section>
+                              );
+                            })()}
+
+                            {/* TAB 4: Studio Settings & MongoDB Atlas Status */}
+                            {activeTab === 'settings' && (
+                              <section aria-label="Studio Settings" className="space-y-4">
+                                {/* MongoDB Atlas Status Card */}
+                                <div className="surface-indigo rounded-[28px] p-5 space-y-3 border border-white/15">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2.5">
+                                      <Database className="w-5 h-5 text-[#D8FF48]" />
+                                      <h4 className="text-sm font-bold text-white">Database &amp; Storage Engine</h4>
+                                    </div>
+                                    <span
+                                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${dbHealth.connected
+                                        ? 'bg-emerald-500/25 text-emerald-300'
+                                        : 'bg-[#D8FF48]/20 text-[#D8FF48]'
+                                        }`}
+                                    >
+                                      {dbHealth.connected ? 'Atlas Connected' : 'Local Persistence Engine'}
+                                    </span>
+                                  </div>
+
+                                  <p className="text-xs text-white/75 leading-relaxed">
+                                    Your studio is currently running on the{' '}
+                                    <strong className="text-white">{dbHealth.engine}</strong> ({dbHealth.database}).
+                                    Data persists across all sessions.
+                                  </p>
+
+                                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3 text-xs text-white/70 space-y-1">
+                                    <span className="font-semibold text-white block">
+                                      Connect your MongoDB Atlas Free Tier Cluster:
+                                    </span>
+                                    <p className="text-[11px] text-white/60">
+                                      1. Open your project <code className="text-[#D8FF48]">.env</code> file (or hosting environment variables)
+                                    </p>
+                                    <p className="text-[11px] text-white/60">
+                                      2. Set{' '}
+                                      <code className="text-[#D8FF48]">
+                                        MONGODB_URI="mongodb+srv://username:password@cluster0.mongodb.net/?retryWrites=true&amp;w=majority"
+                                      </code>
+                                    </p>
+                                    <p className="text-[11px] text-white/60">
+                                      3. The server automatically connects and syncs records seamlessly!
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {/* Studio Contact & UPI Settings Form */}
+                                <form
+                                  onSubmit={handleSaveSettings}
+                                  className="surface-charcoal rounded-[28px] p-5 sm:p-6 space-y-4"
+                                >
+                                  <h4 className="text-base font-semibold text-white">Studio Contact &amp; UPI Setup</h4>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                    <div>
+                                      <label className="text-xs text-white/70 block mb-1">Official UPI ID:</label>
+                                      <input
+                                        type="text"
+                                        value={upiId}
+                                        onChange={(e) => setUpiId(e.target.value)}
+                                        className="w-full h-10 px-3 rounded-xl bg-black/40 border border-white/15 text-white text-xs font-mono focus:outline-none focus:border-[#D8FF48]"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <label className="text-xs text-white/70 block mb-1">UPI Payee Name:</label>
+                                      <input
+                                        type="text"
+                                        value={payeeName}
+                                        onChange={(e) => setPayeeName(e.target.value)}
+                                        className="w-full h-10 px-3 rounded-xl bg-black/40 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <label className="text-xs text-white/70 block mb-1">Official Phone:</label>
+                                      <input
+                                        type="text"
+                                        value={phone}
+                                        onChange={(e) => setPhone(e.target.value)}
+                                        className="w-full h-10 px-3 rounded-xl bg-black/40 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <label className="text-xs text-white/70 block mb-1">Official Email:</label>
+                                      <input
+                                        type="email"
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        className="w-full h-10 px-3 rounded-xl bg-black/40 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-2">
+                                      <label className="text-xs text-white/70 block mb-1">Studio Address:</label>
+                                      <input
+                                        type="text"
+                                        value={address}
+                                        onChange={(e) => setAddress(e.target.value)}
+                                        className="w-full h-10 px-3 rounded-xl bg-black/40 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-2">
+                                      <label className="text-xs text-white/70 block mb-1">
+                                        Check-In Google Apps Script Webhook URL (same sheet as qr-checkin):
+                                      </label>
+                                      <input
+                                        type="url"
+                                        value={checkinWebhookUrl}
+                                        onChange={(e) => setCheckinWebhookUrl(e.target.value)}
+                                        placeholder="https://script.google.com/macros/s/AKfycb.../exec (or set GOOGLE_SHEET_WEBHOOK_URL in Hostinger)"
+                                        className="w-full h-10 px-3 rounded-xl bg-black/40 border border-white/15 text-white text-xs font-mono focus:outline-none focus:border-[#D8FF48]"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  {settingsError && (
+                                    <p className="text-xs text-rose-300 font-semibold">{settingsError}</p>
+                                  )}
+                                  {settingsSaved && (
+                                    <p className="text-xs text-[#D8FF48] font-semibold">Settings saved successfully!</p>
+                                  )}
+
+                                  <button
+                                    type="submit"
+                                    className="h-11 px-6 rounded-full bg-white text-black text-xs font-bold hover:bg-white/90 transition-colors"
+                                  >
+                                    Save Studio Settings
+                                  </button>
+                                </form>
+                              </section>
+                            )}
+                          </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              {artists.map((rawArtist) => {
-                const artist = artistOverrides[rawArtist.id] ? { ...rawArtist, ...artistOverrides[rawArtist.id] } : rawArtist;
-                const isApproved = !artist.status || artist.status === 'approved';
-                const isEditing = editingArtistId === artist.id && artistDraft;
-                return (
-                  <article
-                    key={artist.id}
-                    className="surface-charcoal rounded-[24px] p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        {artist.photoUrl ? (
-                          <img
-                            src={artist.photoUrl}
-                            alt={artist.name}
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                              const next = e.currentTarget.nextElementSibling as HTMLElement | null;
-                              if (next) next.style.display = 'flex';
-                            }}
-                            className="w-12 h-12 rounded-xl object-cover object-top border border-white/10 shrink-0"
-                          />
-                        ) : null}
-                        <div
-                          className={`w-12 h-12 rounded-xl bg-white/10 items-center justify-center text-sm font-bold text-white shrink-0 ${
-                            artist.photoUrl ? 'hidden' : 'flex'
-                          }`}
-                        >
-                          {artist.name.slice(0, 2).toUpperCase()}
+                  </div>
+                );
+      })()}
+
+                {/* Ticket Buyers Modal (opened by clicking sold tickets count) */}
+                {buyersModalEvent && (() => {
+                  const eventBuyers = passes.filter((p) => p.eventId === buyersModalEvent.id);
+                  const totalTickets = eventBuyers.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+                  const totalCollected = eventBuyers.reduce((sum, p) => sum + (Number(p.totalPaid) || 0), 0);
+                  return (
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={`Ticket buyers for ${buyersModalEvent.title}`}
+                      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
+                    >
+                      <div className="surface-charcoal w-full sm:max-w-[600px] rounded-t-[30px] sm:rounded-[30px] p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto border border-white/10 shadow-2xl">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#D8FF48]">
+                              Ticket Buyers
+                            </span>
+                            <h3 className="text-lg font-semibold text-white truncate mt-0.5">
+                              {buyersModalEvent.title}
+                            </h3>
+                            <p className="text-xs text-white/55 mt-0.5 tabular-nums">
+                              {eventBuyers.length} {eventBuyers.length === 1 ? 'person' : 'people'} · {totalTickets} tickets · {formatCurrencyINR(totalCollected)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setBuyersModalEvent(null)}
+                            aria-label="Close ticket buyers dialog"
+                            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
                         </div>
-                        <div className="min-w-0">
-                          <h4 className="text-sm font-semibold text-white truncate">{artist.name}</h4>
-                          <p className="text-xs text-white/60 truncate">
-                            {artist.genre} · {artist.city}
-                            {(artist as StudioArtist & { basedCity?: string }).basedCity &&
-                            (artist as StudioArtist & { basedCity?: string }).basedCity !== artist.city
-                              ? ` (Based: ${(artist as StudioArtist & { basedCity?: string }).basedCity})`
-                              : ''}
-                          </p>
-                          <p className="text-[11px] text-white/45 truncate">
-                            {artist.phone || 'No phone'} · {artist.email || 'No email'}
-                          </p>
-                        </div>
+
+                        {eventBuyers.length === 0 ? (
+                          <div className="rounded-2xl bg-black/35 border border-white/10 p-8 text-center text-xs text-white/50">
+                            No ticket orders recorded yet for this event.
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {eventBuyers.map((buyer) => (
+                              <div
+                                key={buyer.id}
+                                className="rounded-2xl bg-black/40 border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-3"
+                              >
+                                <div className="min-w-0 space-y-0.5">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-sm font-semibold text-white">
+                                      {buyer.customerName || 'Studio Patron'}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D8FF48]/15 text-[#D8FF48] border border-[#D8FF48]/30">
+                                      {buyer.quantity} {buyer.quantity === 1 ? 'ticket' : 'tickets'}
+                                    </span>
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${buyer.status === 'confirmed'
+                                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                        : buyer.status === 'rejected'
+                                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                          : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                        }`}
+                                    >
+                                      {buyer.status === 'confirmed'
+                                        ? 'Confirmed'
+                                        : buyer.status === 'rejected'
+                                          ? 'Rejected'
+                                          : 'Pending'}
+                                    </span>
+                                  </div>
+                                  <div className="text-xs text-white/60 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                                    {buyer.customerPhone ? (
+                                      <a
+                                        href={`tel:${buyer.customerPhone}`}
+                                        className="font-mono hover:text-white underline decoration-white/20"
+                                      >
+                                        {buyer.customerPhone}
+                                      </a>
+                                    ) : (
+                                      <span className="text-white/40">No phone</span>
+                                    )}
+                                    <span>· {buyer.tier}</span>
+                                    <span className="font-mono text-white/45">#{buyer.passCode}</span>
+                                  </div>
+                                  {buyer.customerEmail && (
+                                    <div className="text-[11px] text-white/45">{buyer.customerEmail}</div>
+                                  )}
+                                </div>
+
+                                <div className="text-right shrink-0">
+                                  <div className="text-sm font-bold text-white tabular-nums">
+                                    {formatCurrencyINR(buyer.totalPaid)}
+                                  </div>
+                                  <div className="text-[10px] text-white/45">
+                                    {buyer.purchasedAt
+                                      ? new Date(buyer.purchasedAt).toLocaleString('en-IN', {
+                                        day: 'numeric',
+                                        month: 'short',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
+                                      : ''}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border shrink-0 ${
-                          isApproved
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                            : artist.status === 'pending'
-                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                              : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                        }`}
-                      >
-                        {artist.status || 'approved'}
-                      </span>
                     </div>
+                  );
+                })()}
 
-                    {((artist as any).languages?.length > 0 || (artist as any).performanceFormats?.length > 0) && (
-                      <div className="flex flex-wrap gap-1">
-                        {((artist as any).performanceFormats || []).map((f: string) => (
-                          <span key={f} className="px-2 py-0.5 rounded-full text-[10px] bg-white/8 text-white/80 border border-white/10">
-                            {f}
+                {/* Create New Event Modal with Fydo 1-Click Auto-Importer */}
+                {showCreateModal && (
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Create new event"
+                    className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
+                  >
+                    <div className="surface-charcoal w-full sm:max-w-[560px] rounded-t-[34px] sm:rounded-[34px] p-6 sm:p-7 space-y-4 max-h-[92vh] overflow-y-auto border border-white/10 shadow-2xl">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-xs font-bold text-[#D8FF48] uppercase tracking-wider">
+                            Kesari Studio
                           </span>
-                        ))}
-                        {((artist as any).languages || []).map((l: string) => (
-                          <span key={l} className="px-2 py-0.5 rounded-full text-[10px] bg-white/4 text-white/60 border border-white/10">
-                            {l}
-                          </span>
-                        ))}
+                          <h3 className="text-lg font-semibold text-white">
+                            {editingEventId ? 'Edit Event Drop' : 'Launch New Event Drop'}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={closeEventModal}
+                          aria-label="Close event dialog"
+                          className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
                       </div>
-                    )}
 
-                    {artist.previousEvents && (
-                      <p className="text-[11px] text-white/60 line-clamp-2">{artist.previousEvents}</p>
-                    )}
-
-                    {(artist.videoUrl || artist.channel || (artist as any).instagram) && !isEditing && (
-                      <div className="flex flex-wrap gap-2 text-[11px] text-white/65">
-                        {artist.videoUrl && (
-                          <a
-                            href={artist.videoUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline hover:text-[#D8FF48] truncate max-w-[180px]"
-                          >
-                            Sample Link
-                          </a>
-                        )}
-                        {artist.channel && (
-                          <a
-                            href={artist.channel}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline hover:text-[#D8FF48] truncate max-w-[180px]"
-                          >
-                            Portfolio Link
-                          </a>
-                        )}
-                        {(artist as any).instagram && (
-                          <span className="text-white/50">
-                            IG (private): {(artist as any).instagram}
+                      {/* Fydo 1-Click Auto-Importer Header */}
+                      <div className="rounded-2xl bg-black/40 border border-white/15 p-3.5 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                            <DownloadCloud className="w-4 h-4 text-[#D8FF48]" />
+                            <span>1-Click Import from Fydo (URL or HTML)</span>
                           </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            placeholder="https://greet.fydo.in/... or paste HTML"
+                            value={fydoInput}
+                            onChange={(e) => setFydoInput(e.target.value)}
+                            className="flex-1 h-9 px-3 rounded-xl bg-black/50 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleFydoImport}
+                            disabled={isImporting}
+                            className="h-9 px-3.5 rounded-xl bg-[#D8FF48] text-black font-bold text-xs hover:bg-[#C8EE38] transition-colors shrink-0 disabled:opacity-50"
+                          >
+                            {isImporting ? 'Parsing...' : 'Auto-Fill'}
+                          </button>
+                        </div>
+                        {importNotice && (
+                          <p className="text-[11px] text-[#D8FF48] font-medium">{importNotice}</p>
                         )}
                       </div>
-                    )}
 
-                    {isEditing && artistDraft && (
-                      <div className="p-4 rounded-2xl bg-black/45 border border-white/15 space-y-3">
-                        <p className="text-xs font-bold text-[#D8FF48] uppercase tracking-wider">
-                          Edit Artist Details
-                        </p>
+                      {/* Manual Form */}
+                      <form onSubmit={handleSubmit} className="space-y-3.5">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-xs font-medium text-white/75 mb-1">
-                              Real / Stage Name (Private)
-                            </label>
+                          <div className="sm:col-span-2">
+                            <label className="text-xs text-white/70 block mb-1">Event Title *</label>
                             <input
                               type="text"
-                              placeholder="Artist name"
-                              value={artistDraft.name}
-                              onChange={(e) => setArtistDraft({ ...artistDraft, name: e.target.value })}
-                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                              required
+                              value={title}
+                              onChange={(e) => setTitle(e.target.value)}
+                              placeholder="e.g. AMOUR – Yash Raj Films Live Tribute"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                             />
                           </div>
+
                           <div>
-                            <label className="block text-xs font-medium text-white/75 mb-1">
-                              Genre / Category
-                            </label>
+                            <label className="text-xs font-medium text-white/80 block mb-1">Artist or Host</label>
                             <input
                               type="text"
-                              placeholder="e.g. Singer / Vocalist"
-                              value={artistDraft.genre}
-                              onChange={(e) => setArtistDraft({ ...artistDraft, genre: e.target.value })}
-                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                              value={artistOrHost}
+                              onChange={(e) => setArtistOrHost(e.target.value)}
+                              placeholder="e.g. Amour String Ensemble"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                             />
                           </div>
+
                           <div>
-                            <label className="block text-xs font-medium text-white/75 mb-1">
-                              Current City
-                            </label>
+                            <label className="text-xs font-medium text-white/80 block mb-1">Badge Tag (Optional)</label>
                             <input
                               type="text"
+                              value={badge}
+                              onChange={(e) => setBadge(e.target.value)}
+                              placeholder="e.g. Live Music"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-medium text-white/80 block mb-1">Venue / Hall *</label>
+                            <input
+                              type="text"
+                              required
+                              value={venue}
+                              onChange={(e) => setVenue(e.target.value)}
+                              placeholder="e.g. Grove Hall, Kesari Studio"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-medium text-white/80 block mb-1">City *</label>
+                            <input
+                              type="text"
+                              required
+                              value={city}
+                              onChange={(e) => setCity(e.target.value)}
                               placeholder="e.g. Bangalore"
-                              value={artistDraft.city}
-                              onChange={(e) => setArtistDraft({ ...artistDraft, city: e.target.value })}
-                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                             />
                           </div>
+
                           <div>
-                            <label className="block text-xs font-medium text-white/75 mb-1">
-                              Based City
-                            </label>
+                            <label className="text-xs font-medium text-white/80 block mb-1">Date (shown on card) *</label>
                             <input
                               type="text"
-                              placeholder="e.g. Mumbai"
-                              value={artistDraft.basedCity}
-                              onChange={(e) => setArtistDraft({ ...artistDraft, basedCity: e.target.value })}
-                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                              required
+                              value={dateLabel}
+                              onChange={(e) => setDateLabel(e.target.value)}
+                              placeholder="e.g. Sun 20 Dec"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                             />
                           </div>
+
                           <div>
-                            <label className="block text-xs font-medium text-white/75 mb-1">
-                              Minimum Fee (₹ INR)
-                            </label>
+                            <label className="text-xs font-medium text-white/80 block mb-1">Start Time *</label>
+                            <input
+                              type="text"
+                              required
+                              value={timeLabel}
+                              onChange={(e) => setTimeLabel(e.target.value)}
+                              placeholder="e.g. 17:00 or 5:00 PM"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-medium text-white/80 block mb-1">Base Ticket Price (₹) *</label>
                             <input
                               type="number"
+                              required
                               min={0}
-                              placeholder="e.g. 8000"
-                              value={artistDraft.costPerEvent}
-                              onChange={(e) => setArtistDraft({ ...artistDraft, costPerEvent: Number(e.target.value) || 0 })}
-                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                              value={basePrice}
+                              onChange={(e) => setBasePrice(e.target.value)}
+                              placeholder="e.g. 349"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm font-mono focus:outline-none focus:border-[#D8FF48]"
                             />
                           </div>
+
                           <div>
-                            <label className="block text-xs font-medium text-white/75 mb-1">
-                              Sample Video Link (Public)
+                            <label className="text-xs font-medium text-white/80 block mb-1">Total Seats / Capacity *</label>
+                            <input
+                              type="number"
+                              required
+                              min={10}
+                              value={capacity}
+                              onChange={(e) => setCapacity(e.target.value)}
+                              placeholder="e.g. 100"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm font-mono focus:outline-none focus:border-[#D8FF48]"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-2">
+                            <label className="text-xs font-medium text-white/80 block mb-1">
+                              Poster Image URL
                             </label>
                             <input
                               type="text"
-                              placeholder="https://youtube.com/..."
-                              value={artistDraft.videoUrl}
-                              onChange={(e) => setArtistDraft({ ...artistDraft, videoUrl: e.target.value })}
-                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                              value={imageUrl}
+                              onChange={(e) => setImageUrl(e.target.value)}
+                              placeholder="https://... or /assets/events/ev_rock.jpg"
+                              className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
                             />
                           </div>
-                          <div>
-                            <label className="block text-xs font-medium text-white/75 mb-1">
-                              Portfolio / Channel (Admin Only)
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="https://..."
-                              value={artistDraft.channel}
-                              onChange={(e) => setArtistDraft({ ...artistDraft, channel: e.target.value })}
-                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-medium text-white/75 mb-1">
-                              Instagram Handle (Admin Only)
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="@handle"
-                              value={artistDraft.instagram}
-                              onChange={(e) => setArtistDraft({ ...artistDraft, instagram: e.target.value })}
-                              className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-white/75 mb-1">
-                            Past Shows &amp; Bio
-                          </label>
-                          <textarea
-                            rows={3}
-                            placeholder="Write short bio and past performances"
-                            value={artistDraft.previousEvents}
-                            onChange={(e) => setArtistDraft({ ...artistDraft, previousEvents: e.target.value })}
-                            className="w-full p-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
-                          />
-                        </div>
-                        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingArtistId(null);
-                              setArtistDraft(null);
-                            }}
-                            className="h-11 px-5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={artistSaveBusy}
-                            onClick={async () => {
-                              setArtistSaveBusy(true);
-                              setArtistSaveMsg(null);
-                              try {
-                                const token = window.sessionStorage.getItem('kesari_admin_token');
-                                const res = await fetch(`/api/admin/artists/${artist.id}`, {
-                                  method: 'PUT',
-                                  headers: {
-                                    'Content-Type': 'application/json',
-                                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                                  },
-                                  body: JSON.stringify(artistDraft),
-                                });
-                                const json = await res.json();
-                                if (!res.ok || !json.ok) {
-                                  setArtistSaveMsg(json.error || 'Failed to update artist.');
-                                } else {
-                                  setArtistOverrides((prev) => ({ ...prev, [artist.id]: json.artist }));
-                                  setArtistSaveMsg(`Saved changes to ${json.artist.name}.`);
-                                  setEditingArtistId(null);
-                                  setArtistDraft(null);
-                                }
-                              } catch {
-                                setArtistSaveMsg('Network error saving artist.');
-                              } finally {
-                                setArtistSaveBusy(false);
-                              }
-                            }}
-                            className="h-11 px-5 rounded-xl bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] font-bold text-xs disabled:opacity-50"
-                          >
-                            {artistSaveBusy ? 'Saving...' : 'Save Changes'}
-                          </button>
-                        </div>
-                      </div>
-                    )}
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-white/10">
                       <span className="text-xs text-white/75 font-mono">
@@ -1264,50 +1814,153 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
       {activeTab === 'ticket_analytics' && <TicketAnalyticsAdminTab events={events} />}
 
       {/* TAB 2: UPI Orders & Verification */}
-      {activeTab === 'orders' && (
+      {activeTab === 'orders' && (() => {
+        const nowMs = Date.now();
+        const expiredPasses = passes.filter((p) => isPassExpired(p, events, nowMs));
+        const activePasses = passes.filter((p) => !isPassExpired(p, events, nowMs));
+        const visiblePasses =
+          ordersFilter === 'expired'
+            ? expiredPasses
+            : ordersFilter === 'all'
+              ? passes
+              : activePasses;
+
+        return (
         <section aria-label="Customer Orders" className="space-y-3">
-          <div className="flex items-center justify-between px-1">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
             <div>
               <h3 className="text-base font-semibold text-white">UPI Orders &amp; Gate Passes</h3>
               <p className="text-xs text-white/60">
-                Review guest transaction references (UTRs) and confirm entry tickets.
+                Tickets &amp; minted passes auto-expire 1 day after the event ends.
               </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center p-1 rounded-full bg-white/[0.05] border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setOrdersFilter('active')}
+                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                    ordersFilter === 'active'
+                      ? 'bg-[#D8FF48] text-[#07070A]'
+                      : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  Active ({activePasses.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrdersFilter('expired')}
+                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                    ordersFilter === 'expired'
+                      ? 'bg-[#D8FF48] text-[#07070A]'
+                      : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  Expired ({expiredPasses.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrdersFilter('all')}
+                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                    ordersFilter === 'all'
+                      ? 'bg-[#D8FF48] text-[#07070A]'
+                      : 'text-white/70 hover:text-white'
+                  }`}
+                >
+                  All ({passes.length})
+                </button>
+              </div>
+              {onClearOrders && expiredPasses.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Delete all ${expiredPasses.length} expired ticket order(s)?`)) {
+                      void onClearOrders('expired', false);
+                    }
+                  }}
+                  className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white/85 whitespace-nowrap"
+                >
+                  Clear Expired
+                </button>
+              )}
+              {onClearOrders && passes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Clear ALL ${passes.length} ticket order(s) and reset sold ticket counts to 0?`)) {
+                      void onClearOrders('all', true);
+                    }
+                  }}
+                  className="h-9 px-3.5 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-300 whitespace-nowrap"
+                >
+                  Clear All Tickets
+                </button>
+              )}
             </div>
           </div>
 
-          {passes.length === 0 ? (
+          {visiblePasses.length === 0 ? (
             <div className="surface-charcoal rounded-[26px] p-8 text-center text-white/60 text-xs">
-              No orders logged yet. Guest ticket purchases will show up here.
+              {ordersFilter === 'expired'
+                ? 'No expired tickets.'
+                : ordersFilter === 'active'
+                  ? 'No active tickets right now.'
+                  : 'No orders logged yet. Guest ticket purchases will show up here.'}
             </div>
           ) : (
             <div className="space-y-2.5">
-              {passes.map((p) => (
+              {visiblePasses.map((p) => {
+                const expired = isPassExpired(p, events, nowMs);
+                return (
                 <div
                   key={p.id}
-                  className="surface-charcoal rounded-[22px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-white/10"
+                  className={`surface-charcoal rounded-[22px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border ${
+                    expired ? 'border-white/5 opacity-70' : 'border-white/10'
+                  }`}
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-dot text-lg text-white">{p.passCode}</span>
                       <span
                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                          p.status === 'pending_review'
-                            ? 'bg-[#D8FF48]/15 text-[#D8FF48]'
-                            : p.status === 'confirmed' || p.checkedIn
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-white/10 text-white/70'
+                          expired
+                            ? 'bg-rose-500/15 text-rose-300 border border-rose-500/25'
+                            : p.status === 'pending_review'
+                              ? 'bg-[#D8FF48]/15 text-[#D8FF48]'
+                              : p.status === 'rejected' || p.status === 'abandoned'
+                                ? 'bg-rose-500/15 text-rose-300'
+                                : p.status === 'awaiting_payment'
+                                  ? 'bg-amber-500/15 text-amber-300'
+                                  : p.checkedIn || p.status === 'confirmed'
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : 'bg-white/10 text-white/70'
                         }`}
                       >
-                        {p.status === 'pending_review'
-                          ? 'Awaiting UTR Review'
-                          : p.checkedIn
-                          ? 'Checked In'
-                          : 'Confirmed'}
+                        {expired
+                          ? 'Expired'
+                          : p.status === 'pending_review'
+                            ? 'Awaiting UTR Review'
+                            : p.status === 'rejected'
+                              ? 'Rejected'
+                              : p.status === 'abandoned'
+                                ? 'Abandoned'
+                                : p.status === 'awaiting_payment'
+                                  ? 'Awaiting Payment'
+                                  : p.checkedIn
+                                    ? 'Checked In'
+                                    : 'Confirmed'}
                       </span>
                     </div>
                     <p className="text-xs font-semibold text-white">{p.eventTitle}</p>
                     <p className="text-[11px] text-white/60">
-                      {p.quantity}× {p.tier} · {formatCurrencyINR(p.totalPaid)} · {p.dateLabel}
+                      {[
+                        `${p.quantity}× ${p.tier}`,
+                        formatCurrencyINR(p.totalPaid),
+                        p.dateLabel,
+                        p.customerName,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                     {p.utr && (
                       <p className="text-[11px] text-[#D8FF48] font-mono">
@@ -1317,7 +1970,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {p.status === 'pending_review' && onReviewOrder && (
+                    {!expired && p.status === 'pending_review' && onReviewOrder && (
                       <>
                         <button
                           type="button"
@@ -1335,74 +1988,139 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                         </button>
                       </>
                     )}
+                    {onDeleteOrder && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Delete ticket order ${p.passCode}?`)) {
+                            void onDeleteOrder(p.id);
+                          }
+                        }}
+                        aria-label={`Delete order ${p.passCode}`}
+                        className="w-9 h-9 rounded-full bg-white/5 hover:bg-rose-500/20 text-white/55 hover:text-rose-300 flex items-center justify-center transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
-      )}
+        );
+      })()}
 
       {/* TAB 3: Enquiries & Service Bookings */}
       {activeTab === 'enquiries' && (() => {
-        const filteredEnquiries = enquiries.filter((eq) => {
-          if (enquiryFilter === 'bookings') return false;
-          if (enquiryFilter === 'corporate') {
-            return eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
-          }
-          if (enquiryFilter === 'space') {
-            return eq.type === 'space' || /space|venue|hall/i.test(String(eq.title || ''));
-          }
-          if (enquiryFilter === 'gifts') {
-            return eq.type === 'gift' || eq.type === 'hamper' || /gift|hamper/i.test(String(eq.title || ''));
-          }
-          return true;
-        });
+        const nowMs = Date.now();
+        const expiredEnquiries = enquiries.filter((eq) => isRecordExpired(eq, events, nowMs));
+        const activeEnquiries = enquiries.filter((eq) => !isRecordExpired(eq, events, nowMs));
+        const expiredBookings = bookings.filter((b) => isRecordExpired(b as any, events, nowMs));
+        const activeBookings = bookings.filter((b) => !isRecordExpired(b as any, events, nowMs));
+        const totalExpiredCount = expiredEnquiries.length + expiredBookings.length;
+        const totalActiveCount = activeEnquiries.length + activeBookings.length;
+
+        const filteredEnquiries =
+          enquiryFilter === 'expired'
+            ? expiredEnquiries
+            : activeEnquiries.filter((eq) => {
+                if (enquiryFilter === 'bookings') return false;
+                if (enquiryFilter === 'corporate') {
+                  return eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
+                }
+                if (enquiryFilter === 'space') {
+                  return eq.type === 'space' || /space|venue|hall/i.test(String(eq.title || ''));
+                }
+                if (enquiryFilter === 'gifts') {
+                  return eq.type === 'gift' || eq.type === 'hamper' || /gift|hamper/i.test(String(eq.title || ''));
+                }
+                return true;
+              });
         const filteredBookings =
-          enquiryFilter === 'all' || enquiryFilter === 'bookings' ? bookings : [];
+          enquiryFilter === 'expired'
+            ? expiredBookings
+            : enquiryFilter === 'all' || enquiryFilter === 'bookings'
+              ? activeBookings
+              : [];
 
         return (
           <section aria-label="Bookings and Enquiries" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">
               <div>
                 <h3 className="text-base font-semibold text-white">
-                  Bookings &amp; Inquiries ({bookings.length + enquiries.length})
+                  Bookings &amp; Inquiries ({totalActiveCount} active)
                 </h3>
                 <p className="text-xs text-white/50">
-                  All corporate callbacks, space rental queries, gift enquiries, and service bookings.
+                  Corporate callbacks, space queries, gifts &amp; bookings auto-expire 1 day after their event date.
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {[
-                  { id: 'all', label: `All (${bookings.length + enquiries.length})` },
-                  { id: 'corporate', label: 'Corporate' },
-                  { id: 'space', label: 'Space Rental' },
-                  { id: 'gifts', label: 'Gifts' },
-                  { id: 'bookings', label: `Service (${bookings.length})` },
-                ].map((f) => (
+              <div className="flex flex-wrap items-center gap-2">
+                {onClearEnquiries && totalExpiredCount > 0 && (
                   <button
-                    key={f.id}
                     type="button"
-                    onClick={() => setEnquiryFilter(f.id as typeof enquiryFilter)}
-                    className={`h-8 px-3 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors ${
-                      enquiryFilter === f.id
-                        ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
-                        : 'bg-white/5 text-white/65 border-white/10 hover:text-white'
-                    }`}
+                    onClick={() => {
+                      if (window.confirm(`Delete all ${totalExpiredCount} expired enquiry/booking record(s)?`)) {
+                        void onClearEnquiries('expired');
+                        if (onClearBookings) void onClearBookings('expired');
+                      }
+                    }}
+                    className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white/85 whitespace-nowrap"
                   >
-                    {f.label}
+                    Clear Expired ({totalExpiredCount})
                   </button>
-                ))}
+                )}
+                {onClearEnquiries && enquiries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Remove ALL ${enquiries.length} enquiry record(s)?`)) {
+                        void onClearEnquiries('all');
+                      }
+                    }}
+                    className="h-8 px-3 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-semibold text-rose-300 whitespace-nowrap"
+                  >
+                    Clear All Enquiries
+                  </button>
+                )}
               </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-1">
+              {[
+                { id: 'all', label: `Active (${totalActiveCount})` },
+                { id: 'corporate', label: 'Corporate' },
+                { id: 'space', label: 'Space Rental' },
+                { id: 'gifts', label: 'Gifts' },
+                { id: 'bookings', label: `Service (${activeBookings.length})` },
+                { id: 'expired', label: `Expired (${totalExpiredCount})` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setEnquiryFilter(f.id as typeof enquiryFilter)}
+                  className={`h-8 px-3 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors ${
+                    enquiryFilter === f.id
+                      ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                      : 'bg-white/5 text-white/65 border-white/10 hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
 
             {filteredEnquiries.length === 0 && filteredBookings.length === 0 ? (
               <div className="surface-charcoal rounded-[26px] p-8 text-center text-white/55 text-xs border border-white/10">
-                No enquiries or bookings match this filter yet.
+                {enquiryFilter === 'expired'
+                  ? 'No expired enquiries or bookings.'
+                  : 'No enquiries or bookings match this filter yet.'}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {filteredEnquiries.map((eq) => {
+                  const isExpired = isRecordExpired(eq, events, nowMs);
                   const displayName = eq.customerName || eq.name || eq.title || 'Studio Enquiry';
                   const displayPhone = (eq.customerPhone || eq.phone || '').trim();
                   const displayEmail = (eq.customerEmail || eq.email || '').trim();
@@ -1430,14 +2148,25 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                     <div
                       key={eq.id}
                       className={`surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border ${
-                        isCallback ? 'border-[#D8FF48]/45 bg-[#11140A]' : 'border-white/12'
+                        isExpired
+                          ? 'border-white/5 opacity-70'
+                          : isCallback
+                            ? 'border-[#D8FF48]/45 bg-[#11140A]'
+                            : 'border-white/12'
                       }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider">
-                            {typeLabel}
-                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider">
+                              {typeLabel}
+                            </span>
+                            {isExpired && (
+                              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/25">
+                                Expired
+                              </span>
+                            )}
+                          </div>
                           {eq.createdAt && (
                             <span className="text-[10px] text-white/40 whitespace-nowrap">
                               {new Date(eq.createdAt).toLocaleString('en-IN', {
@@ -1450,93 +2179,345 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           )}
                         </div>
 
-                        <div>
-                          <h4 className="text-sm font-bold text-white leading-snug">
-                            {eq.title || displayName}
-                          </h4>
-                          {displayName && displayName !== eq.title && (
-                            <p className="text-xs text-white/75 mt-0.5">{displayName}</p>
-                          )}
-                        </div>
-
-                        {/* Highlighted Contact Number & Email */}
-                        {(displayPhone || displayEmail) && (
-                          <div className="rounded-xl bg-black/40 border border-white/10 px-3 py-2 space-y-1">
-                            {displayPhone && (
-                              <a
-                                href={`tel:${displayPhone}`}
-                                className="flex items-center gap-2 text-sm font-mono font-bold text-white hover:text-[#D8FF48]"
-                              >
-                                <Phone className="w-3.5 h-3.5 text-[#D8FF48] shrink-0" />
-                                <span>{displayPhone}</span>
-                              </a>
-                            )}
-                            {displayEmail && (
-                              <p className="text-[11px] text-white/60 truncate">{displayEmail}</p>
-                            )}
-                          </div>
-                        )}
-
-                        {displayDetail && (
-                          <p className="text-xs text-white/75 leading-relaxed">{displayDetail}</p>
-                        )}
-
-                        {metaTags.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {metaTags.map((tag, i) => (
+                        {/* Recurring Event Toggle */}
+                        <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-semibold text-white">Recurring Event</p>
+                              <p className="text-[10.5px] text-white/45">
+                                Stays live/upcoming automatically without moving to Past Events.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isRecurring}
+                              onClick={() => setIsRecurring((v) => !v)}
+                              className={`relative w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 ${isRecurring ? 'bg-[#D8FF48]' : 'bg-white/15'
+                                }`}
+                            >
                               <span
-                                key={i}
-                                className="px-2 py-0.5 rounded-full text-[10px] bg-white/8 text-white/75 border border-white/10"
-                              >
-                                {tag}
-                              </span>
-                            ))}
+                                className={`block w-5 h-5 rounded-full transition-transform ${isRecurring ? 'translate-x-5 bg-[#07070A]' : 'translate-x-0 bg-white'
+                                  }`}
+                              />
+                            </button>
                           </div>
-                        )}
-                      </div>
-
-                      <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono text-white/40">
-                          {eq.bookingCode ? `#${eq.bookingCode}` : eq.id}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {cleanDigits.length === 10 && (
-                            <>
-                              <a
-                                href={`tel:+91${cleanDigits}`}
-                                className="h-8 px-3 rounded-full bg-[#D8FF48] hover:bg-[#C8EE38] text-[#07070A] text-[11px] font-bold inline-flex items-center gap-1"
-                              >
-                                <Phone className="w-3 h-3" />
-                                <span>Call</span>
-                              </a>
-                              <a
-                                href={KESARI_CONTACT.whatsappUrl(
-                                  `Hi${displayName && displayName !== 'Corporate Callback' ? ` ${displayName}` : ''}, reaching out from Kesari Studio regarding your enquiry (${typeLabel}).`,
-                                )}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold inline-flex items-center gap-1"
-                              >
-                                <MessageSquare className="w-3 h-3" />
-                                <span>WhatsApp</span>
-                              </a>
-                            </>
+                          {isRecurring && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {['Every Friday', 'Every Saturday', 'Every Sunday', 'Every Weekend', 'Weekly', 'Monthly'].map(
+                                (rule) => (
+                                  <button
+                                    key={rule}
+                                    type="button"
+                                    onClick={() => setRecurrenceRule(rule)}
+                                    className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold border transition-colors ${recurrenceRule === rule
+                                      ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
+                                      : 'bg-white/5 text-white/70 border-white/10 hover:text-white'
+                                      }`}
+                                  >
+                                    {rule}
+                                  </button>
+                                ),
+                              )}
+                            </div>
                           )}
                         </div>
-                      </div>
-                    </div>
-                  );
-                })}
 
-                {filteredBookings.map((b) => (
+                        {/* Optional Multiple Shows Builder */}
+                        <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-semibold text-white">
+                                Multiple Shows (Optional)
+                              </p>
+                              <p className="text-[10.5px] text-white/45">
+                                Event only becomes Past after its latest show ends.
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const targetDate = dateLabel.trim() || 'Sat 9 Jan';
+                                  const presetSlots = [
+                                    { timeLabel: '10:00', endTime: '12:00' },
+                                    { timeLabel: '12:00', endTime: '14:00' },
+                                    { timeLabel: '14:00', endTime: '16:00' },
+                                    { timeLabel: '16:00', endTime: '18:00' },
+                                  ];
+                                  setShows((prev) => [
+                                    ...prev,
+                                    ...presetSlots.map((sl, i) => ({
+                                      id: `show-${Date.now()}-${i}`,
+                                      dateLabel: targetDate,
+                                      timeLabel: sl.timeLabel,
+                                      endTime: sl.endTime,
+                                    })),
+                                  ]);
+                                }}
+                                className="h-10 px-3.5 rounded-xl bg-[#D8FF48]/15 hover:bg-[#D8FF48]/25 border border-[#D8FF48]/35 text-xs font-semibold text-[#D8FF48]"
+                              >
+                                +4 Slots
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setShows((prev) => [
+                                    ...prev,
+                                    {
+                                      id: `show-${Date.now()}`,
+                                      dateLabel: dateLabel.trim() || '',
+                                      timeLabel: '19:00',
+                                      endTime: '',
+                                    },
+                                  ])
+                                }
+                                className="h-10 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add Slot</span>
+                              </button>
+                            </div>
+                          </div>
+                          {shows.map((s, idx) => (
+                            <div
+                              key={s.id}
+                              className="rounded-xl bg-black/45 border border-white/10 p-3 space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-white/80">
+                                  Show #{idx + 1}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setShows((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="h-8 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-medium inline-flex items-center gap-1"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  <span>Remove</span>
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-white/65 mb-1">
+                                    Show Date
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder="e.g. Sun 21 Dec"
+                                    value={s.dateLabel}
+                                    onChange={(e) =>
+                                      setShows((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, dateLabel: e.target.value } : row)),
+                                      )
+                                    }
+                                    className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-white/65 mb-1">
+                                    Start Time
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder="e.g. 19:00"
+                                    value={s.timeLabel}
+                                    onChange={(e) =>
+                                      setShows((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, timeLabel: e.target.value } : row)),
+                                      )
+                                    }
+                                    className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-white/65 mb-1">
+                                    End Time (Optional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder="e.g. 22:00"
+                                    value={s.endTime || ''}
+                                    onChange={(e) =>
+                                      setShows((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, endTime: e.target.value } : row)),
+                                      )
+                                    }
+                                    className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Optional Multiple Ticket Tiers Builder */}
+                        <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div>
+                              <p className="text-sm font-semibold text-white">
+                                Ticket Tiers (Optional)
+                              </p>
+                              <p className="text-xs text-white/55">
+                                Add bundles like Solo (1 seat), Duo (2 seats), Squad (4 seats).
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-3 flex-wrap">
+                              <label className="inline-flex items-center gap-2 text-xs font-medium text-white/80 cursor-pointer h-10 px-3 rounded-xl bg-white/5 border border-white/10">
+                                <input
+                                  type="checkbox"
+                                  checked={allInPricing}
+                                  onChange={(e) => setAllInPricing(e.target.checked)}
+                                  className="accent-[#D8FF48] w-4 h-4"
+                                />
+                                <span>All-in (no extra fee)</span>
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setTiers((prev) => [
+                                    ...prev,
+                                    { id: `tier-${Date.now()}`, name: '', price: Number(basePrice) || 499, seatsPerUnit: 1, allIn: allInPricing, perks: '' },
+                                  ])
+                                }
+                                className="h-10 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add Tier</span>
+                              </button>
+                            </div>
+                          </div>
+                          {tiers.map((t, idx) => (
+                            <div
+                              key={t.id}
+                              className="rounded-xl bg-black/45 border border-white/10 p-3 space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-white/80">
+                                  Tier #{idx + 1}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="h-8 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-medium inline-flex items-center gap-1"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  <span>Remove</span>
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-white/65 mb-1">
+                                    Tier Name
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder="e.g. Duo Pass (For Two)"
+                                    value={t.name}
+                                    onChange={(e) =>
+                                      setTiers((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)),
+                                      )
+                                    }
+                                    className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                                  />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2.5">
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-white/65 mb-1">
+                                      Price (₹ INR)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="1"
+                                      placeholder="599"
+                                      value={t.price}
+                                      onChange={(e) =>
+                                        setTiers((prev) =>
+                                          prev.map((row, i) =>
+                                            i === idx ? { ...row, price: Number(e.target.value) || 0 } : row,
+                                          ),
+                                        )
+                                      }
+                                      className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-white/65 mb-1">
+                                      Seats Included
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="1"
+                                      max="20"
+                                      placeholder="1"
+                                      value={t.seatsPerUnit ?? 1}
+                                      onChange={(e) =>
+                                        setTiers((prev) =>
+                                          prev.map((row, i) =>
+                                            i === idx ? { ...row, seatsPerUnit: Math.max(1, Number(e.target.value) || 1) } : row,
+                                          ),
+                                        )
+                                      }
+                                      className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
+                                    />
+                                  </div>
+                                </div>
+                                <div className="sm:col-span-2">
+                                  <label className="block text-[11px] font-medium text-white/65 mb-1">
+                                    Short Description / Perks (Optional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder="e.g. 2 entries · Best value · All-in"
+                                    value={t.perks || ''}
+                                    onChange={(e) =>
+                                      setTiers((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, perks: e.target.value } : row)),
+                                      )
+                                    }
+                                    className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                          {onDeleteEnquiry && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Remove enquiry "${eq.title || displayName}"?`)) {
+                                  void onDeleteEnquiry(eq.id);
+                                }
+                              }}
+                              aria-label={`Remove enquiry ${eq.title || displayName}`}
+                              className="w-8 h-8 rounded-full bg-white/5 hover:bg-rose-500/20 text-white/55 hover:text-rose-300 flex items-center justify-center transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                {filteredBookings.map((b) => {
+                  const isExpired = isRecordExpired(b as any, events, nowMs);
+                  return (
                   <div
                     key={b.id}
-                    className="surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border border-white/10"
+                    className={`surface-charcoal rounded-[22px] p-4 flex flex-col justify-between gap-3 border ${
+                      isExpired ? 'border-white/5 opacity-70' : 'border-white/10'
+                    }`}
                   >
                     <div className="space-y-1">
-                      <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
-                        {b.kind} Booking
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] uppercase font-bold text-[#D8FF48] tracking-wider block">
+                          {b.kind} Booking
+                        </span>
+                        {isExpired && (
+                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/25">
+                            Expired
+                          </span>
+                        )}
+                      </div>
                       <h4 className="text-sm font-semibold text-white">{b.title}</h4>
                       <p className="text-xs text-white/65">{b.detail}</p>
                     </div>
@@ -1544,26 +2525,47 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                       <span className="text-[11px] font-mono text-white/45">
                         #{b.bookingCode} · {formatCurrencyINR(b.totalPaid)}
                       </span>
-                      <span
-                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                          b.status === 'confirmed'
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                            : b.status === 'rejected'
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                            isExpired
                               ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                        }`}
-                      >
-                        {b.status === 'confirmed'
-                          ? 'Confirmed'
-                          : b.status === 'rejected'
-                            ? 'Rejected'
-                            : b.status === 'awaiting_payment'
-                              ? 'Awaiting Payment'
-                              : 'Pending Review'}
-                      </span>
+                              : b.status === 'confirmed'
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : b.status === 'rejected'
+                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          }`}
+                        >
+                          {isExpired
+                            ? 'Expired'
+                            : b.status === 'confirmed'
+                              ? 'Confirmed'
+                              : b.status === 'rejected'
+                                ? 'Rejected'
+                                : b.status === 'awaiting_payment'
+                                  ? 'Awaiting Payment'
+                                  : 'Pending Review'}
+                        </span>
+                        {onDeleteBooking && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm(`Remove booking #${b.bookingCode}?`)) {
+                                void onDeleteBooking(b.id);
+                              }
+                            }}
+                            aria-label={`Remove booking ${b.bookingCode}`}
+                            className="w-8 h-8 rounded-full bg-white/5 hover:bg-rose-500/20 text-white/55 hover:text-rose-300 flex items-center justify-center transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -1791,641 +2793,40 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                           ) : (
                             <span className="text-white/40">No phone</span>
                           )}
-                          <span>· {buyer.tier}</span>
-                          <span className="font-mono text-white/45">#{buyer.passCode}</span>
                         </div>
-                        {buyer.customerEmail && (
-                          <div className="text-[11px] text-white/45">{buyer.customerEmail}</div>
-                        )}
-                      </div>
 
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-bold text-white tabular-nums">
-                          {formatCurrencyINR(buyer.totalPaid)}
+                        {/* Gradient Theme selector */}
+                        <div>
+                          <label className="text-xs text-white/70 block mb-1.5">Atmosphere Theme</label>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {GRADIENT_OPTIONS.map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setTheme(opt.id)}
+                                className={`h-9 rounded-xl border text-xs font-medium flex items-center justify-center transition-all ${theme === opt.id
+                                  ? 'border-white bg-white/20 text-white'
+                                  : 'border-white/10 bg-black/25 text-white/60 hover:text-white'
+                                  }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <div className="text-[10px] text-white/45">
-                          {buyer.purchasedAt
-                            ? new Date(buyer.purchasedAt).toLocaleString('en-IN', {
-                                day: 'numeric',
-                                month: 'short',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })
-                            : ''}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })()}
 
-      {/* Create New Event Modal with Fydo 1-Click Auto-Importer */}
-      {showCreateModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Create new event"
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
-        >
-          <div className="surface-charcoal w-full sm:max-w-[560px] rounded-t-[34px] sm:rounded-[34px] p-6 sm:p-7 space-y-4 max-h-[92vh] overflow-y-auto border border-white/10 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold text-[#D8FF48] uppercase tracking-wider">
-                  Kesari Studio
-                </span>
-                <h3 className="text-lg font-semibold text-white">
-                  {editingEventId ? 'Edit Event Drop' : 'Launch New Event Drop'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={closeEventModal}
-                aria-label="Close event dialog"
-                className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                        {formError && <p className="text-xs text-rose-300 font-medium">{formError}</p>}
 
-            {/* Fydo 1-Click Auto-Importer Header */}
-            <div className="rounded-2xl bg-black/40 border border-white/15 p-3.5 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <DownloadCloud className="w-4 h-4 text-[#D8FF48]" />
-                  <span>1-Click Import from Fydo (URL or HTML)</span>
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="https://greet.fydo.in/... or paste HTML"
-                  value={fydoInput}
-                  onChange={(e) => setFydoInput(e.target.value)}
-                  className="flex-1 h-9 px-3 rounded-xl bg-black/50 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
-                />
-                <button
-                  type="button"
-                  onClick={handleFydoImport}
-                  disabled={isImporting}
-                  className="h-9 px-3.5 rounded-xl bg-[#D8FF48] text-black font-bold text-xs hover:bg-[#C8EE38] transition-colors shrink-0 disabled:opacity-50"
-                >
-                  {isImporting ? 'Parsing...' : 'Auto-Fill'}
-                </button>
-              </div>
-              {importNotice && (
-                <p className="text-[11px] text-[#D8FF48] font-medium">{importNotice}</p>
-              )}
-            </div>
-
-            {/* Manual Form */}
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="text-xs text-white/70 block mb-1">Event Title *</label>
-                  <input
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. AMOUR – Yash Raj Films Live Tribute"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-white/80 block mb-1">Artist or Host</label>
-                  <input
-                    type="text"
-                    value={artistOrHost}
-                    onChange={(e) => setArtistOrHost(e.target.value)}
-                    placeholder="e.g. Amour String Ensemble"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-white/80 block mb-1">Badge Tag (Optional)</label>
-                  <input
-                    type="text"
-                    value={badge}
-                    onChange={(e) => setBadge(e.target.value)}
-                    placeholder="e.g. Live Music"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-white/80 block mb-1">Venue / Hall *</label>
-                  <input
-                    type="text"
-                    required
-                    value={venue}
-                    onChange={(e) => setVenue(e.target.value)}
-                    placeholder="e.g. Grove Hall, Kesari Studio"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-white/80 block mb-1">City *</label>
-                  <input
-                    type="text"
-                    required
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="e.g. Bangalore"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-white/80 block mb-1">Date (shown on card) *</label>
-                  <input
-                    type="text"
-                    required
-                    value={dateLabel}
-                    onChange={(e) => setDateLabel(e.target.value)}
-                    placeholder="e.g. Sun 20 Dec"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-white/80 block mb-1">Start Time *</label>
-                  <input
-                    type="text"
-                    required
-                    value={timeLabel}
-                    onChange={(e) => setTimeLabel(e.target.value)}
-                    placeholder="e.g. 17:00 or 5:00 PM"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-white/80 block mb-1">Base Ticket Price (₹) *</label>
-                  <input
-                    type="number"
-                    required
-                    min={0}
-                    value={basePrice}
-                    onChange={(e) => setBasePrice(e.target.value)}
-                    placeholder="e.g. 349"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm font-mono focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-white/80 block mb-1">Total Seats / Capacity *</label>
-                  <input
-                    type="number"
-                    required
-                    min={10}
-                    value={capacity}
-                    onChange={(e) => setCapacity(e.target.value)}
-                    placeholder="e.g. 100"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm font-mono focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-medium text-white/80 block mb-1">
-                    Poster Image URL
-                  </label>
-                  <input
-                    type="text"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="https://... or /assets/events/ev_rock.jpg"
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/15 text-white text-sm focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="text-xs text-white/70 block mb-1">Event Description</label>
-                  <textarea
-                    rows={2}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="A soulful live acoustic session featuring..."
-                    className="w-full p-3 rounded-xl bg-black/30 border border-white/15 text-white text-xs focus:outline-none focus:border-[#D8FF48]"
-                  />
-                </div>
-              </div>
-
-              {/* Recurring Event Toggle */}
-              <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-white">Recurring Event</p>
-                    <p className="text-[10.5px] text-white/45">
-                      Stays live/upcoming automatically without moving to Past Events.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isRecurring}
-                    onClick={() => setIsRecurring((v) => !v)}
-                    className={`relative w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
-                      isRecurring ? 'bg-[#D8FF48]' : 'bg-white/15'
-                    }`}
-                  >
-                    <span
-                      className={`block w-5 h-5 rounded-full transition-transform ${
-                        isRecurring ? 'translate-x-5 bg-[#07070A]' : 'translate-x-0 bg-white'
-                      }`}
-                    />
-                  </button>
-                </div>
-                {isRecurring && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {['Every Friday', 'Every Saturday', 'Every Sunday', 'Every Weekend', 'Weekly', 'Monthly'].map(
-                      (rule) => (
                         <button
-                          key={rule}
-                          type="button"
-                          onClick={() => setRecurrenceRule(rule)}
-                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold border transition-colors ${
-                            recurrenceRule === rule
-                              ? 'bg-[#D8FF48] text-[#07070A] border-[#D8FF48]'
-                              : 'bg-white/5 text-white/70 border-white/10 hover:text-white'
-                          }`}
+                          type="submit"
+                          className="w-full h-12 rounded-2xl bg-[#D8FF48] text-[#07070A] font-bold text-sm hover:bg-[#C8EE38] transition-colors"
                         >
-                          {rule}
+                          {editingEventId ? 'Save Event Changes' : 'Publish Live Drop'}
                         </button>
-                      ),
-                    )}
+                      </form>
+                    </div>
                   </div>
                 )}
               </div>
-
-              {/* Optional Multiple Shows Builder */}
-              <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-white">
-                      Multiple Shows (Optional)
-                    </p>
-                    <p className="text-[10.5px] text-white/45">
-                      Event only becomes Past after its latest show ends.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const targetDate = dateLabel.trim() || 'Sat 9 Jan';
-                        const presetSlots = [
-                          { timeLabel: '10:00', endTime: '12:00' },
-                          { timeLabel: '12:00', endTime: '14:00' },
-                          { timeLabel: '14:00', endTime: '16:00' },
-                          { timeLabel: '16:00', endTime: '18:00' },
-                        ];
-                        setShows((prev) => [
-                          ...prev,
-                          ...presetSlots.map((sl, i) => ({
-                            id: `show-${Date.now()}-${i}`,
-                            dateLabel: targetDate,
-                            timeLabel: sl.timeLabel,
-                            endTime: sl.endTime,
-                          })),
-                        ]);
-                      }}
-                      className="h-10 px-3.5 rounded-xl bg-[#D8FF48]/15 hover:bg-[#D8FF48]/25 border border-[#D8FF48]/35 text-xs font-semibold text-[#D8FF48]"
-                    >
-                      +4 Slots
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setShows((prev) => [
-                          ...prev,
-                          {
-                            id: `show-${Date.now()}`,
-                            dateLabel: dateLabel.trim() || '',
-                            timeLabel: '19:00',
-                            endTime: '',
-                          },
-                        ])
-                      }
-                      className="h-10 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add Slot</span>
-                    </button>
-                  </div>
-                </div>
-                {shows.map((s, idx) => (
-                  <div
-                    key={s.id}
-                    className="rounded-xl bg-black/45 border border-white/10 p-3 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-white/80">
-                        Show #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShows((prev) => prev.filter((_, i) => i !== idx))}
-                        className="h-8 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-medium inline-flex items-center gap-1"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-medium text-white/65 mb-1">
-                          Show Date
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Sun 21 Dec"
-                          value={s.dateLabel}
-                          onChange={(e) =>
-                            setShows((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, dateLabel: e.target.value } : row)),
-                            )
-                          }
-                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-medium text-white/65 mb-1">
-                          Start Time
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 19:00"
-                          value={s.timeLabel}
-                          onChange={(e) =>
-                            setShows((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, timeLabel: e.target.value } : row)),
-                            )
-                          }
-                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-medium text-white/65 mb-1">
-                          End Time (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 22:00"
-                          value={s.endTime || ''}
-                          onChange={(e) =>
-                            setShows((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, endTime: e.target.value } : row)),
-                            )
-                          }
-                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Optional Multiple Ticket Tiers Builder */}
-              <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div>
-                    <p className="text-sm font-semibold text-white">
-                      Ticket Tiers (Optional)
-                    </p>
-                    <p className="text-xs text-white/55">
-                      Add bundles like Solo (1 seat), Duo (2 seats), Squad (4 seats).
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-white/80 cursor-pointer h-10 px-3 rounded-xl bg-white/5 border border-white/10">
-                      <input
-                        type="checkbox"
-                        checked={allInPricing}
-                        onChange={(e) => setAllInPricing(e.target.checked)}
-                        className="accent-[#D8FF48] w-4 h-4"
-                      />
-                      <span>All-in (no extra fee)</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTiers((prev) => [
-                          ...prev,
-                          { id: `tier-${Date.now()}`, name: '', price: Number(basePrice) || 499, seatsPerUnit: 1, allIn: allInPricing, perks: '' },
-                        ])
-                      }
-                      className="h-10 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add Tier</span>
-                    </button>
-                  </div>
-                </div>
-                {tiers.map((t, idx) => (
-                  <div
-                    key={t.id}
-                    className="rounded-xl bg-black/45 border border-white/10 p-3 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-white/80">
-                        Tier #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
-                        className="h-8 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-medium inline-flex items-center gap-1"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-medium text-white/65 mb-1">
-                          Tier Name
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Duo Pass (For Two)"
-                          value={t.name}
-                          onChange={(e) =>
-                            setTiers((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)),
-                            )
-                          }
-                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="block text-[11px] font-medium text-white/65 mb-1">
-                            Price (₹ INR)
-                          </label>
-                          <input
-                            type="number"
-                            min="1"
-                            placeholder="599"
-                            value={t.price}
-                            onChange={(e) =>
-                              setTiers((prev) =>
-                                prev.map((row, i) =>
-                                  i === idx ? { ...row, price: Number(e.target.value) || 0 } : row,
-                                ),
-                              )
-                            }
-                            className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-medium text-white/65 mb-1">
-                            Seats Included
-                          </label>
-                          <input
-                            type="number"
-                            min="1"
-                            max="20"
-                            placeholder="1"
-                            value={t.seatsPerUnit ?? 1}
-                            onChange={(e) =>
-                              setTiers((prev) =>
-                                prev.map((row, i) =>
-                                  i === idx ? { ...row, seatsPerUnit: Math.max(1, Number(e.target.value) || 1) } : row,
-                                ),
-                              )
-                            }
-                            className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
-                          />
-                        </div>
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-white/65 mb-1">
-                          Short Description / Perks (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 2 entries · Best value · All-in"
-                          value={t.perks || ''}
-                          onChange={(e) =>
-                            setTiers((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, perks: e.target.value } : row)),
-                            )
-                          }
-                          className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D8FF48]"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Meta Ads & Conversion Tracking (enabled by default for all future events) */}
-              <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-white">
-                      Meta Conversion Tracking
-                    </p>
-                    <p className="text-xs text-white/55">
-                      Tracks Pixel &amp; Conversions API purchases automatically.
-                    </p>
-                  </div>
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-white cursor-pointer shrink-0 h-10 px-3 rounded-xl bg-white/5 border border-white/10">
-                    <input
-                      type="checkbox"
-                      checked={metaTrackingEnabled}
-                      onChange={(e) => setMetaTrackingEnabled(e.target.checked)}
-                      className="accent-[#D8FF48] w-4 h-4"
-                    />
-                    <span>{metaTrackingEnabled ? 'On' : 'Off'}</span>
-                  </label>
-                </div>
-                {metaTrackingEnabled && (
-                  <div className="space-y-2.5">
-                    <div>
-                      <label className="block text-[11px] font-medium text-white/65 mb-1">
-                        Campaign Name (Optional, for Meta Ads URLs)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. maa_da_laadla_bengaluru_20261220"
-                        value={metaCampaign}
-                        onChange={(e) => setMetaCampaign(e.target.value)}
-                        className="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#D8FF48]"
-                      />
-                    </div>
-                    {editingEventId && (
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        {(['crimson_stage', 'ivory_editorial'] as const).map((variantKey) => (
-                          <button
-                            key={variantKey}
-                            type="button"
-                            onClick={() => {
-                              const slug =
-                                metaCampaign.trim() ||
-                                title
-                                  .toLowerCase()
-                                  .replace(/[^a-z0-9]+/g, '_')
-                                  .replace(/^_|_$/g, '')
-                                  .slice(0, 48) ||
-                                editingEventId;
-                              const url = `https://thekesari.com/event/${editingEventId}?utm_source=meta&utm_medium=paid_social&utm_campaign=${encodeURIComponent(slug)}&utm_content=${variantKey}`;
-                              void navigator.clipboard?.writeText(url);
-                              setCopiedMetaUrl(variantKey);
-                              window.setTimeout(() => setCopiedMetaUrl(null), 1800);
-                            }}
-                            className="h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex-1"
-                          >
-                            {copiedMetaUrl === variantKey
-                              ? `Copied ${variantKey}!`
-                              : `Copy Ad URL (${variantKey})`}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Gradient Theme selector */}
-              <div>
-                <label className="text-xs text-white/70 block mb-1.5">Atmosphere Theme</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {GRADIENT_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setTheme(opt.id)}
-                      className={`h-9 rounded-xl border text-xs font-medium flex items-center justify-center transition-all ${
-                        theme === opt.id
-                          ? 'border-white bg-white/20 text-white'
-                          : 'border-white/10 bg-black/25 text-white/60 hover:text-white'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {formError && <p className="text-xs text-rose-300 font-medium">{formError}</p>}
-
-              <button
-                type="submit"
-                className="w-full h-12 rounded-2xl bg-[#D8FF48] text-[#07070A] font-bold text-sm hover:bg-[#C8EE38] transition-colors"
-              >
-                {editingEventId ? 'Save Event Changes' : 'Publish Live Drop'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+              );
 };

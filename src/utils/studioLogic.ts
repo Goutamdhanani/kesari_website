@@ -78,7 +78,9 @@ export interface TicketPass {
   customerPhone?: string;
   customerEmail?: string;
   utr?: string;
-  status?: 'confirmed' | 'pending_review' | 'awaiting_payment' | 'rejected';
+  status?: 'confirmed' | 'pending_review' | 'awaiting_payment' | 'rejected' | 'expired' | 'abandoned';
+  expiresAt?: string;
+  expiredAt?: string;
 }
 
 export interface StudioBooking {
@@ -1393,6 +1395,14 @@ export function parseEventStartTimestamp(evt: StudioEvent, nowMs: number = Date.
       day = parseInt(dayMatch[1], 10);
       if (yearMatch) {
         year = parseInt(yearMatch[1], 10);
+      } else {
+        // Year-rollover guard: in Dec 2026, "Sat 9 Jan" means Jan 2027, not Jan 2026
+        const testMm = String(month + 1).padStart(2, '0');
+        const testDd = String(day).padStart(2, '0');
+        const testTs = Date.parse(`${year}-${testMm}-${testDd}T${hh}:${min}:00+05:30`);
+        if (Number.isFinite(testTs) && nowMs - testTs > 180 * 24 * 60 * 60 * 1000) {
+          year += 1;
+        }
       }
     }
   }
@@ -1402,6 +1412,103 @@ export function parseEventStartTimestamp(evt: StudioEvent, nowMs: number = Date.
   const isoStr = `${year}-${mm}-${dd}T${hh}:${min}:00+05:30`;
   const parsed = Date.parse(isoStr);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+export const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+export function getEventExpiryTimestamp(evt: StudioEvent, nowMs: number = Date.now()): number | null {
+  if (evt.isRecurring) return null;
+  const lastMs = getLastShowTimestamp(evt, nowMs);
+  return lastMs !== null ? lastMs + ONE_DAY_MS : null;
+}
+
+export function isPassExpired(
+  pass: Pick<TicketPass, 'status' | 'eventId' | 'dateLabel' | 'timeLabel' | 'expiresAt'>,
+  events: StudioEvent[] = [],
+  nowMs: number = Date.now(),
+): boolean {
+  if (pass.status === 'expired') return true;
+  if (pass.expiresAt) {
+    const expMs = Date.parse(pass.expiresAt);
+    if (Number.isFinite(expMs) && nowMs >= expMs) return true;
+  }
+  const linked = pass.eventId ? events.find((e) => e.id === pass.eventId) : undefined;
+  if (linked) {
+    const expMs = getEventExpiryTimestamp(linked, nowMs);
+    return expMs !== null && nowMs >= expMs;
+  }
+  if (pass.dateLabel) {
+    const startMs = parseEventStartTimestamp(
+      {
+        id: pass.eventId || '',
+        title: '',
+        artistOrHost: '',
+        category: 'music',
+        lineup: 'open-mic',
+        dateBucket: 'week',
+        theme: 'plum',
+        venue: '',
+        city: '',
+        dateLabel: pass.dateLabel,
+        timeLabel: pass.timeLabel || '23:59',
+        basePrice: 0,
+        capacity: 1,
+        sold: 0,
+        isLive: true,
+        imageUrl: '',
+        description: '',
+      },
+      nowMs,
+    );
+    if (startMs !== null && nowMs >= startMs + ONE_DAY_MS) return true;
+  }
+  return false;
+}
+
+export function isRecordExpired(
+  record: { status?: string; expiresAt?: string; eventId?: string; preferredDate?: string; eventDate?: string },
+  events: StudioEvent[] = [],
+  nowMs: number = Date.now(),
+): boolean {
+  if (record.status === 'expired') return true;
+  if (record.expiresAt) {
+    const expMs = Date.parse(record.expiresAt);
+    if (Number.isFinite(expMs) && nowMs >= expMs) return true;
+  }
+  if (record.eventId) {
+    const linked = events.find((e) => e.id === record.eventId);
+    if (linked) {
+      const expMs = getEventExpiryTimestamp(linked, nowMs);
+      if (expMs !== null && nowMs >= expMs) return true;
+    }
+  }
+  const rawDate = String(record.preferredDate || record.eventDate || '').trim();
+  if (rawDate) {
+    const parsedMs = parseEventStartTimestamp(
+      {
+        id: '',
+        title: '',
+        artistOrHost: '',
+        category: 'music',
+        lineup: 'open-mic',
+        dateBucket: 'week',
+        theme: 'plum',
+        venue: '',
+        city: '',
+        dateLabel: rawDate,
+        timeLabel: '23:59',
+        basePrice: 0,
+        capacity: 1,
+        sold: 0,
+        isLive: true,
+        imageUrl: '',
+        description: '',
+      },
+      nowMs,
+    );
+    if (parsedMs !== null && nowMs >= parsedMs + ONE_DAY_MS) return true;
+  }
+  return false;
 }
 
 export function getLastShowTimestamp(evt: StudioEvent, nowMs: number = Date.now()): number | null {

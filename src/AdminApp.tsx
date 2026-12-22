@@ -54,6 +54,44 @@ export const AdminApp: React.FC = () => {
   // Compute live metrics
   const metrics: StudioMetrics = computeStudioMetrics(events, passes);
 
+  const mapOrderToPass = (o: any): TicketPass => {
+    const rawStatus = String(o.status || 'pending_review');
+    const status: TicketPass['status'] =
+      rawStatus === 'confirmed'
+        ? 'confirmed'
+        : rawStatus === 'rejected'
+          ? 'rejected'
+          : rawStatus === 'expired'
+            ? 'expired'
+            : rawStatus === 'abandoned'
+              ? 'abandoned'
+              : rawStatus === 'awaiting_payment'
+                ? 'awaiting_payment'
+                : 'pending_review';
+    return {
+      id: o.id,
+      eventId: o.eventId,
+      eventTitle: o.eventTitle,
+      venue: o.venue || '',
+      dateLabel: o.dateLabel || '',
+      timeLabel: o.timeLabel || '',
+      tier: o.tier,
+      quantity: o.quantity,
+      totalPaid: o.totalAmount ?? o.totalPaid ?? 0,
+      passCode: o.reference || o.orderCode || o.passCode || `KSR-${String(o.id || '').slice(-4).toUpperCase()}`,
+      purchasedAt: o.createdAt || new Date().toISOString(),
+      checkedIn: Boolean(o.checkedIn),
+      theme: o.theme || 'plum',
+      status,
+      customerName: o.customerName || 'Studio Patron',
+      customerPhone: o.customerPhone || '',
+      customerEmail: o.customerEmail || '',
+      utr: o.utr,
+      expiresAt: o.expiresAt,
+      expiredAt: o.expiredAt,
+    };
+  };
+
   // Check saved session on mount
   useEffect(() => {
     const savedToken = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
@@ -75,29 +113,7 @@ export const AdminApp: React.FC = () => {
           setEvents(data.events);
         }
         if (data && data.orders && Array.isArray(data.orders)) {
-          // Map backend orders to passes for admin review
-          const mappedPasses: TicketPass[] = data.orders.map((o: any) => ({
-            id: o.id,
-            eventId: o.eventId,
-            eventTitle: o.eventTitle,
-            tier: o.tier,
-            quantity: o.quantity,
-            totalPaid: o.totalAmount,
-            passCode: o.reference || o.orderCode || `KSR-${o.id.slice(-4).toUpperCase()}`,
-            purchasedAt: o.createdAt || new Date().toISOString(),
-            checkedIn: Boolean(o.checkedIn) || o.status === 'confirmed',
-            status:
-              o.status === 'confirmed'
-                ? 'confirmed'
-                : o.status === 'rejected'
-                  ? 'rejected'
-                  : 'pending_review',
-            customerName: o.customerName || 'Studio Patron',
-            customerPhone: o.customerPhone || '',
-            customerEmail: o.customerEmail || '',
-            utr: o.utr,
-          }));
-          setPasses(mappedPasses);
+          setPasses(data.orders.map(mapOrderToPass));
         }
         if (data && data.bookings && Array.isArray(data.bookings)) {
           setBookings(data.bookings);
@@ -179,28 +195,7 @@ export const AdminApp: React.FC = () => {
             setCafeOrders(adminData.cafeOrders);
           }
           if (adminData && adminData.orders) {
-            const mappedPasses: TicketPass[] = adminData.orders.map((o: any) => ({
-              id: o.id,
-              eventId: o.eventId,
-              eventTitle: o.eventTitle,
-              tier: o.tier,
-              quantity: o.quantity,
-              totalPaid: o.totalAmount,
-              passCode: o.reference || o.orderCode || `KSR-${o.id.slice(-4).toUpperCase()}`,
-              purchasedAt: o.createdAt || new Date().toISOString(),
-              checkedIn: Boolean(o.checkedIn) || o.status === 'confirmed',
-              status:
-                o.status === 'confirmed'
-                  ? 'confirmed'
-                  : o.status === 'rejected'
-                    ? 'rejected'
-                    : 'pending_review',
-              customerName: o.customerName || 'Studio Patron',
-              customerPhone: o.customerPhone || '',
-              customerEmail: o.customerEmail || '',
-              utr: o.utr,
-            }));
-            setPasses(mappedPasses);
+            setPasses(adminData.orders.map(mapOrderToPass));
           }
         } catch {}
       } else {
@@ -323,6 +318,117 @@ export const AdminApp: React.FC = () => {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     }).catch(() => {});
+  };
+
+  const handleDeleteOrder = async (orderId: string) => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+      method: 'DELETE',
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (res.ok) {
+      setPasses((prev) => prev.filter((p) => p.id !== orderId));
+    }
+  };
+
+  const handleClearOrders = async (scope: 'expired' | 'all', resetEventSold = false) => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    const res = await fetch('/api/admin/orders/clear', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ scope, resetEventSold }),
+    });
+    if (res.ok) {
+      if (scope === 'all') {
+        setPasses([]);
+        if (resetEventSold) {
+          setEvents((prev) => prev.map((e) => ({ ...e, sold: 0 })));
+        }
+      } else {
+        const refreshRes = await fetch('/api/admin/data', {
+          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        });
+        const refreshed = await refreshRes.json().catch(() => null);
+        if (refreshRes.ok && Array.isArray(refreshed?.orders)) {
+          setPasses(refreshed.orders.map(mapOrderToPass));
+        }
+      }
+    }
+  };
+
+  const handleDeleteEnquiry = async (enquiryId: string) => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    const res = await fetch(`/api/admin/enquiries/${encodeURIComponent(enquiryId)}`, {
+      method: 'DELETE',
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (res.ok) {
+      setEnquiries((prev) => prev.filter((eq) => eq.id !== enquiryId));
+    }
+  };
+
+  const handleClearEnquiries = async (scope: 'expired' | 'all') => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    const res = await fetch('/api/admin/enquiries/clear', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ scope }),
+    });
+    if (res.ok) {
+      if (scope === 'all') {
+        setEnquiries([]);
+      } else {
+        const refreshRes = await fetch('/api/admin/data', {
+          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        });
+        const refreshed = await refreshRes.json().catch(() => null);
+        if (refreshRes.ok && Array.isArray(refreshed?.enquiries)) {
+          setEnquiries(refreshed.enquiries);
+        }
+      }
+    }
+  };
+
+  const handleDeleteBooking = async (bookingId: string) => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    const res = await fetch(`/api/admin/bookings/${encodeURIComponent(bookingId)}`, {
+      method: 'DELETE',
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (res.ok) {
+      setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+    }
+  };
+
+  const handleClearBookings = async (scope: 'expired' | 'all') => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    const res = await fetch('/api/admin/bookings/clear', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ scope }),
+    });
+    if (res.ok) {
+      if (scope === 'all') {
+        setBookings([]);
+      } else {
+        const refreshRes = await fetch('/api/admin/data', {
+          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        });
+        const refreshed = await refreshRes.json().catch(() => null);
+        if (refreshRes.ok && Array.isArray(refreshed?.bookings)) {
+          setBookings(refreshed.bookings);
+        }
+      }
+    }
   };
 
   const handleReviewOrder = (passId: string, status: 'confirmed' | 'rejected') => {
@@ -547,6 +653,12 @@ export const AdminApp: React.FC = () => {
           onUpdateEvent={handleUpdateEvent}
           onDeleteEvent={handleDeleteEvent}
           onReviewOrder={handleReviewOrder}
+          onDeleteOrder={handleDeleteOrder}
+          onClearOrders={handleClearOrders}
+          onDeleteEnquiry={handleDeleteEnquiry}
+          onClearEnquiries={handleClearEnquiries}
+          onDeleteBooking={handleDeleteBooking}
+          onClearBookings={handleClearBookings}
           onReviewArtist={(artistId, status) => {
             setArtists((prev) =>
               prev.map((a) => (a.id === artistId ? { ...a, status } : a))

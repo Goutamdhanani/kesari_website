@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Check, CheckCircle2, Copy, QrCode, X } from 'lucide-react';
 import QRCode from 'qrcode';
-import { TicketPass, formatCurrencyINR } from '../utils/studioLogic';
+import { TicketPass, formatCurrencyINR, isPassExpired } from '../utils/studioLogic';
 
 interface PassesWalletViewProps {
   passes: TicketPass[];
@@ -204,10 +204,14 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {passes.map((pass) => (
+            {passes.map((pass) => {
+              const expired = isPassExpired(pass);
+              return (
               <article
                 key={pass.id}
-                className="surface-charcoal rounded-[26px] p-4 sm:p-5 flex flex-col justify-between gap-4"
+                className={`surface-charcoal rounded-[26px] p-4 sm:p-5 flex flex-col justify-between gap-4 ${
+                  expired ? 'opacity-65' : ''
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -241,10 +245,14 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
                     </div>
                     <div
                       className={`text-[11px] font-medium ${
-                        pass.checkedIn ? 'text-[#D8FF48]' : 'text-white/55'
+                        expired
+                          ? 'text-rose-300'
+                          : pass.checkedIn
+                            ? 'text-[#D8FF48]'
+                            : 'text-white/55'
                       }`}
                     >
-                      {pass.checkedIn ? 'Checked In' : 'Ready at Gate'}
+                      {expired ? 'Expired' : pass.checkedIn ? 'Checked In' : 'Ready at Gate'}
                     </div>
                   </div>
 
@@ -261,20 +269,24 @@ export const PassesWalletView: React.FC<PassesWalletViewProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => onToggleCheckIn(pass.id)}
-                      className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                        pass.checkedIn
-                          ? 'bg-[#D8FF48] text-[#07070A]'
-                          : 'bg-white text-[#07070A] hover:bg-white/90'
+                      disabled={expired}
+                      onClick={() => !expired && onToggleCheckIn(pass.id)}
+                      className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
+                        expired
+                          ? 'bg-rose-500/20 text-rose-200 border border-rose-500/30'
+                          : pass.checkedIn
+                            ? 'bg-[#D8FF48] text-[#07070A]'
+                            : 'bg-white text-[#07070A] hover:bg-white/90'
                       }`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{pass.checkedIn ? 'Checked In' : 'Check In'}</span>
+                      <span>{expired ? 'Expired' : pass.checkedIn ? 'Checked In' : 'Check In'}</span>
                     </button>
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
