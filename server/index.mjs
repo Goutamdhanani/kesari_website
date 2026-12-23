@@ -1266,15 +1266,35 @@ app.post('/api/enquiries', publicPostRateLimiter, async (req, res) => {
       companyOrOccasion,
     } = body;
 
-    const cleanName = String(customerName || name || title || '').trim().slice(0, 120);
+    const cleanName = String(customerName || name || '').trim().slice(0, 120);
     const cleanPhone = String(customerPhone || phone || '').trim().slice(0, 30);
     const cleanEmail = String(customerEmail || email || '').trim().slice(0, 120);
     const cleanDetail = String(detail || message || notes || '').trim().slice(0, 500);
 
-    if (cleanName.length < 2 || (!cleanPhone && !cleanEmail && !cleanDetail)) {
+    if (cleanName.length < 2) {
       return res.status(400).json({
         ok: false,
-        error: 'Name/title and contact info or enquiry details are required.',
+        error: 'Please enter your name.',
+      });
+    }
+    const hasPhone = Boolean(cleanPhone);
+    const hasEmail = Boolean(cleanEmail);
+    if ((!hasPhone || !isValidPhone(cleanPhone)) && (!hasEmail || !isValidEmail(cleanEmail))) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Please enter a valid 10-digit phone number or email address.',
+      });
+    }
+    if (hasPhone && !isValidPhone(cleanPhone)) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Please enter a valid 10-digit phone number.',
+      });
+    }
+    if (hasEmail && !isValidEmail(cleanEmail)) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Please enter a valid email address.',
       });
     }
 

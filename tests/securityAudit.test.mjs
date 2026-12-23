@@ -526,4 +526,38 @@ test('Security audit fixes (items 1-8)', async (t) => {
   const pngImgRes = await fetch(`${baseUrl}/api/events/${pngEventId}/image`);
   assert.equal(pngImgRes.status, 200);
   assert.equal(pngImgRes.headers.get('content-type'), 'image/png');
+
+  // 9. /api/enquiries must reject anonymous enquiries without contact info, and save full contact data
+  const anonEnqRes = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type: 'organise_event',
+      title: 'Live Gig · Grove Hall',
+      detail: 'Stand-Up Comedy',
+    }),
+  });
+  assert.equal(anonEnqRes.status, 400);
+
+  const validOrgEnqRes = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type: 'organise_event',
+      title: 'Live Gig · Grove Hall (120 Seating / 30 Dance)',
+      detail: 'Stand-Up Comedy & Storytelling Shows (Up to 120 guests)',
+      customerName: 'Rohan Sharma',
+      customerPhone: '9876543210',
+      customerEmail: 'rohan@example.com',
+      eventType: 'Live Gig',
+      preferredDate: '2026-12-30',
+      guestCount: 'Up to 120',
+    }),
+  });
+  assert.equal(validOrgEnqRes.status, 201);
+  const validOrgEnqJson = await validOrgEnqRes.json();
+  assert.equal(validOrgEnqJson.enquiry.customerName, 'Rohan Sharma');
+  assert.equal(validOrgEnqJson.enquiry.customerPhone, '9876543210');
+  assert.equal(validOrgEnqJson.enquiry.customerEmail, 'rohan@example.com');
+  assert.equal(validOrgEnqJson.enquiry.guestCount, 'Up to 120');
 });

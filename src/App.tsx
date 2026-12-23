@@ -698,45 +698,65 @@ export default function App() {
     return { ok: true, created: res.created };
   };
 
-  const handleSubmitOrganiseInquiry = (params: {
+  const handleSubmitOrganiseInquiry = async (params: {
     format: string;
     capacityRange: string;
     venueRoom: string;
+    preferredDate: string;
     dateAndConcept: string;
-  }): StudioBooking => {
-    const created: StudioBooking = {
-      id: `org-${Date.now()}`,
-      kind: 'space',
-      title: `${params.format} · ${params.venueRoom}`,
-      detail: `${params.dateAndConcept} (${params.capacityRange} guests)`,
-      hoursOrMonths: 4,
-      totalPaid: 0,
-      status: 'pending_review',
-      bookingCode: `ORG-${1000 + ((bookings.length * 1493 + params.format.length * 97) % 8999)}`,
-      createdAt: new Date().toISOString(),
-    };
-    setBookings((prev) => [created, ...prev]);
-    fetch('/api/enquiries', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'organise_event',
-        title: created.title,
-        detail: created.detail,
-        bookingCode: created.bookingCode,
-      }),
-    }).catch(() => {});
-    setNotifications((prev) => [
-      {
-        id: `notif-${Date.now()}`,
-        title: `Event Inquiry ${created.bookingCode}`,
-        detail: `${created.title} · ${created.detail}`,
-        timeLabel: 'Just now',
-        read: false,
-      },
-      ...prev,
-    ]);
-    return created;
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string;
+  }): Promise<{ ok: true; booking: StudioBooking } | { ok: false; error: string }> => {
+    const title = `${params.format} · ${params.venueRoom}`;
+    const detail = `${params.dateAndConcept} (${params.capacityRange} guests)`;
+    try {
+      const res = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'organise_event',
+          title,
+          detail,
+          customerName: params.customerName,
+          customerPhone: params.customerPhone,
+          customerEmail: params.customerEmail,
+          eventType: params.format,
+          preferredDate: params.preferredDate,
+          guestCount: params.capacityRange,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.ok === false) {
+        return { ok: false, error: data?.error || 'Could not submit event enquiry. Please try again.' };
+      }
+      const savedCode = data?.enquiry?.bookingCode || `ORG-${1000 + (bookings.length % 8999)}`;
+      const created: StudioBooking = {
+        id: data?.enquiry?.id || `org-${Date.now()}`,
+        kind: 'space',
+        title,
+        detail: `${params.customerName} (${params.customerPhone}) · ${detail}`,
+        hoursOrMonths: 4,
+        totalPaid: 0,
+        status: 'pending_review',
+        bookingCode: savedCode,
+        createdAt: data?.enquiry?.createdAt || new Date().toISOString(),
+      };
+      setBookings((prev) => [created, ...prev]);
+      setNotifications((prev) => [
+        {
+          id: `notif-${Date.now()}`,
+          title: `Event Inquiry ${created.bookingCode}`,
+          detail: `${created.title} · ${created.detail}`,
+          timeLabel: 'Just now',
+          read: false,
+        },
+        ...prev,
+      ]);
+      return { ok: true, booking: created };
+    } catch {
+      return { ok: false, error: 'Network error submitting enquiry. Please check connection.' };
+    }
   };
 
   const handleTogglePassCheckIn = (passId: string) => {

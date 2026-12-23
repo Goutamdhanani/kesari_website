@@ -25,7 +25,11 @@ interface OrganiseEventModalProps {
     capacityRange: string;
     venueRoom: string;
     dateAndConcept: string;
-  }) => StudioBooking;
+    preferredDate: string;
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string;
+  }) => Promise<{ ok: true; booking: StudioBooking } | { ok: false; error: string }> | StudioBooking;
   onOpenAdminPortal?: () => void;
 }
 
@@ -98,7 +102,12 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
   const [format, setFormat] = useState('Live Gig');
   const [capacityRange, setCapacityRange] = useState('Up to 120');
   const [venueRoom, setVenueRoom] = useState(STUDIO_ROOMS[0].id);
+  const [preferredDate, setPreferredDate] = useState('');
   const [dateAndConcept, setDateAndConcept] = useState(initialConcept);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -133,29 +142,69 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
     const lines = [
       `Hi Kesari Studio! I'd like to organise an event:`,
       refCode ? `*Inquiry Ref:* ${refCode}` : '',
+      customerName.trim() ? `*Name:* ${customerName.trim()}` : '',
+      customerPhone.trim() ? `*Phone:* ${customerPhone.trim()}` : '',
+      customerEmail.trim() ? `*Email:* ${customerEmail.trim()}` : '',
       `*Event Format:* ${format}`,
       `*Studio Space:* ${venueRoom}`,
       `*Guests:* ${capacityRange}`,
-      dateAndConcept.trim() ? `*Date & Concept:* ${dateAndConcept.trim()}` : '',
+      preferredDate.trim() ? `*Preferred Date:* ${preferredDate.trim()}` : '',
+      dateAndConcept.trim() ? `*Concept / Notes:* ${dateAndConcept.trim()}` : '',
     ].filter(Boolean);
     return lines.join('\n');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    const cleanName = customerName.trim();
+    const digits = customerPhone.replace(/\D/g, '');
+    const cleanEmail = customerEmail.trim();
+    if (cleanName.length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (digits.length < 10) {
+      setError('Please enter your 10-digit mobile / WhatsApp number.');
+      return;
+    }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
     if (dateAndConcept.trim().length < 3) {
-      setError('Enter your preferred date and event concept (at least 3 characters).');
+      setError('Enter your event concept or notes (at least 3 characters).');
       return;
     }
     setError(null);
-    const created = onSubmitInquiry({
-      format,
-      capacityRange,
-      venueRoom,
-      dateAndConcept: dateAndConcept.trim(),
-    });
-    setSubmitted(created);
-    window.open(KESARI_CONTACT.whatsappUrl(buildWhatsAppMessage(created.bookingCode)), '_blank');
+    setSubmitting(true);
+    try {
+      const result = await onSubmitInquiry({
+        format,
+        capacityRange,
+        venueRoom,
+        preferredDate: preferredDate.trim(),
+        dateAndConcept: dateAndConcept.trim(),
+        customerName: cleanName,
+        customerPhone: digits.slice(-10),
+        customerEmail: cleanEmail,
+      });
+      if (result && 'ok' in result) {
+        if (!result.ok) {
+          setError(result.error || 'Could not save event enquiry. Please try again.');
+          return;
+        }
+        setSubmitted(result.booking);
+        window.open(KESARI_CONTACT.whatsappUrl(buildWhatsAppMessage(result.booking.bookingCode)), '_blank');
+      } else {
+        setSubmitted(result);
+        window.open(KESARI_CONTACT.whatsappUrl(buildWhatsAppMessage(result.bookingCode)), '_blank');
+      }
+    } catch {
+      setError('Network error submitting enquiry. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleWhatsAppChat = (refCode?: string) => {
@@ -413,20 +462,66 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
               );
             })()}
 
-            {/* Preferred Date & Concept */}
+            {/* Your Contact Details */}
+            <div className="rounded-[18px] bg-white/[0.03] border border-white/10 p-3.5 space-y-2.5">
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#D8FF48]">
+                YOUR CONTACT DETAILS *
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  id="org-name"
+                  type="text"
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Your Full Name *"
+                  className="w-full h-11 px-3.5 rounded-[12px] bg-black/35 border border-white/12 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#D8FF48]"
+                />
+                <input
+                  id="org-phone"
+                  type="tel"
+                  required
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="10-digit Mobile / WhatsApp *"
+                  className="w-full h-11 px-3.5 rounded-[12px] bg-black/35 border border-white/12 text-xs font-mono text-white placeholder:text-white/40 focus:outline-none focus:border-[#D8FF48]"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  id="org-email"
+                  type="email"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="Email (for confirmation copy)"
+                  className="w-full h-11 px-3.5 rounded-[12px] bg-black/35 border border-white/12 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#D8FF48]"
+                />
+                <input
+                  id="org-date"
+                  type="date"
+                  value={preferredDate}
+                  onChange={(e) => setPreferredDate(e.target.value)}
+                  aria-label="Preferred Date"
+                  className="w-full h-11 px-3.5 rounded-[12px] bg-black/35 border border-white/12 text-xs text-white [color-scheme:dark] focus:outline-none focus:border-[#D8FF48]"
+                />
+              </div>
+            </div>
+
+            {/* Event Concept / Notes */}
             <div>
               <label
                 htmlFor="org-concept"
                 className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45 mb-1.5"
               >
-                DATE &amp; SESSION CONCEPT
+                SESSION CONCEPT &amp; REQUIREMENTS *
               </label>
               <input
                 id="org-concept"
                 type="text"
+                required
                 value={dateAndConcept}
                 onChange={(e) => setDateAndConcept(e.target.value)}
-                placeholder="e.g. Fri 12 Dec · Candlelit acoustic session"
+                placeholder="e.g. Candlelit acoustic session or Stand-up show"
                 className="w-full h-11 px-3.5 rounded-[14px] bg-white/[0.03] border border-white/10 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/35"
               />
             </div>
@@ -454,9 +549,10 @@ export const OrganiseEventModal: React.FC<OrganiseEventModalProps> = ({
             <div className="border-t border-white/[0.08] pt-4 space-y-3">
               <button
                 type="submit"
-                className="w-full h-12 rounded-full bg-white text-[#07070A] font-semibold text-sm hover:bg-white/90 transition-colors"
+                disabled={submitting}
+                className="w-full h-12 rounded-full bg-white text-[#07070A] font-semibold text-sm hover:bg-white/90 disabled:opacity-50 transition-colors"
               >
-                Submit Event Request
+                {submitting ? 'Submitting Request...' : 'Submit Event Request'}
               </button>
 
               <div className="text-center">

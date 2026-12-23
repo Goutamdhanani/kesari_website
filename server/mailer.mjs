@@ -216,32 +216,53 @@ export async function sendEnquiryEmails(enquiry) {
       ? 'Corporate Callback Request'
       : enquiry.type === 'space'
         ? 'Venue / Space Rental Enquiry'
-        : enquiry.type === 'gift' || enquiry.type === 'hamper'
-          ? 'Gift Hamper Enquiry'
-          : enquiry.type || 'Venue Enquiry';
+        : enquiry.type === 'organise_event'
+          ? 'Organise Event / Venue Enquiry'
+          : enquiry.type === 'artist_booking'
+            ? 'Book Artist Enquiry'
+            : enquiry.type === 'contact'
+              ? 'Contact Page Enquiry'
+              : enquiry.type === 'gift' || enquiry.type === 'hamper' || enquiry.type === 'custom_gift_hamper'
+                ? 'Gift Hamper Enquiry'
+                : enquiry.type || 'Venue Enquiry';
 
-  const detailsHtml = buildDetailsRows([
+  const fieldPairs = [
     ['Reference', enquiry.bookingCode || enquiry.id],
     ['Type', typeLabel],
     ['Name', enquiry.customerName],
     ['Phone', enquiry.customerPhone],
     ['Email', enquiry.customerEmail],
     ['Event / Space', enquiry.eventType || enquiry.title],
+    ['Title', enquiry.title],
     ['Preferred Date', enquiry.preferredDate],
     ['Guests', enquiry.guestCount],
     ['Budget / Price', enquiry.budget],
     ['Quantity / Tier', enquiry.quantityTier],
     ['Company / Occasion', enquiry.companyOrOccasion],
     ['Message / Query', enquiry.detail || enquiry.notes],
-  ]);
+  ];
+  const detailsHtml = buildDetailsRows(fieldPairs);
+  const phoneDigits = String(enquiry.customerPhone || '').replace(/\D/g, '').slice(-10);
+  const actionLinksHtml =
+    phoneDigits.length === 10
+      ? `<div style="margin-top:14px;">
+           <a href="tel:+91${phoneDigits}" style="display:inline-block;padding:9px 16px;background:#d8ff48;color:#050507;font-size:12px;font-weight:700;border-radius:999px;text-decoration:none;margin-right:8px;">Call +91 ${phoneDigits}</a>
+           <a href="https://wa.me/91${phoneDigits}" style="display:inline-block;padding:9px 16px;background:#25d366;color:#050507;font-size:12px;font-weight:700;border-radius:999px;text-decoration:none;">WhatsApp Lead</a>
+         </div>`
+      : '';
 
   // 1. Admin notification email
   const adminHtml = wrapEmailLayout({
     eyebrow: `New ${typeLabel}`,
     title: enquiry.title || typeLabel,
-    bodyHtml: `<p style="margin:0 0 8px;">A new enquiry was submitted on thekesari.com:</p>${detailsHtml}`,
+    bodyHtml: `<p style="margin:0 0 8px;">A new enquiry was submitted on thekesari.com:</p>${detailsHtml}${actionLinksHtml}`,
   });
-  const adminText = `New ${typeLabel}\nRef: ${enquiry.bookingCode || enquiry.id}\nName: ${enquiry.customerName}\nPhone: ${enquiry.customerPhone}\nEmail: ${enquiry.customerEmail}\nDetails: ${enquiry.detail || enquiry.notes || ''}`;
+  const adminText = [
+    `New ${typeLabel}`,
+    ...fieldPairs
+      .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+      .map(([k, v]) => `${k}: ${v}`),
+  ].join('\n');
 
   const tasks = [
     sendStudioEmail({
