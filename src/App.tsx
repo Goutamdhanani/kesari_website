@@ -69,8 +69,6 @@ const loadTicketModal = () =>
   import('./components/TicketCalibrationModal').then((m) => ({ default: m.TicketCalibrationModal }));
 const loadServiceModal = () =>
   import('./components/ServiceBookingModal').then((m) => ({ default: m.ServiceBookingModal }));
-const loadOrganiseModal = () =>
-  import('./components/OrganiseEventModal').then((m) => ({ default: m.OrganiseEventModal }));
 const loadEventDetail = () =>
   import('./components/EventDetailPage').then((m) => ({ default: m.EventDetailPage }));
 const loadEventExtras = () =>
@@ -92,7 +90,6 @@ const loadPassesWallet = () =>
 
 const TicketCalibrationModal = lazy(loadTicketModal);
 const ServiceBookingModal = lazy(loadServiceModal);
-const OrganiseEventModal = lazy(loadOrganiseModal);
 const EventDetailPage = lazy(loadEventDetail);
 const EventExtrasPage = lazy(loadEventExtras);
 const GiftsHampersPage = lazy(loadGiftsPage);
@@ -351,8 +348,7 @@ export default function App() {
     };
   }, [activeTab, selectedEventId, analyticsTick]);
   const [activeServiceKind, setActiveServiceKind] = useState<ServiceKind | null>(null);
-  const [organiseOpen, setOrganiseOpen] = useState<boolean>(false);
-  const [organiseInitialConcept, setOrganiseInitialConcept] = useState<string>('');
+  const [spaceInitialQuery, setSpaceInitialQuery] = useState<string>('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showStudioMenu, setShowStudioMenu] = useState(false);
   const [activeStudioSubPage, setActiveStudioSubPage] = useState<string>(
@@ -376,10 +372,10 @@ export default function App() {
 
   useEffect(() => {
     const hasOverlayOpen = Boolean(
-      checkoutEventId || activeServiceKind || organiseOpen || showStudioMenu || showNotifications
+      checkoutEventId || activeServiceKind || showStudioMenu || showNotifications
     );
     setSmoothScrollPaused(hasOverlayOpen);
-  }, [checkoutEventId, activeServiceKind, organiseOpen, showStudioMenu, showNotifications]);
+  }, [checkoutEventId, activeServiceKind, showStudioMenu, showNotifications]);
 
   useEffect(() => {
     if (isInitialLoading || isTabLoading) return;
@@ -468,7 +464,6 @@ export default function App() {
       prefetchChunk('ticket-modal', loadTicketModal);
       prefetchChunk('service-modal', loadServiceModal);
       prefetchChunk('event-detail', loadEventDetail);
-      prefetchChunk('organise-modal', loadOrganiseModal);
       prefetchChunk('event-extras', loadEventExtras);
       prefetchChunk('gifts-page', loadGiftsPage);
       prefetchChunk('artists-page', loadArtistsPage);
@@ -698,65 +693,9 @@ export default function App() {
     return { ok: true, created: res.created };
   };
 
-  const handleSubmitOrganiseInquiry = async (params: {
-    format: string;
-    capacityRange: string;
-    venueRoom: string;
-    preferredDate: string;
-    dateAndConcept: string;
-    customerName: string;
-    customerPhone: string;
-    customerEmail: string;
-  }): Promise<{ ok: true; booking: StudioBooking } | { ok: false; error: string }> => {
-    const title = `${params.format} · ${params.venueRoom}`;
-    const detail = `${params.dateAndConcept} (${params.capacityRange} guests)`;
-    try {
-      const res = await fetch('/api/enquiries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'organise_event',
-          title,
-          detail,
-          customerName: params.customerName,
-          customerPhone: params.customerPhone,
-          customerEmail: params.customerEmail,
-          eventType: params.format,
-          preferredDate: params.preferredDate,
-          guestCount: params.capacityRange,
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || data?.ok === false) {
-        return { ok: false, error: data?.error || 'Could not submit event enquiry. Please try again.' };
-      }
-      const savedCode = data?.enquiry?.bookingCode || `ORG-${1000 + (bookings.length % 8999)}`;
-      const created: StudioBooking = {
-        id: data?.enquiry?.id || `org-${Date.now()}`,
-        kind: 'space',
-        title,
-        detail: `${params.customerName} (${params.customerPhone}) · ${detail}`,
-        hoursOrMonths: 4,
-        totalPaid: 0,
-        status: 'pending_review',
-        bookingCode: savedCode,
-        createdAt: data?.enquiry?.createdAt || new Date().toISOString(),
-      };
-      setBookings((prev) => [created, ...prev]);
-      setNotifications((prev) => [
-        {
-          id: `notif-${Date.now()}`,
-          title: `Event Inquiry ${created.bookingCode}`,
-          detail: `${created.title} · ${created.detail}`,
-          timeLabel: 'Just now',
-          read: false,
-        },
-        ...prev,
-      ]);
-      return { ok: true, booking: created };
-    } catch {
-      return { ok: false, error: 'Network error submitting enquiry. Please check connection.' };
-    }
+  const openSpaceBookingModal = (concept?: string) => {
+    setSpaceInitialQuery(concept ? `Interested in: ${concept}` : '');
+    setActiveServiceKind('space');
   };
 
   const handleTogglePassCheckIn = (passId: string) => {
@@ -1110,10 +1049,7 @@ export default function App() {
                         <CategoryOrbs
                           selectedCategory={selectedCategory}
                           onSelectCategory={setSelectedCategory}
-                          onOpenOrganise={() => {
-                            setOrganiseInitialConcept('');
-                            setOrganiseOpen(true);
-                          }}
+                          onOpenOrganise={() => openSpaceBookingModal()}
                           onOpenAccessories={() => handleSelectTab('artists')}
                           onOpenArtist={() => handleSelectTab('extras')}
                           onOpenEvents={() => {
@@ -1180,21 +1116,18 @@ export default function App() {
                   onToggleSave={handleToggleSave}
                   onSelectEvent={handleOpenEvent}
                   onViewAll={() => handleSelectTab('schedule')}
-                  onBookUs={(title) => {
-                    setOrganiseInitialConcept(title || '');
-                    setOrganiseOpen(true);
-                  }}
+                  onBookUs={(title) => openSpaceBookingModal(title)}
                 />
 
-                {/* Studio Services + Organise Your Event Bento */}
+                {/* Studio Services Bento */}
                 <LazySection minHeight="220px">
                   <StudioServicesSection
                     bookingsCount={bookings.length}
-                    onOpenService={(kind) => setActiveServiceKind(kind)}
-                    onPlanEvent={() => {
-                      setOrganiseInitialConcept('');
-                      setOrganiseOpen(true);
+                    onOpenService={(kind) => {
+                      setSpaceInitialQuery('');
+                      setActiveServiceKind(kind);
                     }}
+                    onPlanEvent={() => openSpaceBookingModal()}
                   />
                 </LazySection>
 
@@ -1389,24 +1322,16 @@ export default function App() {
           />
         )}
 
-        {/* Studio Services Booking Modal */}
+        {/* Studio Services Booking Modal (unified space, gear & membership booking) */}
         {activeServiceKind && (
           <ServiceBookingModal
             kind={activeServiceKind}
-            onClose={() => setActiveServiceKind(null)}
-            onConfirmBooking={handleConfirmServiceBooking}
-          />
-        )}
-
-        {/* Organise Your Event Modal */}
-        {organiseOpen && (
-          <OrganiseEventModal
-            initialConcept={organiseInitialConcept}
+            initialQuery={activeServiceKind === 'space' ? spaceInitialQuery : undefined}
             onClose={() => {
-              setOrganiseOpen(false);
-              setOrganiseInitialConcept('');
+              setActiveServiceKind(null);
+              setSpaceInitialQuery('');
             }}
-            onSubmitInquiry={handleSubmitOrganiseInquiry}
+            onConfirmBooking={handleConfirmServiceBooking}
           />
         )}
       </Suspense>

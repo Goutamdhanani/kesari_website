@@ -30,6 +30,7 @@ import {
 
 interface ServiceBookingModalProps {
   kind: ServiceKind;
+  initialQuery?: string;
   onClose: () => void;
   onConfirmBooking: (params: {
     option: ServiceOption;
@@ -188,6 +189,7 @@ const MEMBERSHIP_MATRIX_ROWS: Array<{
 
 export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   kind,
+  initialQuery = '',
   onClose,
   onConfirmBooking,
 }) => {
@@ -210,8 +212,12 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
-  const [spaceQuery, setSpaceQuery] = useState('');
+  const [spaceQuery, setSpaceQuery] = useState(initialQuery);
   const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
+
+  useEffect(() => {
+    if (initialQuery) setSpaceQuery(initialQuery);
+  }, [initialQuery]);
   const [paymentRef, setPaymentRef] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<StudioBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -300,12 +306,17 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
     e.preventDefault();
     const cleanName = customerName.trim();
     const phoneDigits = customerPhone.replace(/\D/g, '');
+    const cleanEmail = customerEmail.trim();
     if (cleanName.length < 2) {
       setError('Please enter your name.');
       return;
     }
     if (phoneDigits.length < 10) {
       setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid email address.');
       return;
     }
 
@@ -342,6 +353,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
         `• Starting Price: ${formatCurrencyINR(total)} / ${selectedOption.unitLabel} (final price as per event)`,
         `• Name: ${cleanName}`,
         `• Phone: ${phoneDigits.slice(-10)}`,
+        cleanEmail ? `• Email: ${cleanEmail}` : null,
         queryText ? `• Event / Query: ${queryText}` : null,
         `• Enquiry Ref: ${bookingCode}`,
       ]
