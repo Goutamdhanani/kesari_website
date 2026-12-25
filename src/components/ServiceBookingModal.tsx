@@ -329,13 +329,14 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
       const res = await fetch('/api/enquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
         body: JSON.stringify({
           type: 'space',
           title: `Space Enquiry: ${selectedOption.name}`,
           detail: detailLine,
           customerName: cleanName,
           customerPhone: phoneDigits.slice(-10),
-          customerEmail: customerEmail.trim(),
+          customerEmail: cleanEmail,
           message: queryText || `Interested in booking ${selectedOption.name}`,
           eventType: selectedOption.name,
           budget: `Starting at ${formatCurrencyINR(total)}`,
@@ -360,20 +361,19 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
         .filter(Boolean)
         .join('\n');
 
-      window.open(KESARI_CONTACT.whatsappUrl(waMsg), '_blank', 'noopener,noreferrer');
-
       setConfirmed({
         id: data?.enquiry?.id || bookingCode,
         kind: 'space',
         title: selectedOption.name,
-        detail: `${detailLine} · Saved to Admin & sent to WhatsApp`,
+        detail: `${detailLine} · Saved to Admin & ready for WhatsApp`,
         hoursOrMonths: activeDuration,
         totalPaid: total,
         bookingCode,
-        createdAt: new Date().toISOString(),
+        createdAt: data?.enquiry?.createdAt || new Date().toISOString(),
         status: 'pending_review',
       });
       setPaymentRef(bookingCode);
+      window.open(KESARI_CONTACT.whatsappUrl(waMsg), '_blank', 'noopener,noreferrer');
       try {
         confetti({ particleCount: 55, spread: 55, origin: { y: 0.7 } });
       } catch {}
@@ -605,6 +605,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
                 await fetch('/api/bookings', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
+                  keepalive: true,
                   body: JSON.stringify({
                     serviceId: selectedOption.id,
                     kind,
@@ -1189,7 +1190,7 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>
-                  {submittingEnquiry ? 'Saving Enquiry...' : 'Send Query on WhatsApp'}
+                  {submittingEnquiry ? 'Saving to Admin...' : 'Save & Send Query on WhatsApp'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>

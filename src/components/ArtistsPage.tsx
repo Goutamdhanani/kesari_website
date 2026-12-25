@@ -478,13 +478,16 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
               const res = await fetch('/api/enquiries', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                keepalive: true,
                 body: JSON.stringify({
                   type: 'artist_booking',
-                  title: `Book Artist: ${getArtistDisplayName(enquiryArtist)}`,
+                  title: `Book Artist: ${getArtistDisplayName(enquiryArtist)} (${enquiryArtist.genre})`,
                   detail: `${enquiryData.eventType} · ${enquiryData.date} · ${enquiryData.venue || 'Bangalore'}`,
                   customerName: enquiryData.name.trim(),
                   customerPhone: enquiryData.phone.trim(),
                   customerEmail: enquiryData.email.trim(),
+                  eventType: enquiryData.eventType,
+                  preferredDate: enquiryData.date,
                 }),
               });
               if (!res.ok) {

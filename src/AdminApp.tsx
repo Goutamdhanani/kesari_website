@@ -93,6 +93,43 @@ export const AdminApp: React.FC = () => {
     };
   };
 
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const applyAdminDataPayload = (data: any) => {
+    if (!data) return;
+    if (Array.isArray(data.events)) setEvents(data.events);
+    if (Array.isArray(data.orders)) setPasses(data.orders.map(mapOrderToPass));
+    if (Array.isArray(data.bookings)) setBookings(data.bookings);
+    if (Array.isArray(data.enquiries)) setEnquiries(data.enquiries);
+    if (data.settings) setStudioSettings(data.settings);
+    if (Array.isArray(data.artists)) setArtists(data.artists);
+    if (Array.isArray(data.cafeOrders)) setCafeOrders(data.cafeOrders);
+  };
+
+  const refreshAdminData = async ({ silent = false } = {}) => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    if (!token) return;
+    if (!silent) setIsRefreshing(true);
+    try {
+      const res = await fetch('/api/admin/data', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (res.status === 401 || res.status === 403) {
+        window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        setIsAuthenticated(false);
+        return;
+      }
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      applyAdminDataPayload(data);
+    } catch {
+      // ignore transient network errors during background sync
+    } finally {
+      if (!silent) setIsRefreshing(false);
+    }
+  };
+
   // Check saved session on mount
   useEffect(() => {
     const savedToken = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
@@ -104,33 +141,14 @@ export const AdminApp: React.FC = () => {
     // Verify token with backend
     fetch('/api/admin/data', {
       headers: { Authorization: `Bearer ${savedToken}` },
+      cache: 'no-store',
     })
       .then((res) => {
         if (res.ok) return res.json();
         throw new Error('Token expired or invalid');
       })
       .then((data) => {
-        if (data && data.events && Array.isArray(data.events)) {
-          setEvents(data.events);
-        }
-        if (data && data.orders && Array.isArray(data.orders)) {
-          setPasses(data.orders.map(mapOrderToPass));
-        }
-        if (data && data.bookings && Array.isArray(data.bookings)) {
-          setBookings(data.bookings);
-        }
-        if (data && data.enquiries && Array.isArray(data.enquiries)) {
-          setEnquiries(data.enquiries);
-        }
-        if (data && data.settings) {
-          setStudioSettings(data.settings);
-        }
-        if (data && data.artists && Array.isArray(data.artists)) {
-          setArtists(data.artists);
-        }
-        if (data && data.cafeOrders && Array.isArray(data.cafeOrders)) {
-          setCafeOrders(data.cafeOrders);
-        }
+        applyAdminDataPayload(data);
         setIsAuthenticated(true);
       })
       .catch(() => {
@@ -141,6 +159,28 @@ export const AdminApp: React.FC = () => {
         setIsCheckingSession(false);
       });
   }, []);
+
+  // Live auto-sync when Admin tab is open / refocused so new submissions appear immediately
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshAdminData({ silent: true });
+      }
+    };
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshAdminData({ silent: true });
+      }
+    }, 15_000);
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.clearInterval(poll);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [isAuthenticated]);
 
   // Rate-limiting lockout countdown timer
   useEffect(() => {
@@ -649,7 +689,17 @@ export const AdminApp: React.FC = () => {
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => void refreshAdminData()}
+              disabled={isRefreshing}
+              title="Refresh live admin data"
+              className="h-9 px-3 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
+            </button>
             <a
               href="/"
               className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"

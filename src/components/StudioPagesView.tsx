@@ -36,6 +36,7 @@ const CorporateCallbackForm: React.FC = () => {
       const res = await fetch('/api/enquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
         body: JSON.stringify({
           type: 'corporate_callback',
           title: 'Corporate Callback Request',

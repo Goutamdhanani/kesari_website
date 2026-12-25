@@ -424,9 +424,10 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
     const code = `GFT-${Date.now().toString().slice(-5)}`;
 
     try {
-      await fetch('/api/enquiries', {
+      const res = await fetch('/api/enquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
         body: JSON.stringify({
           type: 'custom_gift_hamper',
           title: `${bookingItem.title} (${quantityTier})`,
@@ -439,7 +440,12 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
           brandingStyle,
         }),
       });
-      setSubmittedCode(code);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.ok === false) {
+        setFormError(data?.error || 'Could not save enquiry right now. Please try again.');
+        return;
+      }
+      setSubmittedCode(data?.enquiry?.bookingCode || code);
       openGiftWhatsApp(bookingItem, {
         quantityTier,
         brandingStyle,
