@@ -1737,6 +1737,20 @@ class DatabaseService {
       ...(enquiryData.brandingStyle ? { brandingStyle: String(enquiryData.brandingStyle).trim() } : {}),
       ...(enquiryData.companyOrOccasion ? { companyOrOccasion: String(enquiryData.companyOrOccasion).trim() } : {}),
       ...(enquiryData.notes ? { notes: String(enquiryData.notes).trim() } : {}),
+      ...(enquiryData.artistId ? { artistId: String(enquiryData.artistId).trim() } : {}),
+      ...(enquiryData.requestedArtistName ? { requestedArtistName: String(enquiryData.requestedArtistName).trim() } : {}),
+      ...(enquiryData.requestedArtistPhone ? { requestedArtistPhone: String(enquiryData.requestedArtistPhone).trim() } : {}),
+      ...(enquiryData.requestedArtistEmail ? { requestedArtistEmail: String(enquiryData.requestedArtistEmail).trim() } : {}),
+      ...(enquiryData.requestedArtistCity ? { requestedArtistCity: String(enquiryData.requestedArtistCity).trim() } : {}),
+      ...(enquiryData.requestedArtistGenre ? { requestedArtistGenre: String(enquiryData.requestedArtistGenre).trim() } : {}),
+      ...(Number.isFinite(Number(enquiryData.requestedArtistFee)) && Number(enquiryData.requestedArtistFee) > 0
+        ? { requestedArtistFee: Number(enquiryData.requestedArtistFee) }
+        : {}),
+      ...(enquiryData.requestedArtistVideoUrl ? { requestedArtistVideoUrl: String(enquiryData.requestedArtistVideoUrl).trim() } : {}),
+      ...(enquiryData.assignedArtistId ? { assignedArtistId: String(enquiryData.assignedArtistId).trim() } : {}),
+      ...(enquiryData.assignedArtistName ? { assignedArtistName: String(enquiryData.assignedArtistName).trim() } : {}),
+      ...(enquiryData.assignedArtistPhone ? { assignedArtistPhone: String(enquiryData.assignedArtistPhone).trim() } : {}),
+      ...(enquiryData.assignmentStatus ? { assignmentStatus: String(enquiryData.assignmentStatus).trim() } : {}),
       status: 'pending_review',
       createdAt: new Date().toISOString(),
     };
@@ -1750,6 +1764,65 @@ class DatabaseService {
       this.saveLocalFile();
     }
     return item;
+  }
+
+  publicEnquiry(enquiry) {
+    if (!enquiry || typeof enquiry !== 'object') return enquiry;
+    const {
+      requestedArtistName: _ran,
+      requestedArtistPhone: _rap,
+      requestedArtistEmail: _rae,
+      requestedArtistVideoUrl: _rav,
+      assignedArtistName: _aan,
+      assignedArtistPhone: _aap,
+      adminNotes: _an,
+      ...safe
+    } = enquiry;
+    if (enquiry.type === 'artist_booking') {
+      const genreLabel = enquiry.requestedArtistGenre ? ` (${enquiry.requestedArtistGenre})` : '';
+      safe.title = `Book Artist: Kesari Artist${genreLabel}`;
+    }
+    return safe;
+  }
+
+  async updateEnquiry(enquiryId, patch = {}) {
+    await this.ensureReady();
+    const cleanId = String(enquiryId || '').trim();
+    if (!cleanId) return null;
+    const updates = { updatedAt: new Date().toISOString() };
+    if (patch.assignedArtistId !== undefined) {
+      updates.assignedArtistId = String(patch.assignedArtistId || '').trim().slice(0, 80);
+    }
+    if (patch.assignedArtistName !== undefined) {
+      updates.assignedArtistName = String(patch.assignedArtistName || '').trim().slice(0, 120);
+    }
+    if (patch.assignedArtistPhone !== undefined) {
+      updates.assignedArtistPhone = String(patch.assignedArtistPhone || '').trim().slice(0, 30);
+    }
+    if (patch.assignmentStatus !== undefined) {
+      updates.assignmentStatus = String(patch.assignmentStatus || '').trim().slice(0, 60);
+    }
+    if (patch.adminNotes !== undefined) {
+      updates.adminNotes = String(patch.adminNotes || '').trim().slice(0, 500);
+    }
+
+    if (this.isUsingMongo) {
+      const res = await this.mongoDb.collection('enquiries').findOneAndUpdate(
+        { id: cleanId },
+        { $set: updates },
+        { returnDocument: 'after' }
+      );
+      if (!res) return null;
+      const { _id, ...rest } = res;
+      return rest;
+    }
+
+    const list = this.localData.enquiries || [];
+    const idx = list.findIndex((e) => e.id === cleanId);
+    if (idx === -1) return null;
+    list[idx] = { ...list[idx], ...updates };
+    this.saveLocalFile();
+    return list[idx];
   }
 
   // --- SETTINGS ---

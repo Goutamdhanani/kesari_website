@@ -2,23 +2,18 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
-  CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Lock,
   RefreshCw,
   ShieldAlert,
-  ShieldCheck,
   Unlock,
-  X,
 } from 'lucide-react';
 import { StudioManagerView } from './components/StudioManagerView';
 import { StudioArtist } from './components/ArtistsPage';
 import { CafeOrderRecord } from './components/FoodOrdersAdminTab';
 import {
   CreateEventInput,
-  INITIAL_EVENTS,
   StudioBooking,
   StudioEvent,
   StudioMetrics,
@@ -30,7 +25,6 @@ import {
 } from './utils/studioLogic';
 
 const AUTH_STORAGE_KEY = 'kesari_admin_token';
-const EVENTS_STORAGE_KEY = 'district_studio_events_v1';
 
 export const AdminApp: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -411,6 +405,25 @@ export const AdminApp: React.FC = () => {
     }
   };
 
+  const handleUpdateEnquiry = async (
+    enquiryId: string,
+    patch: { assignedArtistId?: string; assignmentStatus?: string; adminNotes?: string }
+  ) => {
+    const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    const res = await fetch(`/api/admin/enquiries/${encodeURIComponent(enquiryId)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(patch),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.ok && data?.enquiry) {
+      setEnquiries((prev) => prev.map((eq) => (eq.id === enquiryId ? data.enquiry : eq)));
+    }
+  };
+
   const handleClearEnquiries = async (scope: 'expired' | 'all') => {
     const token = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
     const res = await fetch('/api/admin/enquiries/clear', {
@@ -740,6 +753,7 @@ export const AdminApp: React.FC = () => {
           onDeleteOrder={handleDeleteOrder}
           onClearOrders={handleClearOrders}
           onDeleteEnquiry={handleDeleteEnquiry}
+          onUpdateEnquiry={handleUpdateEnquiry}
           onClearEnquiries={handleClearEnquiries}
           onDeleteBooking={handleDeleteBooking}
           onClearBookings={handleClearBookings}

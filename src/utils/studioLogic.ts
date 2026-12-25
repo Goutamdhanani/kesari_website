@@ -772,23 +772,6 @@ export const INITIAL_PASSES: TicketPass[] = [
   },
 ];
 
-export const INITIAL_NOTIFICATIONS: StudioNotification[] = [
-  {
-    id: 'notif-1',
-    title: 'AMOUR Yash Raj Tribute Passes Live',
-    detail: 'Acoustic quartet & candlelit score confirmed at Kesari Koramangala.',
-    timeLabel: '10m ago',
-    read: false,
-  },
-  {
-    id: 'notif-2',
-    title: 'Sunset Acoustic Tonight',
-    detail: 'Doors open at 16:30 for open mic check-in at Kesari Studio.',
-    timeLabel: '1h ago',
-    read: false,
-  },
-];
-
 export function calculateTicketQuote(
   basePrice: number,
   tier: TicketTier | string,
@@ -1170,15 +1153,6 @@ export interface UpiAppLinks {
   bhim: string;
 }
 
-export function generateUpiUrl(params: UpiAppOptions): string {
-  const upiId = params.upiId || KESARI_CONTACT.upiId;
-  const pn = encodeURIComponent(params.payeeName || KESARI_CONTACT.payeeName);
-  const am = params.amount.toFixed(2);
-  const tn = encodeURIComponent(params.note || params.ref || 'Kesari Studio Booking');
-  const tr = encodeURIComponent(params.ref || `KSR${Date.now()}`);
-  return `upi://pay?pa=${upiId}&pn=${pn}&am=${am}&cu=INR&tn=${tn}&tr=${tr}`;
-}
-
 export function getUpiAppLinks(params: UpiAppOptions): UpiAppLinks {
   const upiId = params.upiId || KESARI_CONTACT.upiId;
   const pn = encodeURIComponent(params.payeeName || KESARI_CONTACT.payeeName);
@@ -1540,35 +1514,4 @@ export function isPastEvent(evt: StudioEvent, nowMs: number = Date.now()): boole
   if (evt.isRecurring) return false;
   const lastMs = getLastShowTimestamp(evt, nowMs);
   return lastMs !== null && lastMs <= nowMs;
-}
-
-export function isEligibleUpcomingEvent(evt: StudioEvent, nowMs: number = Date.now()): boolean {
-  if (!evt.isLive) return false;
-  const status = (evt as StudioEvent & { status?: string }).status?.toLowerCase();
-  if (status && ['cancelled', 'draft', 'unpublished', 'past'].includes(status)) {
-    return false;
-  }
-  if (evt.isRecurring) return true;
-  const lastMs = getLastShowTimestamp(evt, nowMs);
-  return lastMs !== null && lastMs > nowMs;
-}
-
-export function getNextUpcomingEvent(
-  events: StudioEvent[],
-  nowMs: number = Date.now(),
-): { event: StudioEvent; startMs: number } | null {
-  const candidates: Array<{ event: StudioEvent; startMs: number }> = [];
-  for (const evt of events) {
-    if (!evt.isLive) continue;
-    const status = (evt as StudioEvent & { status?: string }).status?.toLowerCase();
-    if (status && ['cancelled', 'draft', 'unpublished', 'past'].includes(status)) {
-      continue;
-    }
-    const startMs = parseEventStartTimestamp(evt, nowMs);
-    if (startMs !== null && startMs > nowMs) {
-      candidates.push({ event: evt, startMs });
-    }
-  }
-  candidates.sort((a, b) => a.startMs - b.startMs);
-  return candidates[0] ?? null;
 }

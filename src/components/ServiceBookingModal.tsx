@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PaymentInterface } from './PaymentInterface';
+import { useVisibleViewport } from '../utils/useVisibleViewport';
 import { VENUE_PHOTOS } from './GallerySection';
 import {
   KESARI_CONTACT,
@@ -401,24 +403,27 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
   const isMembershipMatrix = kind === 'membership' && !showPayment && !confirmed;
   const isGearGallery = kind === 'gear' && !showPayment && !confirmed;
   const isSpaceShowcase = kind === 'space' && !showPayment && !confirmed;
+  const { viewportStyle, maxSheetHeightStyle } = useVisibleViewport();
 
-  return (
+  const modalTree = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={copy.title}
       data-lenis-prevent
+      style={viewportStyle}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
+      className="fixed inset-x-0 top-0 z-[120] bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto overscroll-contain"
     >
       <motion.div
         initial={{ opacity: 0, y: 24, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 16, scale: 0.98 }}
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-        className={`w-full rounded-t-[30px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto shadow-2xl ${
+        style={maxSheetHeightStyle}
+        className={`w-full rounded-t-[28px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:p-7 space-y-5 overflow-y-auto overscroll-contain shadow-2xl ${
           isGearGallery
             ? 'sm:max-w-[940px]'
             : isMembershipMatrix
@@ -553,13 +558,15 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
               <Check className="w-7 h-7 stroke-[2.5]" />
             </div>
             <div>
-              <h4 className="text-lg font-semibold text-white">Booking Reserved</h4>
+              <h4 className="text-lg font-semibold text-white">
+                {confirmed.kind === 'space' ? 'Enquiry Saved' : 'Booking Confirmed'}
+              </h4>
               <p className="mt-1 text-sm text-white/75">{confirmed.title}</p>
               <p className="text-xs text-white/50 mt-0.5">{confirmed.detail}</p>
             </div>
             <div className="inline-block px-5 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10">
               <span className="text-[10.5px] uppercase tracking-wider text-white/45 block">
-                Reservation Code
+                {confirmed.kind === 'space' ? 'Enquiry Ref' : 'Booking Code'}
               </span>
               <span className="font-dot text-2xl text-white mt-0.5 block">
                 {confirmed.bookingCode}
@@ -1394,4 +1401,6 @@ export const ServiceBookingModal: React.FC<ServiceBookingModalProps> = ({
       </motion.div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalTree, document.body) : modalTree;
 };

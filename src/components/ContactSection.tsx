@@ -12,8 +12,6 @@ import {
   Youtube,
   Facebook,
   ExternalLink,
-  MapPin,
-  Mail,
 } from 'lucide-react';
 
 const GoogleIcon = () => (

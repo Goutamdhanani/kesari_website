@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Bookmark, MapPin, Play, Ticket } from 'lucide-react';
+import { Bookmark, MapPin, Ticket } from 'lucide-react';
 import {
   GradientTheme,
   StudioEvent,
@@ -165,18 +165,6 @@ const BOOK_US_FOR_ITEMS: BookUsItem[] = [
   },
 ];
 
-// Scrims matching Reference Image 2: rich ambient glow at top & sides, deep readable black at bottom
-const CARD_SCRIM: Record<GradientTheme, string> = {
-  plum:
-    'linear-gradient(180deg, rgba(236, 72, 153, 0.16) 0%, rgba(18, 7, 22, 0.35) 45%, rgba(8, 4, 10, 0.95) 100%)',
-  cerulean:
-    'linear-gradient(180deg, rgba(59, 130, 246, 0.16) 0%, rgba(6, 14, 28, 0.35) 45%, rgba(5, 7, 14, 0.95) 100%)',
-  ember:
-    'linear-gradient(180deg, rgba(249, 115, 22, 0.16) 0%, rgba(26, 11, 6, 0.35) 45%, rgba(12, 5, 4, 0.95) 100%)',
-  indigo:
-    'linear-gradient(180deg, rgba(168, 85, 247, 0.16) 0%, rgba(17, 8, 30, 0.35) 45%, rgba(9, 5, 15, 0.95) 100%)',
-};
-
 // Colored outer borders & soft ambient glow matching Reference Image 2
 const CARD_BORDER: Record<GradientTheme, string> = {
   plum: 'border-[#EC4899]/35 hover:border-[#EC4899]/70 shadow-[0_4px_24px_rgba(236,72,153,0.18)]',
@@ -184,33 +172,6 @@ const CARD_BORDER: Record<GradientTheme, string> = {
   ember: 'border-[#F97316]/35 hover:border-[#F97316]/70 shadow-[0_4px_24px_rgba(249,115,22,0.18)]',
   indigo: 'border-[#A855F7]/35 hover:border-[#A855F7]/70 shadow-[0_4px_24px_rgba(168,85,247,0.18)]',
 };
-
-// Empty placeholder card matching the Reference Image 2 aspect ratio & geometry
-const EmptyPlaceholderCard: React.FC<{ index: number }> = ({ index }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 12 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.28, delay: Math.min(index * 0.06, 0.25) }}
-    className="relative w-[210px] sm:w-[258px] h-[245px] sm:h-[285px] shrink-0 snap-start rounded-[24px] sm:rounded-[28px] border border-white/8 bg-[#0A0B10]/60 backdrop-blur-md flex flex-col justify-between p-3.5 sm:p-4 group hover:border-white/20 transition-colors"
-  >
-    {/* Subtle placeholder action buttons */}
-    <div className="flex justify-end gap-2">
-      <div className="w-8 h-8 rounded-full bg-white/[0.04] border border-white/5 flex items-center justify-center">
-        <Bookmark className="w-3.5 h-3.5 text-white/20" />
-      </div>
-      <div className="w-8 h-8 rounded-full bg-white/[0.04] border border-white/5 flex items-center justify-center">
-        <Play className="w-3.5 h-3.5 text-white/20 ml-0.5" />
-      </div>
-    </div>
-
-    {/* Subtle bottom placeholder lines */}
-    <div className="space-y-2">
-      <div className="w-16 h-2 rounded-full bg-white/10" />
-      <div className="w-36 h-3 rounded-full bg-white/15" />
-      <div className="w-24 h-2 rounded-full bg-white/10" />
-    </div>
-  </motion.div>
-);
 
 export const PassesAndShowsRow: React.FC<PassesAndShowsRowProps> = ({
   events,

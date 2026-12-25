@@ -27,7 +27,7 @@ export const ConsentBanner: React.FC<ConsentBannerProps> = ({ onConsentChange })
     <div
       role="region"
       aria-label="Privacy and analytics preferences"
-      className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-50 rounded-2xl border border-white/15 bg-[#0c0c10]/95 backdrop-blur-xl p-4 shadow-2xl text-white"
+      className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-[45] rounded-2xl border border-white/15 bg-[#0c0c10]/95 backdrop-blur-xl p-4 shadow-2xl text-white"
     >
       <p className="text-xs font-semibold uppercase tracking-wider text-[#D8FF48] mb-1">
         Privacy & Event Analytics

@@ -1,9 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useVisibleViewport } from '../utils/useVisibleViewport';
 import {
   ArrowLeft,
   CheckCircle2,
   ExternalLink,
-  Instagram,
   MapPin,
   MessageCircle,
   Mic2,
@@ -94,18 +95,6 @@ const GENRE_OPTIONS = [
   'Folk & Classical Fusion',
 ];
 
-const CITIES = [
-  'Bangalore',
-  'Mumbai',
-  'Delhi NCR',
-  'Hyderabad',
-  'Chennai',
-  'Pune',
-  'Kolkata',
-  'Goa',
-  'Other',
-];
-
 export function getArtistDisplayName(_artistOrName?: StudioArtist | string): string {
   return 'Kesari Artist';
 }
@@ -155,11 +144,12 @@ function getEmbedVideoUrl(url?: string): string | null {
 
 function validateIndianPhone(raw: string): string | null {
   if (!raw) return null;
-  const cleaned = String(raw).replace(/[\s\-()+]/g, '');
+  const cleaned = String(raw).replace(/\D/g, '');
   let digits = cleaned;
   if (cleaned.startsWith('91') && cleaned.length === 12) digits = cleaned.slice(2);
   else if (cleaned.startsWith('0') && cleaned.length === 11) digits = cleaned.slice(1);
-  return /^[6-9]\d{9}$/.test(digits) ? digits : null;
+  if (digits.length >= 10 && digits.length <= 15) return digits.slice(-10);
+  return null;
 }
 
 const LOCAL_DEMO_ARTIST: StudioArtist = {
@@ -197,7 +187,10 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
   const [singerWithGuitaristFilter, setSingerWithGuitaristFilter] = useState(false);
   const [activeVideoArtist, setActiveVideoArtist] = useState<StudioArtist | null>(null);
   const [enquiryArtist, setEnquiryArtist] = useState<StudioArtist | null>(null);
+  const { viewportStyle, maxSheetHeightStyle } = useVisibleViewport();
   const [enquirySubmitted, setEnquirySubmitted] = useState(false);
+  const [enquirySubmitting, setEnquirySubmitting] = useState(false);
+  const [enquiryRefCode, setEnquiryRefCode] = useState('');
   const [enquiryData, setEnquiryData] = useState({
     name: '',
     phone: '',
@@ -461,9 +454,10 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
 
       const handleEnquirySubmit = async (e: React.FormEvent) => {
           e.preventDefault();
+          const normalizedPhone = validateIndianPhone(enquiryData.phone);
           const errs: Record<string, string> = {};
           if (!enquiryData.name.trim()) errs.name = 'Enter your name.';
-          if (!validateIndianPhone(enquiryData.phone)) errs.phone = 'Enter valid 10-digit phone.';
+          if (!normalizedPhone) errs.phone = 'Enter valid 10-digit phone.';
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enquiryData.email.trim())) {
             errs.email = 'Enter valid email.';
           }
@@ -474,6 +468,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
           }
           setEnquiryErrors({});
           if (enquiryArtist) {
+            setEnquirySubmitting(true);
             try {
               const res = await fetch('/api/enquiries', {
                 method: 'POST',
@@ -481,22 +476,30 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                 keepalive: true,
                 body: JSON.stringify({
                   type: 'artist_booking',
+                  artistId: enquiryArtist.id,
                   title: `Book Artist: ${getArtistDisplayName(enquiryArtist)} (${enquiryArtist.genre})`,
                   detail: `${enquiryData.eventType} · ${enquiryData.date} · ${enquiryData.venue || 'Bangalore'}`,
                   customerName: enquiryData.name.trim(),
-                  customerPhone: enquiryData.phone.trim(),
+                  customerPhone: normalizedPhone || enquiryData.phone.trim(),
                   customerEmail: enquiryData.email.trim(),
                   eventType: enquiryData.eventType,
                   preferredDate: enquiryData.date,
                 }),
               });
+              const data = await res.json().catch(() => null);
               if (!res.ok) {
-                setEnquiryErrors({ form: 'Could not save booking enquiry. Please try WhatsApp below.' });
+                setEnquiryErrors({ form: data?.error || 'Could not save booking enquiry. Please try WhatsApp below.' });
                 return;
               }
+              const savedRef = String(data?.enquiry?.bookingCode || data?.enquiry?.id || '');
+              setEnquiryRefCode(savedRef);
+              setEnquirySubmitted(true);
+              return;
             } catch {
               setEnquiryErrors({ form: 'Network error. Please try WhatsApp below.' });
               return;
+            } finally {
+              setEnquirySubmitting(false);
             }
           }
           setEnquirySubmitted(true);
@@ -505,8 +508,24 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
         const openWhatsAppBooking = () => {
           if (!enquiryArtist) return;
           const displayName = getArtistDisplayName(enquiryArtist);
-          const msg = `Hi Kesari Studio! I would like to enquire about booking *${displayName}* (${enquiryArtist.genre}) for an upcoming event.\n• Date: ${enquiryData.date || 'TBD'}\n• Event Type: ${enquiryData.eventType}\n• Venue / City: ${enquiryData.venue || 'Bangalore'}\n• Name: ${enquiryData.name}\n• Phone: ${enquiryData.phone}`;
-          window.open(KESARI_CONTACT.whatsappUrl(msg), '_blank');
+          const artistSpecs = [
+            enquiryArtist.id ? `Artist ID: ${enquiryArtist.id}` : '',
+            enquiryArtist.city ? `Base: ${enquiryArtist.basedCity || enquiryArtist.city}` : '',
+            enquiryArtist.costPerEvent > 0 ? `Min Fee: ${formatCurrencyINR(enquiryArtist.costPerEvent)}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          const lines = [
+            `Hi Kesari Studio! I would like to enquire about booking *${displayName}* (${enquiryArtist.genre}) for an upcoming event.`,
+            artistSpecs ? `• ${artistSpecs}` : '',
+            enquiryRefCode ? `• Enquiry Ref: #${enquiryRefCode}` : '',
+            `• Date: ${enquiryData.date || 'TBD'}`,
+            `• Event Type: ${enquiryData.eventType}`,
+            `• Venue / City: ${enquiryData.venue || 'Bangalore'}`,
+            `• Name: ${enquiryData.name}`,
+            `• Phone: ${enquiryData.phone}`,
+          ].filter(Boolean);
+          window.open(KESARI_CONTACT.whatsappUrl(lines.join('\n')), '_blank');
         };
 
         return (
@@ -720,7 +739,10 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                                     )}
                                   </div>
                                 </div>
-                                <p className="text-xs text-white/65 truncate">{artist.genre}</p>
+                                <p className="text-xs text-white/65 truncate">
+                                  {artist.genre}
+                                  {artist.id ? <span className="text-white/35 font-mono"> · {artist.id}</span> : null}
+                                </p>
                                 <p className="text-[11px] text-white/45 flex items-center flex-wrap gap-1 mt-0.5">
                                   <MapPin className="w-3 h-3" />
                                   <span>
@@ -810,6 +832,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                               onClick={() => {
                                 setEnquiryArtist(artist);
                                 setEnquirySubmitted(false);
+                                setEnquiryRefCode('');
                                 setEnquiryErrors({});
                               }}
                               className="flex-1 h-9 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 transition-colors"
@@ -834,7 +857,6 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                       <CheckCircle2 className="w-7 h-7" />
                     </div>
                     <div>
-                      <h3 className="text-xl font-bold text-white">Artist Added to Roster!</h3>
                       <h3 className="text-xl font-bold text-white">
                         {submittedArtist.status === 'pending'
                           ? 'Application Submitted!'
@@ -1243,58 +1265,76 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
             )}
 
             {/* VIDEO REEL MODAL */}
-            {activeVideoArtist && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4"
-              >
-                <div className="w-full max-w-2xl rounded-[28px] bg-[#0B0B0F] border border-white/10 p-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => setActiveVideoArtist(null)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.08] text-xs text-white"
+            {activeVideoArtist &&
+              (typeof document !== 'undefined'
+                ? createPortal(
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      style={viewportStyle}
+                      className="fixed inset-x-0 top-0 z-[120] bg-black/85 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto overscroll-contain"
                     >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Back</span>
-                    </button>
-                    <span className="text-sm font-semibold text-white">
-                      {getArtistDisplayName(activeVideoArtist)} · Reel
-                    </span>
-                    {isSafeHttpUrl(activeVideoArtist.videoUrl) && (
-                      <a
-                        href={activeVideoArtist.videoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-white/65 hover:text-white inline-flex items-center gap-1"
+                      <div
+                        style={maxSheetHeightStyle}
+                        className="w-full max-w-2xl rounded-[28px] bg-[#0B0B0F] border border-white/10 p-5 space-y-4 overflow-y-auto"
                       >
-                        <span>Open</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
-                  </div>
-                  <div className="aspect-video rounded-2xl overflow-hidden bg-black">
-                    <iframe
-                      src={getEmbedVideoUrl(activeVideoArtist.videoUrl) || ''}
-                      title={activeVideoArtist.name}
-                      className="w-full h-full"
-                      allow="autoplay; encrypted-media"
-                      allowFullScreen
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
+                        <div className="flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => setActiveVideoArtist(null)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.08] text-xs text-white"
+                          >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span>Back</span>
+                          </button>
+                          <span className="text-sm font-semibold text-white">
+                            {getArtistDisplayName(activeVideoArtist)} · Reel
+                          </span>
+                          {isSafeHttpUrl(activeVideoArtist.videoUrl) && (
+                            <a
+                              href={activeVideoArtist.videoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-white/65 hover:text-white inline-flex items-center gap-1"
+                            >
+                              <span>Open</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </div>
+                        <div className="aspect-video rounded-2xl overflow-hidden bg-black">
+                          <iframe
+                            src={getEmbedVideoUrl(activeVideoArtist.videoUrl) || ''}
+                            title={getArtistDisplayName(activeVideoArtist)}
+                            className="w-full h-full"
+                            allow="autoplay; encrypted-media"
+                            allowFullScreen
+                          />
+                        </div>
+                      </div>
+                    </div>,
+                    document.body,
+                  )
+                : null)}
 
             {/* ARTIST BOOKING ENQUIRY MODAL */}
-            {enquiryArtist && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
-              >
-                <div className="w-full sm:max-w-[440px] rounded-t-[30px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 sm:p-6 space-y-4">
+            {enquiryArtist &&
+              (typeof document !== 'undefined'
+                ? createPortal(
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      data-lenis-prevent
+                      style={viewportStyle}
+                      onClick={(e) => {
+                        if (e.target === e.currentTarget) setEnquiryArtist(null);
+                      }}
+                      className="fixed inset-x-0 top-0 z-[120] bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto overscroll-contain"
+                    >
+                      <div
+                        style={maxSheetHeightStyle}
+                        className="w-full sm:max-w-[440px] rounded-t-[28px] sm:rounded-[30px] bg-[#0B0B0F] border border-white/10 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 space-y-4 overflow-y-auto overscroll-contain"
+                      >
                   <div className="flex items-center justify-between">
                     <button
                       type="button"
@@ -1316,16 +1356,24 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
 
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
-                      BOOK ARTIST
+                      BOOK ARTIST {enquiryArtist.id ? `· ${enquiryArtist.id}` : ''}
                     </p>
                     <h3 className="text-xl font-bold text-white mt-0.5">
                       Enquire for {getArtistDisplayName(enquiryArtist)}
                     </h3>
-                    <p className="text-xs text-white/55">{enquiryArtist.genre}</p>
+                    <p className="text-xs text-white/55">
+                      {enquiryArtist.genre}
+                      {enquiryArtist.costPerEvent > 0 ? ` · From ${formatCurrencyINR(enquiryArtist.costPerEvent)}` : ''}
+                    </p>
                   </div>
 
                   {enquirySubmitted ? (
                     <div className="py-4 text-center space-y-3">
+                      {enquiryRefCode && (
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-mono text-emerald-300">
+                          <span>Saved to Kesari Admin · Ref #{enquiryRefCode}</span>
+                        </div>
+                      )}
                       <p className="text-sm font-medium text-white">
                         Enquiry ready! Send directly to Kesari booking desk on WhatsApp:
                       </p>
@@ -1395,18 +1443,22 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
                         />
                       </div>
                       {enquiryErrors.date && <p className="text-[11px] text-rose-300">{enquiryErrors.date}</p>}
+                      {enquiryErrors.form && <p className="text-[11px] text-rose-300">{enquiryErrors.form}</p>}
 
                       <button
                         type="submit"
-                        className="w-full h-11 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 transition-colors"
+                        disabled={enquirySubmitting}
+                        className="w-full h-11 rounded-full bg-white text-[#07070A] font-semibold text-xs hover:bg-white/90 disabled:opacity-60 transition-colors"
                       >
-                        Continue to WhatsApp Confirmation
+                        {enquirySubmitting ? 'Saving Enquiry...' : 'Continue to WhatsApp Confirmation'}
                       </button>
                     </form>
                   )}
                 </div>
-              </div>
-            )}
+              </div>,
+                    document.body,
+                  )
+                : null)}
           </div>
         );
       };

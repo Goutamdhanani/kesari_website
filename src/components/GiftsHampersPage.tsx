@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { useVisibleViewport } from '../utils/useVisibleViewport';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -378,6 +379,7 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);
+  const { viewportStyle, maxSheetHeightStyle } = useVisibleViewport();
 
   const featuredItems = useMemo(
     () => GIFT_HAMPERS.filter((g) => g.featured),
@@ -694,15 +696,17 @@ export const GiftsHampersPage: React.FC<GiftsHampersPageProps> = ({ onBack }) =>
             {bookingItem && (
               <div
                 data-lenis-prevent
-                className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
+                style={viewportStyle}
+                className="fixed inset-x-0 top-0 z-[120] bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto overscroll-contain"
                 onClick={() => setBookingItem(null)}
               >
                 <motion.div
                   initial={{ opacity: 0, y: 24, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 20, scale: 0.98 }}
+                  style={maxSheetHeightStyle}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full sm:max-w-[500px] max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-[#0B0C10] border border-white/15 p-5 sm:p-6 shadow-2xl space-y-4"
+                  className="w-full sm:max-w-[500px] overflow-y-auto overscroll-contain rounded-t-[28px] sm:rounded-[28px] bg-[#0B0C10] border border-white/15 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 shadow-2xl space-y-4"
                 >
                   <div className="flex items-center justify-between border-b border-white/10 pb-3">
                     <div className="flex items-center gap-2.5 min-w-0">

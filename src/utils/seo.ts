@@ -35,11 +35,6 @@ export const SEO_METADATA: Record<string, { title: string; description: string; 
       'Upcoming live shows, acoustic sessions, stand-up comedy, and creative workshops at Kesari Studio, Koramangala 5th Block, Bengaluru. Reserve your pass online.',
     keywords: ['Kesari events', 'live music Koramangala', 'Bangalore gigs this weekend', 'comedy open mic Koramangala'],
   },
-  passes: {
-    title: 'Pass Wallet & Bookings | Kesari – The Memory Studio',
-    description: 'Access your verified admission passes, studio slot bookings, and event entries at Kesari - The Memory Studio in Koramangala, Bengaluru.',
-    keywords: ['Kesari pass wallet', 'event tickets Bangalore', 'studio passes'],
-  },
   search: {
     title: 'Search Live Shows & Sound Stages | Kesari – The Memory Studio',
     description: 'Search curated music gigs, poetry slams, workshops, and acoustic showcases in Koramangala, Bengaluru.',

@@ -1,13 +1,9 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Bell, X } from 'lucide-react';
 import {
-  CreateEventInput,
   DateBucket,
   EventCategory,
-  INITIAL_EVENTS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_PASSES,
   LineupType,
   ServiceKind,
   ServiceOption,
@@ -16,14 +12,9 @@ import {
   StudioNotification,
   TicketPass,
   TicketTier,
-  computeStudioMetrics,
   createServiceBooking,
-  createStudioEvent,
   filterEvents,
-  incrementEventCheckInOrSold,
   purchaseTickets,
-  toggleEventLiveStatus,
-  togglePassCheckIn,
   toggleSavedId,
 } from './utils/studioLogic';
 import { CategoryOrbs } from './components/CategoryOrbs';
@@ -60,7 +51,6 @@ import {
 import { LiquidPrismNav, NavTab } from './components/LiquidPrismNav';
 import {
   HomeSkeleton,
-  PassesSkeleton,
   ScheduleSkeleton,
   SearchSkeleton,
 } from './components/SkeletonScreen';
@@ -85,8 +75,6 @@ const loadScheduleView = () =>
   import('./components/ScheduleView').then((m) => ({ default: m.ScheduleView }));
 const loadSearchView = () =>
   import('./components/SearchEventsView').then((m) => ({ default: m.SearchEventsView }));
-const loadPassesWallet = () =>
-  import('./components/PassesWalletView').then((m) => ({ default: m.PassesWalletView }));
 
 const TicketCalibrationModal = lazy(loadTicketModal);
 const ServiceBookingModal = lazy(loadServiceModal);
@@ -98,13 +86,10 @@ const CheckInPage = lazy(loadCheckInPage);
 const StudioPagesView = lazy(loadStudioPages);
 const ScheduleView = lazy(loadScheduleView);
 const SearchEventsView = lazy(loadSearchView);
-const PassesWalletView = lazy(loadPassesWallet);
 
-const EVENTS_STORAGE_KEY = 'district_studio_events_v1';
 const PASSES_STORAGE_KEY = 'district_studio_passes_v1';
 const BOOKINGS_STORAGE_KEY = 'district_studio_bookings_v1';
 const SAVED_STORAGE_KEY = 'district_studio_saved_v1';
-const PREFS_STORAGE_KEY = 'district_studio_prefs_v1';
 
 function loadStoredArray<T>(key: string, fallback: T[]): T[] {
   try {
@@ -114,23 +99,6 @@ function loadStoredArray<T>(key: string, fallback: T[]): T[] {
     return Array.isArray(parsed) ? (parsed as T[]) : fallback;
   } catch {
     return fallback;
-  }
-}
-
-function loadStoredPrefs(): { gateReminders: boolean; dropAlerts: boolean } {
-  try {
-    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
-    if (!raw) return { gateReminders: true, dropAlerts: true };
-    const parsed = JSON.parse(raw) as Partial<{
-      gateReminders: boolean;
-      dropAlerts: boolean;
-    }>;
-    return {
-      gateReminders: parsed.gateReminders ?? true,
-      dropAlerts: parsed.dropAlerts ?? true,
-    };
-  } catch {
-    return { gateReminders: true, dropAlerts: true };
   }
 }
 
@@ -150,7 +118,6 @@ function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string; even
   }
   if (clean === 'search') return { tab: 'search' };
   if (clean === 'schedule') return { tab: 'schedule' };
-  if (clean === 'passes') return { tab: 'passes' };
   if (clean === 'gifts' || clean === 'hampers') return { tab: 'gifts' };
   if (clean === 'extras' || clean === 'activities') return { tab: 'extras' };
   if (clean === 'menu' || clean === 'cafe' || clean === 'qr' || clean === 'qr/cafe') {
@@ -234,9 +201,6 @@ export default function App() {
   const [savedIds, setSavedIds] = useState<string[]>(() =>
     loadStoredArray(SAVED_STORAGE_KEY, [])
   );
-  const [prefs, setPrefs] = useState<{ gateReminders: boolean; dropAlerts: boolean }>(
-    () => loadStoredPrefs()
-  );
   const [notifications, setNotifications] = useState<StudioNotification[]>([]);
   const [cafeMenu, setCafeMenu] = useState<MenuItem[] | undefined>(undefined);
   const [isContentLoading, setIsContentLoading] = useState<boolean>(true);
@@ -282,7 +246,6 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<EventCategory | 'all'>('all');
   const [selectedLineup, setSelectedLineup] = useState<LineupType>('all');
   const [selectedDateBucket, setSelectedDateBucket] = useState<DateBucket>('all');
-  const [liveOnlyFilter, setLiveOnlyFilter] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(initialNav.eventId || null);
   const [checkoutEventId, setCheckoutEventId] = useState<string | null>(null);
@@ -516,14 +479,6 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events));
-    } catch {
-      // Ignore storage quota issues
-    }
-  }, [events]);
-
-  useEffect(() => {
-    try {
       window.localStorage.setItem(PASSES_STORAGE_KEY, JSON.stringify(passes));
     } catch {
       // Ignore storage quota issues
@@ -546,23 +501,10 @@ export default function App() {
     }
   }, [savedIds]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
-    } catch {
-      // Ignore storage quota issues
-    }
-  }, [prefs]);
-
-  const metrics = useMemo(
-    () => computeStudioMetrics(events, passes),
-    [events, passes]
+  const exploreEvents = useMemo(
+    () => filterEvents(events, selectedCategory, '', selectedLineup),
+    [events, selectedCategory, selectedLineup]
   );
-
-  const exploreEvents = useMemo(() => {
-    const filtered = filterEvents(events, selectedCategory, '', selectedLineup);
-    return liveOnlyFilter ? filtered.filter((e) => e.isLive) : filtered;
-  }, [events, selectedCategory, selectedLineup, liveOnlyFilter]);
 
   const searchResults = useMemo(
     () => filterEvents(events, selectedCategory, searchQuery, selectedLineup),
@@ -622,48 +564,6 @@ export default function App() {
     return { ok: true, mintedPass: res.mintedPass };
   };
 
-  const getAdminAuthHeaders = (): Record<string, string> => {
-    const token =
-      typeof window !== 'undefined' ? window.sessionStorage.getItem('kesari_admin_token') : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const handleDeleteEvent = async (eventId: string) => {
-    try {
-      const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
-        method: 'DELETE',
-        headers: getAdminAuthHeaders(),
-      });
-      if (!res.ok) return;
-      setEvents((prev) => prev.filter((e) => e.id !== eventId));
-    } catch {}
-  };
-
-  const handleReviewOrder = async (passId: string, status: 'confirmed' | 'rejected') => {
-    try {
-      const res = await fetch(`/api/admin/orders/${encodeURIComponent(passId)}/review`, {
-        method: 'POST',
-        headers: getAdminAuthHeaders(),
-        body: JSON.stringify({ status }),
-      });
-      if (!res.ok) return;
-      setPasses((prev) =>
-        prev.map((p) =>
-          p.id === passId
-            ? {
-                ...p,
-                status,
-                checkedIn: status === 'confirmed' ? p.checkedIn : false,
-              }
-            : p
-        )
-      );
-    } catch {}
-  };
-
   const handleConfirmServiceBooking = (params: {
     option: ServiceOption;
     duration: number;
@@ -698,66 +598,10 @@ export default function App() {
     setActiveServiceKind('space');
   };
 
-  const handleTogglePassCheckIn = (passId: string) => {
-    setPasses((prev) => togglePassCheckIn(prev, passId));
-  };
-
-  const handleToggleEventLive = async (eventId: string) => {
-    const next = toggleEventLiveStatus(events, eventId);
-    const target = next.find((e) => e.id === eventId);
-    if (!target) return;
-    try {
-      const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
-        method: 'PUT',
-        headers: getAdminAuthHeaders(),
-        body: JSON.stringify({ isLive: target.isLive }),
-      });
-      if (!res.ok) return;
-      setEvents((prev) => toggleEventLiveStatus(prev, eventId));
-    } catch {}
-  };
-
-  const handleDoorSale = async (eventId: string) => {
-    const next = incrementEventCheckInOrSold(events, eventId, 1);
-    const target = next.find((e) => e.id === eventId);
-    if (!target) return;
-    try {
-      const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}`, {
-        method: 'PUT',
-        headers: getAdminAuthHeaders(),
-        body: JSON.stringify({ sold: target.sold }),
-      });
-      if (!res.ok) return;
-      setEvents((prev) => incrementEventCheckInOrSold(prev, eventId, 1));
-    } catch {}
-  };
-
-  const handleCreateEvent = (
-    input: CreateEventInput
-  ): { ok: true; created: StudioEvent } | { ok: false; error: string } => {
-    const res = createStudioEvent(events, input);
-    if (res.ok === false) {
-      return { ok: false, error: res.error };
-    }
-    fetch(`/api/admin/events/${encodeURIComponent(res.created.id)}`, {
-      method: 'PUT',
-      headers: getAdminAuthHeaders(),
-      body: JSON.stringify(res.created),
-    })
-      .then((apiRes) => {
-        if (apiRes.ok) {
-          setEvents(res.events);
-        }
-      })
-      .catch(() => {});
-    return { ok: true, created: res.created };
-  };
-
   const pageTitles: Record<NavTab, string> = {
     explore: 'Kesari Studio',
     search: 'Search Drops',
     schedule: 'Live Schedule',
-    passes: 'Pass Wallet',
     artists: 'Artists Roster',
     extras: 'Artist Showcase & Extras',
     gifts: 'Customised Gifts & Hampers',
@@ -808,13 +652,6 @@ export default function App() {
                   className="hover:text-white transition-colors whitespace-nowrap"
                 >
                   Schedule
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectTab('passes')}
-                  className="hover:text-white transition-colors whitespace-nowrap"
-                >
-                  Passes ({passes.length})
                 </button>
                 <button
                   type="button"
@@ -1015,8 +852,7 @@ export default function App() {
                 {activeTab === 'explore' && <HomeSkeleton />}
                 {activeTab === 'search' && <SearchSkeleton />}
                 {activeTab === 'schedule' && <ScheduleSkeleton />}
-                {activeTab === 'passes' && <PassesSkeleton />}
-                {!['explore', 'search', 'schedule', 'passes'].includes(activeTab) && <HomeSkeleton />}
+                {!['explore', 'search', 'schedule'].includes(activeTab) && <HomeSkeleton />}
               </motion.div>
             ) : (
               <motion.div
@@ -1245,14 +1081,6 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'passes' && (
-              <PassesWalletView
-                passes={passes}
-                onToggleCheckIn={handleTogglePassCheckIn}
-                onExploreEvents={() => handleSelectTab('explore')}
-              />
-            )}
-
             {activeTab === 'gifts' && (
               <GiftsHampersPage onBack={() => handleSelectTab('explore')} />
             )}
@@ -1296,10 +1124,9 @@ export default function App() {
         </main>
       </div>
 
-      {/* Reference 4 Floating Liquid Glass Prismatic 5-Tab Bottom Nav Dock */}
+      {/* Floating Liquid Glass Prismatic Bottom Nav Dock */}
       <LiquidPrismNav
         activeTab={activeTab}
-        passesCount={passes.length}
         onSelectTab={handleSelectTab}
       />
 
@@ -1314,11 +1141,6 @@ export default function App() {
               setCheckoutInitialTier(undefined);
             }}
             onConfirmPurchase={handleConfirmPurchase}
-            onViewPasses={() => {
-              setCheckoutEventId(null);
-              setCheckoutInitialTier(undefined);
-              handleSelectTab('passes');
-            }}
           />
         )}
 

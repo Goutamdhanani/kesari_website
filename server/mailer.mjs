@@ -226,14 +226,16 @@ export async function sendEnquiryEmails(enquiry) {
                 ? 'Gift Hamper Enquiry'
                 : enquiry.type || 'Venue Enquiry';
 
-  const fieldPairs = [
+  const sharedFieldPairs = [
     ['Reference', enquiry.bookingCode || enquiry.id],
     ['Type', typeLabel],
     ['Name', enquiry.customerName],
     ['Phone', enquiry.customerPhone],
     ['Email', enquiry.customerEmail],
-    ['Event / Space', enquiry.eventType || enquiry.title],
-    ['Title', enquiry.title],
+    ['Event / Space', enquiry.eventType || (enquiry.type === 'artist_booking' ? 'Artist Booking' : enquiry.title)],
+    ...(enquiry.type === 'artist_booking'
+      ? [['Artist Ref', enquiry.artistId]]
+      : [['Title', enquiry.title]]),
     ['Preferred Date', enquiry.preferredDate],
     ['Guests', enquiry.guestCount],
     ['Budget / Price', enquiry.budget],
@@ -241,13 +243,29 @@ export async function sendEnquiryEmails(enquiry) {
     ['Company / Occasion', enquiry.companyOrOccasion],
     ['Message / Query', enquiry.detail || enquiry.notes],
   ];
-  const detailsHtml = buildDetailsRows(fieldPairs);
+
+  const adminOnlyPairs = [
+    ...(enquiry.type === 'artist_booking' ? [['Title', enquiry.title]] : []),
+    ['Requested Artist', enquiry.requestedArtistName],
+    ['Artist Phone', enquiry.requestedArtistPhone],
+    ['Artist City', enquiry.requestedArtistCity],
+    [
+      'Artist Min Fee',
+      enquiry.requestedArtistFee ? formatINR(enquiry.requestedArtistFee) : undefined,
+    ],
+    ['Artist Sample', enquiry.requestedArtistVideoUrl],
+  ];
+
+  const adminDetailsHtml = buildDetailsRows([...sharedFieldPairs, ...adminOnlyPairs]);
+  const customerDetailsHtml = buildDetailsRows(sharedFieldPairs);
   const phoneDigits = String(enquiry.customerPhone || '').replace(/\D/g, '').slice(-10);
+  const artistPhoneDigits = String(enquiry.requestedArtistPhone || '').replace(/\D/g, '').slice(-10);
   const actionLinksHtml =
-    phoneDigits.length === 10
+    phoneDigits.length === 10 || artistPhoneDigits.length === 10
       ? `<div style="margin-top:14px;">
-           <a href="tel:+91${phoneDigits}" style="display:inline-block;padding:9px 16px;background:#d8ff48;color:#050507;font-size:12px;font-weight:700;border-radius:999px;text-decoration:none;margin-right:8px;">Call +91 ${phoneDigits}</a>
-           <a href="https://wa.me/91${phoneDigits}" style="display:inline-block;padding:9px 16px;background:#25d366;color:#050507;font-size:12px;font-weight:700;border-radius:999px;text-decoration:none;">WhatsApp Lead</a>
+           ${phoneDigits.length === 10 ? `<a href="tel:+91${phoneDigits}" style="display:inline-block;padding:9px 16px;background:#d8ff48;color:#050507;font-size:12px;font-weight:700;border-radius:999px;text-decoration:none;margin-right:8px;">Call Client +91 ${phoneDigits}</a>` : ''}
+           ${phoneDigits.length === 10 ? `<a href="https://wa.me/91${phoneDigits}" style="display:inline-block;padding:9px 16px;background:#25d366;color:#050507;font-size:12px;font-weight:700;border-radius:999px;text-decoration:none;margin-right:8px;">WhatsApp Client</a>` : ''}
+           ${artistPhoneDigits.length === 10 ? `<a href="https://wa.me/91${artistPhoneDigits}" style="display:inline-block;padding:9px 16px;background:#ffffff;color:#050507;font-size:12px;font-weight:700;border-radius:999px;text-decoration:none;">WhatsApp Artist (${esc(enquiry.requestedArtistName || 'Artist')})</a>` : ''}
          </div>`
       : '';
 
@@ -255,11 +273,11 @@ export async function sendEnquiryEmails(enquiry) {
   const adminHtml = wrapEmailLayout({
     eyebrow: `New ${typeLabel}`,
     title: enquiry.title || typeLabel,
-    bodyHtml: `<p style="margin:0 0 8px;">A new enquiry was submitted on thekesari.com:</p>${detailsHtml}${actionLinksHtml}`,
+    bodyHtml: `<p style="margin:0 0 8px;">A new enquiry was submitted on thekesari.com:</p>${adminDetailsHtml}${actionLinksHtml}`,
   });
   const adminText = [
     `New ${typeLabel}`,
-    ...fieldPairs
+    ...[...sharedFieldPairs, ...adminOnlyPairs]
       .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
       .map(([k, v]) => `${k}: ${v}`),
   ].join('\n');
@@ -267,19 +285,19 @@ export async function sendEnquiryEmails(enquiry) {
   const tasks = [
     sendStudioEmail({
       to: getAdminEmail(),
-      subject: `[${typeLabel}] ${enquiry.customerPhone || enquiry.customerName} (#${enquiry.bookingCode || enquiry.id})`,
+      subject: `[${typeLabel}] ${enquiry.requestedArtistName ? `${enquiry.requestedArtistName} · ` : ''}${enquiry.customerPhone || enquiry.customerName} (#${enquiry.bookingCode || enquiry.id})`,
       text: adminText,
       html: adminHtml,
       replyTo: enquiry.customerEmail,
     }).catch((e) => console.warn('[Mailer] Enquiry admin email failed:', e.message)),
   ];
 
-  // 2. Customer confirmation email (if email provided)
+  // 2. Customer confirmation email (never leaks private artist identity)
   if (isEmail(enquiry.customerEmail)) {
     const custHtml = wrapEmailLayout({
       eyebrow: 'Enquiry Received',
       title: `Thanks, ${enquiry.customerName || 'there'}!`,
-      bodyHtml: `<p style="margin:0 0 10px;">We've received your ${esc(typeLabel.toLowerCase())} at Kesari – The Memory Studio. Our team will reach out shortly with availability and final pricing.</p>${detailsHtml}`,
+      bodyHtml: `<p style="margin:0 0 10px;">We've received your ${esc(typeLabel.toLowerCase())} at Kesari – The Memory Studio. Our team will reach out shortly with availability and final pricing.</p>${customerDetailsHtml}`,
     });
     const custText = `Hi ${enquiry.customerName || 'Guest'},\nWe received your ${typeLabel} (Ref: ${enquiry.bookingCode || enquiry.id}). Our team will reach out shortly.\nCall/WhatsApp: +91 77605 39955`;
 

@@ -1,12 +1,11 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Calendar, Home, Search, Ticket } from 'lucide-react';
+import { Calendar, Home, Search } from 'lucide-react';
 
 export type NavTab =
   | 'explore'
   | 'search'
   | 'schedule'
-  | 'passes'
   | 'artists'
   | 'extras'
   | 'gifts'
@@ -18,7 +17,6 @@ export type NavTab =
 
 interface LiquidPrismNavProps {
   activeTab: NavTab;
-  passesCount: number;
   onSelectTab: (tab: NavTab) => void;
 }
 
@@ -30,12 +28,10 @@ const TABS: Array<{
   { id: 'explore', label: 'Home', Icon: Home },
   { id: 'search', label: 'Search', Icon: Search },
   { id: 'schedule', label: 'Schedule', Icon: Calendar },
-  { id: 'passes', label: 'Passes', Icon: Ticket },
 ];
 
 export const LiquidPrismNav: React.FC<LiquidPrismNavProps> = ({
   activeTab,
-  passesCount,
   onSelectTab,
 }) => {
   return (
@@ -52,11 +48,7 @@ export const LiquidPrismNav: React.FC<LiquidPrismNavProps> = ({
               type="button"
               onClick={() => onSelectTab(id)}
               aria-current={isActive ? 'page' : undefined}
-              aria-label={
-                id === 'passes' && passesCount > 0
-                  ? `${label} (${passesCount})`
-                  : label
-              }
+              aria-label={label}
               className={`relative h-11 sm:h-12 rounded-full flex items-center gap-1 sm:gap-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
                 isActive
                   ? 'pr-3 sm:pr-3.5 pl-1 sm:pl-1.5 flex-1 justify-start min-w-0'
@@ -95,7 +87,6 @@ export const LiquidPrismNav: React.FC<LiquidPrismNavProps> = ({
                   className="relative z-10 text-[12.5px] font-medium text-white whitespace-nowrap truncate"
                 >
                   {label}
-                  {id === 'passes' && passesCount > 0 ? ` (${passesCount})` : ''}
                 </motion.span>
               )}
               {!isActive && <span className="sr-only">{label}</span>}

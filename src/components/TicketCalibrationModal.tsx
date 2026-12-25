@@ -1,43 +1,30 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
-  AlertCircle,
-  AlertTriangle,
   ArrowLeft,
   Check,
   CheckCircle2,
-  Copy,
-  ExternalLink,
-  QrCode,
-  RefreshCw,
   RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
   Smartphone,
   Sparkles,
   X,
-  Zap,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import QRCode from 'qrcode';
 import { PaymentInterface } from './PaymentInterface';
+import { useVisibleViewport } from '../utils/useVisibleViewport';
 import {
   getOrderTrackingPayload,
   trackMetaEvent,
   trackTicketActivity,
 } from '../utils/ticketAnalytics';
 import {
-  KESARI_CONTACT,
   StudioEvent,
   TicketPass,
   TicketTier,
   calculateEventTierQuote,
-  calculateTicketQuote,
   formatCurrencyINR,
   getEffectiveEventTiers,
-  generateUpiUrl,
   getRemainingSeats,
-  getUpiAppLinks,
-  isValidUpiUtr,
 } from '../utils/studioLogic';
 
 interface TicketCalibrationModalProps {
@@ -51,7 +38,7 @@ interface TicketCalibrationModalProps {
     utr?: string;
     status?: 'confirmed' | 'pending_review';
   }) => { ok: true; mintedPass: TicketPass } | { ok: false; error: string };
-  onViewPasses: () => void;
+  onViewPasses?: () => void;
 }
 
 const DEFAULT_TIERS: TicketTier[] = ['GA', 'VIP', 'Backstage'];
@@ -63,6 +50,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
   onConfirmPurchase,
   onViewPasses,
 }) => {
+  const { viewportStyle, maxSheetHeightStyle } = useVisibleViewport();
   const remaining = getRemainingSeats(event);
   const maxSelectable = Math.max(1, Math.min(6, remaining));
 
@@ -96,111 +84,21 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
     : `${event.dateLabel}${event.timeLabel ? ` · ${event.timeLabel}` : ''}`;
   const [quantity, setQuantity] = useState<number>(1);
   const [checkoutStep, setCheckoutStep] = useState<
-    'calibrate' | 'pay_upi' | 'verifying_return' | 'done'
+    'calibrate' | 'pay_upi' | 'done'
   >('calibrate');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
-  const [utrNumber, setUtrNumber] = useState('');
-  const [copiedUpi, setCopiedUpi] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [mintedPass, setMintedPass] = useState<TicketPass | null>(null);
 
-  // Mobile App Deep Link and Return Tracking State
-  const [paymentIntentLaunched, setPaymentIntentLaunched] = useState(false);
-  const [launchedAt, setLaunchedAt] = useState<number>(0);
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
   const [serverOrderTotal, setServerOrderTotal] = useState<number | null>(null);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [viewMode, setViewMode] = useState<'app' | 'qr'>('app');
-
-  // App Open Detection & Auto-Retry State
-  const [appLaunchDetected, setAppLaunchDetected] = useState(false);
-  const [appLaunchFailed, setAppLaunchFailed] = useState(false);
-  const [retryCountdown, setRetryCountdown] = useState<number>(0);
-  const [lastTargetScheme, setLastTargetScheme] = useState<
-    'intent' | 'gpay' | 'phonepe' | 'paytm' | 'cred'
-  >('intent');
-  const launchTimerRef = useRef<number | null>(null);
-  const countdownIntervalRef = useRef<number | null>(null);
 
   // Compute pricing quote (uses shared all-in / bundle-seat logic matching server)
   const quote = useMemo(() => {
     return calculateEventTierQuote(event, tier, quantity);
   }, [event, tier, quantity]);
-
-  // Compute UPI App Links for Indian Mobile Banking
-  const upiLinks = useMemo(() => {
-    return getUpiAppLinks({
-      amount: quote.total,
-      note: `Pass: ${event.title.slice(0, 15)} x${quantity}`,
-      ref: `KSR${Date.now().toString().slice(-6)}`,
-    });
-  }, [quote.total, event.title, quantity]);
-
-  // Generate UPI QR code data URL whenever quote or step changes
-  useEffect(() => {
-    if (checkoutStep === 'pay_upi' || checkoutStep === 'verifying_return') {
-      const upiUrl = generateUpiUrl({
-        amount: quote.total,
-        note: `Pass: ${event.title.slice(0, 15)} x${quantity}`,
-        ref: `KSR-${Date.now().toString().slice(-6)}`,
-      });
-      QRCode.toDataURL(upiUrl, {
-        margin: 1,
-        color: { dark: '#050507', light: '#FFFFFF' },
-        width: 240,
-      })
-        .then((url) => setQrCodeDataUrl(url))
-        .catch(() => setQrCodeDataUrl(''));
-    }
-  }, [checkoutStep, quote.total, event.title, quantity]);
-
-  // Cleanup timers on unmount
-  useEffect(() => {
-    return () => {
-      if (launchTimerRef.current) window.clearTimeout(launchTimerRef.current);
-      if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
-    };
-  }, []);
-
-  // Listen for user returning to browser from phone UPI app (visibilitychange & window focus)
-  useEffect(() => {
-    if (!paymentIntentLaunched || checkoutStep === 'done') return;
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        // App launched successfully! Cancel failure check
-        setAppLaunchDetected(true);
-        setAppLaunchFailed(false);
-        if (launchTimerRef.current) window.clearTimeout(launchTimerRef.current);
-        if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
-      } else if (document.visibilityState === 'visible') {
-        const elapsed = Date.now() - launchedAt;
-        // If user was away in UPI app for more than 1.2s, transition to verification screen
-        if (elapsed > 1200) {
-          setCheckoutStep('verifying_return');
-        }
-      }
-    };
-
-    const handleFocus = () => {
-      const elapsed = Date.now() - launchedAt;
-      if (elapsed > 1200 && appLaunchDetected) {
-        setCheckoutStep('verifying_return');
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleFocus);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, [paymentIntentLaunched, launchedAt, checkoutStep, appLaunchDetected]);
 
   const tierFactor = tier === 'GA' ? 0.55 : tier === 'VIP' ? 0.8 : 1.0;
   const intensity = Math.min(1, (quantity / 6) * 0.65 + tierFactor * 0.35);
@@ -231,18 +129,6 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
 
   const progressPct =
     maxSelectable > 1 ? ((quantity - 1) / (maxSelectable - 1)) * 100 : 100;
-
-  const handleCopyUpi = () => {
-    navigator.clipboard.writeText(KESARI_CONTACT.upiId);
-    setCopiedUpi(true);
-    setTimeout(() => setCopiedUpi(false), 2200);
-  };
-
-  const handleCopyDeepLink = () => {
-    navigator.clipboard.writeText(upiLinks.intent);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2200);
-  };
 
   const triggerConfetti = () => {
     try {
@@ -341,182 +227,33 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
     setCheckoutStep('pay_upi');
   };
 
-  // Launch Phone UPI App via Native Intent Deep Link with Auto-Detection & Retry
-  const handleLaunchUpiApp = async (
-    targetScheme: 'intent' | 'gpay' | 'phonepe' | 'paytm' | 'cred' = 'intent'
-  ) => {
-    setError(null);
-    setLastTargetScheme(targetScheme);
-    setAppLaunchFailed(false);
-    setAppLaunchDetected(false);
-    if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
-
-    const link = upiLinks[targetScheme] || upiLinks.intent;
-
-    // Register pending order with backend API
-    let orderId = currentOrderId;
-    try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          eventId: event.id,
-          eventTitle: event.title,
-          tier,
-          quantity,
-          totalAmount: quote.total,
-          customerName: customerName.trim() || 'Studio Patron',
-          customerPhone: customerPhone.trim(),
-          idempotencyKey,
-          tracking: getOrderTrackingPayload(),
-        }),
-      });
-      const data = await res.json();
-      if (data && data.order && data.order.id) {
-        orderId = data.order.id;
-        setCurrentOrderId(orderId);
-      }
-    } catch {}
-
-    setPaymentIntentLaunched(true);
-    setLaunchedAt(Date.now());
-
-    // Trigger Phone UPI App
-    window.location.href = link;
-
-    // Timer: if window remains visible after 2.5s, app failed to open (desktop or scheme blocked)
-    if (launchTimerRef.current) window.clearTimeout(launchTimerRef.current);
-    launchTimerRef.current = window.setTimeout(() => {
-      if (document.visibilityState === 'visible') {
-        setAppLaunchFailed(true);
-        // Start auto-retry countdown from 6 seconds
-        setRetryCountdown(6);
-        if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
-        countdownIntervalRef.current = window.setInterval(() => {
-          setRetryCountdown((prev) => {
-            if (prev <= 1) {
-              if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
-              // Auto retry launch once
-              window.location.href = link;
-              return 0;
-            }
-            return prev - 1;
-          });
-        }, 1000);
-      }
-    }, 2500);
-  };
-
-  // Mandatory 12-Digit Bank UTR Verification
-  const isUtrFormatValid = useMemo(() => {
-    const clean = utrNumber.trim();
-    return /^\d{12}$/.test(clean);
-  }, [utrNumber]);
-
-  const handleExecuteVerification = async () => {
-    const cleanUtr = utrNumber.trim();
-    if (!cleanUtr || !/^\d{12}$/.test(cleanUtr)) {
-      setError('Please enter the full 12-digit numeric UPI UTR number from your payment receipt.');
-      return;
-    }
-
-    setIsVerifying(true);
-    setError(null);
-
-    // Call backend API to verify UTR and ensure no duplicate
-    let verifiedStatus: 'confirmed' | 'pending_review' = 'pending_review';
-    try {
-      let orderId = currentOrderId;
-      // If order not yet created, create it now
-      if (!orderId) {
-        const orderRes = await fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            eventId: event.id,
-            eventTitle: event.title,
-            tier,
-            quantity,
-            totalAmount: quote.total,
-            customerName: customerName.trim() || 'Studio Patron',
-            customerPhone: customerPhone.trim(),
-          }),
-        });
-        const orderData = await orderRes.json().catch(() => null);
-        if (!orderRes.ok || !orderData?.order?.id) {
-          setIsVerifying(false);
-          setError(orderData?.error || 'Could not register order with server. Please try again.');
-          return;
-        }
-        orderId = orderData.order.id;
-        setCurrentOrderId(orderId);
-      }
-
-      const verifyRes = await fetch(`/api/orders/${orderId}/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ utr: cleanUtr }),
-      });
-      const verifyData = await verifyRes.json().catch(() => null);
-
-      if (!verifyRes.ok || verifyData?.ok === false) {
-        setIsVerifying(false);
-        setError(verifyData?.error || 'Duplicate or invalid UTR reference. Verification failed.');
-        return;
-      }
-
-      verifiedStatus =
-        verifyData?.status === 'confirmed' ||
-        verifyData?.order?.status === 'confirmed' ||
-        verifyData?.verified === true
-          ? 'confirmed'
-          : 'pending_review';
-    } catch {
-      setIsVerifying(false);
-      setError('Unable to reach payment verification server. Please check your connection and try again.');
-      return;
-    }
-
-    // Mint pass with verified/pending_review status from backend
-    const res = onConfirmPurchase({
-      eventId: event.id,
-      tier,
-      quantity,
-      utr: cleanUtr,
-      status: verifiedStatus,
-    });
-
-    setIsVerifying(false);
-
-    if (res.ok === false) {
-      setError(res.error);
-      return;
-    }
-
-    setMintedPass(res.mintedPass);
-    setCheckoutStep('done');
-    triggerConfetti();
-  };
-
-  return (
+  const modalTree = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`Ticket checkout for ${event.title}`}
       data-lenis-prevent
+      style={viewportStyle}
       onClick={(e) => {
         if (e.target === e.currentTarget) handleCloseModal();
       }}
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
+      className="fixed inset-x-0 top-0 z-[120] bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto overscroll-contain"
     >
-      <div className="w-full h-full sm:h-auto sm:max-w-[460px] lg:max-w-[920px] bg-[#050507] sm:rounded-[38px] border border-white/10 overflow-hidden flex flex-col justify-between lg:grid lg:grid-cols-2 shadow-2xl">
+      <div
+        style={maxSheetHeightStyle}
+        className="w-full sm:h-auto sm:max-w-[460px] lg:max-w-[920px] bg-[#050507] rounded-t-[28px] sm:rounded-[38px] border border-white/10 overflow-y-auto overscroll-contain lg:overflow-hidden flex flex-col lg:grid lg:grid-cols-2 shadow-2xl"
+      >
         {/* Top / Left Pitch-Black Dot-Matrix Canvas */}
-        <div className="relative p-6 pb-4 sm:p-7 flex flex-col justify-between obsidian-dot-canvas">
-          <div className="flex items-center justify-between gap-3 mb-3">
+        <div
+          className={`relative flex flex-col justify-between obsidian-dot-canvas shrink-0 ${
+            checkoutStep === 'calibrate' ? 'p-4 pb-3 sm:p-7 sm:pb-4' : 'p-4 pb-3 sm:p-7'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
             <button
               type="button"
               onClick={() => {
-                if (checkoutStep === 'pay_upi' || checkoutStep === 'verifying_return') {
+                if (checkoutStep === 'pay_upi') {
                   setCheckoutStep('calibrate');
                 } else {
                   handleCloseModal();
@@ -539,24 +276,38 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
           </div>
 
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] text-white/55">
                 {event.dateLabel} · {event.timeLabel} · {event.venue}
               </p>
-              <h2 className="mt-1 text-xl font-semibold text-white tracking-tight text-balance">
+              <h2 className="mt-1 text-lg sm:text-xl font-semibold text-white tracking-tight text-balance">
                 {event.title}
               </h2>
               {event.room && (
                 <p className="mt-0.5 text-xs text-[#D8FF48] font-medium">{event.room}</p>
               )}
             </div>
+            {checkoutStep !== 'calibrate' && (
+              <div className="lg:hidden text-right shrink-0">
+                <div className="font-dot text-2xl leading-none text-white">
+                  {formatCurrencyINR(serverOrderTotal ?? quote.total)}
+                </div>
+                <p className="text-[10px] text-white/60 mt-1">
+                  {quantity}× {tier}
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* Radial Dot-Matrix Acoustic Field */}
-          <div className="my-4 sm:my-6 flex flex-col items-center">
+          {/* Radial Dot-Matrix Acoustic Field (compact/hidden during payment step on mobile to preserve screen room) */}
+          <div
+            className={`${
+              checkoutStep === 'calibrate' ? 'my-3 sm:my-6 flex' : 'my-6 hidden lg:flex'
+            } flex-col items-center`}
+          >
             <svg
               viewBox="0 0 314 152"
-              className="w-full max-w-[300px] h-auto"
+              className="hidden sm:block w-full max-w-[300px] h-auto"
               aria-hidden="true"
             >
               {dotField.map((dot, idx) => (
@@ -603,7 +354,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
         </div>
 
         {/* Bottom / Right Luminous Periwinkle-Indigo Control Dock */}
-        <div className="surface-indigo rounded-t-[34px] lg:rounded-none lg:rounded-r-[38px] p-6 sm:p-7 flex flex-col justify-between gap-5">
+        <div className="surface-indigo rounded-t-[28px] lg:rounded-none lg:rounded-r-[38px] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:p-7 flex flex-col justify-between gap-4 sm:gap-5">
           {/* STEP 4: PASS MINTED (DONE) */}
           {checkoutStep === 'done' && mintedPass ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center py-4">
@@ -637,10 +388,10 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
               <div className="mt-6 w-full flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={onViewPasses}
+                  onClick={onViewPasses || onClose}
                   className="flex-1 h-12 rounded-full bg-white text-[#07070A] font-semibold text-sm hover:bg-white/90 transition-colors"
                 >
-                  Open Pass Wallet
+                  {onViewPasses ? 'Open Pass Wallet' : 'Done'}
                 </button>
                 <button
                   type="button"
@@ -649,137 +400,6 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                   className="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
                 >
                   <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-          ) : checkoutStep === 'verifying_return' ? (
-            /* STEP 3: MANDATORY 12-DIGIT UTR VERIFICATION (NO BYPASS!) */
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={handleProceedToPayment}
-                  className="flex items-center gap-1.5 text-xs text-white/70 hover:text-white transition-colors"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Payment</span>
-                </button>
-                <span className="text-xs font-semibold text-[#D8FF48] flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Bank Verification</span>
-                </span>
-                <span className="text-xs font-bold text-white">
-                  {formatCurrencyINR(quote.total)}
-                </span>
-              </div>
-
-              {/* Security Header Banner */}
-              <div className="p-3.5 rounded-2xl bg-black/45 border border-[#D8FF48]/30 flex flex-col items-center text-center">
-                <div className="w-10 h-10 rounded-full bg-[#D8FF48]/20 flex items-center justify-center text-[#D8FF48] mb-2">
-                  <ShieldCheck className="w-5 h-5 text-[#D8FF48]" />
-                </div>
-                <h4 className="text-sm font-semibold text-white">
-                  Mandatory UPI Transaction Verification
-                </h4>
-                <p className="mt-1 text-[11px] text-white/70 max-w-[280px]">
-                  Passes are minted only upon validating your 12-digit bank reference number.
-                </p>
-              </div>
-
-              {/* 12-Digit UTR Form */}
-              <div className="p-4 rounded-2xl bg-black/40 border border-white/15 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="utr-input" className="text-xs font-medium text-white flex items-center gap-1.5">
-                    <span>12-Digit Bank UTR / Ref Number</span>
-                    <span className="text-rose-400">*</span>
-                  </label>
-                  <span
-                    className={`text-xs font-mono font-bold ${
-                      isUtrFormatValid ? 'text-[#D8FF48]' : 'text-white/45'
-                    }`}
-                  >
-                    {utrNumber.length}/12
-                  </span>
-                </div>
-
-                <div className="relative">
-                  <input
-                    id="utr-input"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={12}
-                    value={utrNumber}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/\D/g, '').slice(0, 12);
-                      setUtrNumber(val);
-                      setError(null);
-                    }}
-                    placeholder="e.g. 432109876543"
-                    className="w-full h-12 px-4 rounded-xl bg-black/60 border border-white/20 text-white font-mono text-base tracking-widest focus:outline-none focus:border-[#D8FF48] focus:ring-1 focus:ring-[#D8FF48]/50 placeholder:tracking-normal placeholder:font-sans placeholder:text-white/30"
-                  />
-                  {isUtrFormatValid && (
-                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#D8FF48]">
-                      <CheckCircle2 className="w-5 h-5" />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 text-[11px] text-white/60">
-                  <span className="font-semibold text-white/80">Where to find:</span>
-                  <span>Open your UPI app payment receipt and copy the 12-digit number labeled "UPI Ref ID" or "UTR".</span>
-                </div>
-              </div>
-
-              {error && (
-                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 flex items-start gap-2.5 text-xs text-rose-200">
-                  <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <span className="leading-snug">{error}</span>
-                </div>
-              )}
-
-              {/* Mandatory Submit & Verify Button (Strictly Disabled Without 12 Digits) */}
-              <button
-                type="button"
-                onClick={handleExecuteVerification}
-                disabled={!isUtrFormatValid || isVerifying}
-                className="w-full h-12 rounded-full font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(216,255,72,0.35)] disabled:opacity-40 disabled:cursor-not-allowed bg-[#D8FF48] text-[#07070A] hover:bg-[#C8EE38] active:scale-[0.99]"
-              >
-                {isVerifying ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Verifying UTR on Ledger...</span>
-                  </>
-                ) : !isUtrFormatValid ? (
-                  <span>Enter 12-Digit UTR to Verify &amp; Mint Pass</span>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Verify UTR &amp; Mint Pass Now</span>
-                  </>
-                )}
-              </button>
-
-              {/* Help & Retry Navigation */}
-              <div className="pt-1 flex items-center justify-between text-xs text-white/60">
-                <button
-                  type="button"
-                  onClick={() => handleLaunchUpiApp(lastTargetScheme)}
-                  className="hover:text-white transition-colors flex items-center gap-1"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  <span>Reopen UPI App</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('qr');
-                    setCheckoutStep('pay_upi');
-                  }}
-                  className="hover:text-[#D8FF48] transition-colors flex items-center gap-1"
-                >
-                  <QrCode className="w-3 h-3" />
-                  <span>Scan QR Code Instead</span>
                 </button>
               </div>
             </div>
@@ -1044,7 +664,7 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
                 </button>
 
                 <div className="flex items-center justify-between px-1 text-[11px] text-white/50">
-                  <span>Razorpay Gateway &middot; Instant Pass Reservation</span>
+                  <span>Razorpay Gateway &middot; Instant Pass Confirmation</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1065,4 +685,6 @@ export const TicketCalibrationModal: React.FC<TicketCalibrationModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalTree, document.body) : modalTree;
 };

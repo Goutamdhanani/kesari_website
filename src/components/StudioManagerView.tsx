@@ -2,24 +2,18 @@ import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   Check,
-  CheckCircle2,
   Coffee,
   Database,
   DownloadCloud,
   FileText,
-  Key,
   Layers,
-  Lock,
   MessageSquare,
   Pencil,
   Phone,
   Plus,
   QrCode,
-  RefreshCw,
-  Search,
   Settings,
   Trash2,
-  Unlock,
   UserPlus,
   UtensilsCrossed,
   X,
@@ -76,6 +70,18 @@ interface StudioManagerViewProps {
     message?: string;
     notes?: string;
     bookingCode?: string;
+    artistId?: string;
+    requestedArtistName?: string;
+    requestedArtistPhone?: string;
+    requestedArtistCity?: string;
+    requestedArtistGenre?: string;
+    requestedArtistFee?: number;
+    requestedArtistVideoUrl?: string;
+    assignedArtistId?: string;
+    assignedArtistName?: string;
+    assignedArtistPhone?: string;
+    assignmentStatus?: string;
+    adminNotes?: string;
     status?: string;
     expiresAt?: string;
     adminRead?: boolean;
@@ -98,6 +104,10 @@ interface StudioManagerViewProps {
   onDeleteOrder?: (passId: string) => void | Promise<void>;
   onClearOrders?: (scope: 'expired' | 'all', resetEventSold?: boolean) => void | Promise<void>;
   onDeleteEnquiry?: (enquiryId: string) => void | Promise<void>;
+  onUpdateEnquiry?: (
+    enquiryId: string,
+    patch: { assignedArtistId?: string; assignmentStatus?: string; adminNotes?: string }
+  ) => void | Promise<void>;
   onClearEnquiries?: (scope: 'expired' | 'all') => void | Promise<void>;
   onDeleteBooking?: (bookingId: string) => void | Promise<void>;
   onClearBookings?: (scope: 'expired' | 'all') => void | Promise<void>;
@@ -135,6 +145,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   onDeleteOrder,
   onClearOrders,
   onDeleteEnquiry,
+  onUpdateEnquiry,
   onClearEnquiries,
   onDeleteBooking,
   onClearBookings,
@@ -146,7 +157,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>('events');
   const [eventsFilter, setEventsFilter] = useState<'upcoming' | 'past' | 'all'>('upcoming');
   const [ordersFilter, setOrdersFilter] = useState<'active' | 'expired' | 'all'>('active');
-  const [enquiryFilter, setEnquiryFilter] = useState<'all' | 'corporate' | 'space' | 'gifts' | 'bookings' | 'expired'>('all');
+  const [enquiryFilter, setEnquiryFilter] = useState<'all' | 'artist' | 'corporate' | 'space' | 'gifts' | 'bookings' | 'expired'>('all');
+  const [assignDrafts, setAssignDrafts] = useState<Record<string, { artistId: string; status: string }>>({});
+  const [assignSavingId, setAssignSavingId] = useState<string | null>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(Boolean(openCreateOnMount));
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -1697,6 +1710,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             ? expiredEnquiries
             : activeEnquiries.filter((eq) => {
                 if (enquiryFilter === 'bookings') return false;
+                if (enquiryFilter === 'artist') {
+                  return eq.type === 'artist_booking' || Boolean(eq.artistId || eq.assignedArtistId);
+                }
                 if (enquiryFilter === 'corporate') {
                   return eq.type === 'corporate_callback' || /corporate/i.test(String(eq.title || ''));
                 }
@@ -1770,6 +1786,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-1">
               {[
                 { id: 'all', label: `Active (${totalActiveCount})` },
+                { id: 'artist', label: 'Artists' },
                 { id: 'corporate', label: 'Corporate' },
                 { id: 'space', label: 'Space Rental' },
                 { id: 'gifts', label: 'Gifts' },
@@ -1812,9 +1829,46 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                   const typeLabel =
                     eq.type === 'corporate_callback'
                       ? 'Corporate Callback'
-                      : eq.type === 'space'
-                        ? 'Space Rental Enquiry'
-                        : eq.type || 'Event Enquiry';
+                      : eq.type === 'artist_booking'
+                        ? 'Book Artist Enquiry'
+                        : eq.type === 'space'
+                          ? 'Space Rental Enquiry'
+                          : eq.type || 'Event Enquiry';
+                  const isArtistBooking =
+                    eq.type === 'artist_booking' || Boolean(eq.artistId || eq.assignedArtistId);
+                  const requestedArtistRecord = eq.artistId
+                    ? artists.find((a) => a.id === eq.artistId)
+                    : undefined;
+                  const resolvedReqName =
+                    requestedArtistRecord?.name || eq.requestedArtistName || '';
+                  const resolvedReqPhone =
+                    requestedArtistRecord?.phone || eq.requestedArtistPhone || '';
+                  const resolvedReqCity =
+                    requestedArtistRecord?.basedCity ||
+                    requestedArtistRecord?.city ||
+                    eq.requestedArtistCity ||
+                    '';
+                  const resolvedReqGenre =
+                    requestedArtistRecord?.genre || eq.requestedArtistGenre || '';
+                  const resolvedReqFee =
+                    requestedArtistRecord?.costPerEvent || eq.requestedArtistFee || 0;
+                  const resolvedReqVideo =
+                    requestedArtistRecord?.videoUrl || eq.requestedArtistVideoUrl || '';
+
+                  const draft = assignDrafts[eq.id] || {
+                    artistId: eq.assignedArtistId || eq.artistId || '',
+                    status: eq.assignmentStatus || (eq.assignedArtistId ? 'artist_assigned' : 'pending_assignment'),
+                  };
+                  const currentAssignedId = eq.assignedArtistId || '';
+                  const assignedArtistRecord = currentAssignedId
+                    ? artists.find((a) => a.id === currentAssignedId)
+                    : undefined;
+                  const assignedName =
+                    assignedArtistRecord?.name || eq.assignedArtistName || '';
+                  const assignedPhone =
+                    assignedArtistRecord?.phone || eq.assignedArtistPhone || '';
+                  const assignedDigits = assignedPhone.replace(/\D/g, '').slice(-10);
+                  const reqDigits = resolvedReqPhone.replace(/\D/g, '').slice(-10);
                   const metaTags = [
                     eq.eventType,
                     eq.preferredDate,
@@ -1909,6 +1963,156 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                                 {tag}
                               </span>
                             ))}
+                          </div>
+                        )}
+
+                        {isArtistBooking && (
+                          <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
+                            {(eq.artistId || resolvedReqName) && (
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                                    Requested Artist
+                                  </span>
+                                  {eq.artistId && (
+                                    <span className="text-[10px] font-mono text-white/50">
+                                      {eq.artistId}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-bold text-white truncate">
+                                      {resolvedReqName || `Artist Ref: ${eq.artistId}`}
+                                    </p>
+                                    <p className="text-[11px] text-white/60 truncate">
+                                      {[
+                                        resolvedReqGenre,
+                                        resolvedReqCity,
+                                        resolvedReqFee > 0 ? formatCurrencyINR(resolvedReqFee) : '',
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {reqDigits.length === 10 && (
+                                      <a
+                                        href={KESARI_CONTACT.whatsappUrl(
+                                          `Hi ${resolvedReqName || 'Artist'}, Kesari Studio has a ${eq.eventType || 'live gig'} enquiry (${eq.preferredDate || 'upcoming date'}). Event details: ${displayDetail}. Are you available?`,
+                                        )}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="h-7 px-2.5 rounded-full bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-[10px] font-semibold text-sky-200 inline-flex items-center gap-1"
+                                      >
+                                        <MessageSquare className="w-3 h-3" />
+                                        <span>Ask Artist</span>
+                                      </a>
+                                    )}
+                                    {resolvedReqVideo && (
+                                      <a
+                                        href={resolvedReqVideo}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white inline-flex items-center"
+                                      >
+                                        Sample
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {onUpdateEnquiry && (isArtistBooking || artists.length > 0) && (
+                              <div className="pt-2 border-t border-white/10 space-y-2">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-white/60">
+                                    Assign Artist
+                                  </span>
+                                  {assignedName && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                                      Assigned: {assignedName}
+                                      {eq.assignmentStatus ? ` (${eq.assignmentStatus.replace(/_/g, ' ')})` : ''}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  <select
+                                    value={draft.artistId}
+                                    onChange={(e) => {
+                                      const nextId = e.target.value;
+                                      setAssignDrafts((prev) => ({
+                                        ...prev,
+                                        [eq.id]: {
+                                          artistId: nextId,
+                                          status: nextId && draft.status === 'pending_assignment' ? 'artist_assigned' : draft.status,
+                                        },
+                                      }));
+                                    }}
+                                    aria-label={`Assign artist for ${eq.title || displayName}`}
+                                    className="h-9 px-2.5 rounded-lg bg-[#111218] border border-white/15 text-[11px] text-white focus:outline-none focus:border-[#D8FF48]"
+                                  >
+                                    <option value="">-- Select Artist from Roster --</option>
+                                    {artists.map((a) => (
+                                      <option key={a.id} value={a.id}>
+                                        {a.name || a.id} · {a.genre} ({a.city}) {a.costPerEvent > 0 ? `· ₹${a.costPerEvent}` : ''}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <select
+                                    value={draft.status}
+                                    onChange={(e) =>
+                                      setAssignDrafts((prev) => ({
+                                        ...prev,
+                                        [eq.id]: { ...draft, status: e.target.value },
+                                      }))
+                                    }
+                                    aria-label={`Assignment status for ${eq.title || displayName}`}
+                                    className="h-9 px-2.5 rounded-lg bg-[#111218] border border-white/15 text-[11px] text-white focus:outline-none focus:border-[#D8FF48]"
+                                  >
+                                    <option value="pending_assignment">Pending Assignment</option>
+                                    <option value="artist_assigned">Artist Assigned</option>
+                                    <option value="confirmed">Confirmed with Client</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="cancelled">Cancelled</option>
+                                  </select>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={assignSavingId === eq.id}
+                                    onClick={async () => {
+                                      setAssignSavingId(eq.id);
+                                      try {
+                                        await onUpdateEnquiry(eq.id, {
+                                          assignedArtistId: draft.artistId,
+                                          assignmentStatus: draft.status,
+                                        });
+                                      } finally {
+                                        setAssignSavingId(null);
+                                      }
+                                    }}
+                                    className="h-8 px-3 rounded-full bg-white text-[#07070A] hover:bg-[#D8FF48] text-[11px] font-bold disabled:opacity-50 transition-colors"
+                                  >
+                                    {assignSavingId === eq.id ? 'Saving...' : 'Save Assignment'}
+                                  </button>
+                                  {assignedDigits.length === 10 && (
+                                    <a
+                                      href={KESARI_CONTACT.whatsappUrl(
+                                        `Hi ${assignedName}, Kesari Studio has assigned you to an event enquiry (#${eq.bookingCode || eq.id}): ${eq.eventType || eq.title} on ${eq.preferredDate || 'upcoming date'}. Details: ${displayDetail}. Please confirm availability.`,
+                                      )}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="h-8 px-3 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold inline-flex items-center gap-1"
+                                    >
+                                      <MessageSquare className="w-3 h-3" />
+                                      <span>WhatsApp Assigned Artist</span>
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

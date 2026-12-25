@@ -1264,6 +1264,7 @@ app.post('/api/enquiries', publicPostRateLimiter, async (req, res) => {
       quantityTier,
       brandingStyle,
       companyOrOccasion,
+      artistId,
     } = body;
 
     const cleanName = String(customerName || name || '').trim().slice(0, 120);
@@ -1298,9 +1299,20 @@ app.post('/api/enquiries', publicPostRateLimiter, async (req, res) => {
       });
     }
 
+    const cleanArtistId = artistId ? String(artistId).trim().slice(0, 80) : '';
+    let matchedArtist = null;
+    if (cleanArtistId) {
+      const allArtists = await dbService.getArtists();
+      matchedArtist = allArtists.find((a) => String(a.id) === cleanArtistId) || null;
+    }
+
+    const resolvedTitle = matchedArtist
+      ? `Book Artist: ${matchedArtist.name || 'Kesari Artist'} (${matchedArtist.genre || 'Artist'})`
+      : String(title || cleanName).trim().slice(0, 150);
+
     const enquiry = await dbService.createEnquiry({
       type: String(type || 'general').trim().slice(0, 60),
-      title: String(title || cleanName).trim().slice(0, 150),
+      title: resolvedTitle,
       detail: cleanDetail,
       customerName: cleanName,
       customerPhone: cleanPhone,
@@ -1314,9 +1326,22 @@ app.post('/api/enquiries', publicPostRateLimiter, async (req, res) => {
       brandingStyle: brandingStyle ? String(brandingStyle).trim().slice(0, 80) : '',
       companyOrOccasion: companyOrOccasion ? String(companyOrOccasion).trim().slice(0, 120) : '',
       notes: notes ? String(notes).trim().slice(0, 500) : '',
+      artistId: cleanArtistId,
+      ...(matchedArtist
+        ? {
+            requestedArtistName: matchedArtist.name || '',
+            requestedArtistPhone: matchedArtist.phone || '',
+            requestedArtistEmail: matchedArtist.email || '',
+            requestedArtistCity: matchedArtist.basedCity || matchedArtist.city || '',
+            requestedArtistGenre: matchedArtist.genre || '',
+            requestedArtistFee: Number(matchedArtist.costPerEvent) || 0,
+            requestedArtistVideoUrl: matchedArtist.videoUrl || '',
+            assignmentStatus: 'pending_assignment',
+          }
+        : {}),
     });
     void sendEnquiryEmails(enquiry);
-    res.status(201).json({ ok: true, enquiry });
+    res.status(201).json({ ok: true, enquiry: dbService.publicEnquiry(enquiry) });
   } catch (err) {
     console.error('[POST /api/enquiries]', err);
     res.status(500).json({ ok: false, error: 'Internal server error.' });
@@ -1817,6 +1842,48 @@ app.post('/api/admin/orders/clear', async (req, res) => {
     return res.json({ ok: true, ...result });
   } catch (err) {
     console.error('[POST /api/admin/orders/clear]', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Admin Update / Assign Artist to Enquiry
+app.patch('/api/admin/enquiries/:id', async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const patch = {};
+    if (body.assignedArtistId !== undefined) {
+      const assignedId = String(body.assignedArtistId || '').trim().slice(0, 80);
+      patch.assignedArtistId = assignedId;
+      if (assignedId) {
+        const allArtists = await dbService.getArtists();
+        const artist = allArtists.find((a) => String(a.id) === assignedId);
+        if (!artist) {
+          return res.status(404).json({ ok: false, error: 'Selected artist not found.' });
+        }
+        patch.assignedArtistName = artist.name || '';
+        patch.assignedArtistPhone = artist.phone || '';
+        if (body.assignmentStatus === undefined) {
+          patch.assignmentStatus = 'artist_assigned';
+        }
+      } else {
+        patch.assignedArtistName = '';
+        patch.assignedArtistPhone = '';
+      }
+    }
+    if (body.assignmentStatus !== undefined) {
+      patch.assignmentStatus = String(body.assignmentStatus || '').trim().slice(0, 60);
+    }
+    if (body.adminNotes !== undefined) {
+      patch.adminNotes = String(body.adminNotes || '').trim().slice(0, 500);
+    }
+
+    const updated = await dbService.updateEnquiry(req.params.id, patch);
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Enquiry not found.' });
+    }
+    return res.json({ ok: true, enquiry: updated });
+  } catch (err) {
+    console.error('[PATCH /api/admin/enquiries/:id]', err);
     return res.status(500).json({ ok: false, error: 'Internal server error.' });
   }
 });

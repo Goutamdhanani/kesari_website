@@ -560,4 +560,58 @@ test('Security audit fixes (items 1-8)', async (t) => {
   assert.equal(validOrgEnqJson.enquiry.customerPhone, '9876543210');
   assert.equal(validOrgEnqJson.enquiry.customerEmail, 'rohan@example.com');
   assert.equal(validOrgEnqJson.enquiry.guestCount, 'Up to 120');
+
+  // 10. Artist booking enquiry resolves artistId internally without leaking artist contact info publicly, and admin can assign artist
+  const artistEnqRes = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type: 'artist_booking',
+      artistId: okArtistJson.artist.id,
+      title: 'Book Artist: Kesari Artist (Live Band)',
+      detail: 'Concert / Live Gig · 2026-12-31 · Mumbai',
+      customerName: 'Event Client',
+      customerPhone: '9876543210',
+      customerEmail: 'client@example.com',
+      eventType: 'Concert / Live Gig',
+      preferredDate: '2026-12-31',
+    }),
+  });
+  assert.equal(artistEnqRes.status, 201);
+  const artistEnqJson = await artistEnqRes.json();
+  assert.equal(artistEnqJson.enquiry.artistId, okArtistJson.artist.id);
+  assert.equal('requestedArtistName' in artistEnqJson.enquiry, false);
+  assert.equal('requestedArtistPhone' in artistEnqJson.enquiry, false);
+  assert.equal(artistEnqJson.enquiry.title, 'Book Artist: Kesari Artist (Singer / Vocalist)');
+
+  const adminLoginRes = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+  });
+  assert.equal(adminLoginRes.status, 200);
+  const adminToken = (await adminLoginRes.json()).token;
+
+  const adminDataWithArtistEnqRes = await fetch(`${baseUrl}/api/admin/data`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  const adminDataWithArtistEnqJson = await adminDataWithArtistEnqRes.json();
+  const savedArtistEnq = adminDataWithArtistEnqJson.enquiries.find((e) => e.id === artistEnqJson.enquiry.id);
+  assert.ok(savedArtistEnq);
+  assert.equal(savedArtistEnq.requestedArtistName, 'Valid Artist');
+  assert.equal(savedArtistEnq.requestedArtistPhone, '9876543210');
+
+  const assignRes = await fetch(`${baseUrl}/api/admin/enquiries/${encodeURIComponent(artistEnqJson.enquiry.id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      assignedArtistId: okArtistJson.artist.id,
+      assignmentStatus: 'confirmed',
+    }),
+  });
+  assert.equal(assignRes.status, 200);
+  const assignJson = await assignRes.json();
+  assert.equal(assignJson.enquiry.assignedArtistId, okArtistJson.artist.id);
+  assert.equal(assignJson.enquiry.assignedArtistName, 'Valid Artist');
+  assert.equal(assignJson.enquiry.assignmentStatus, 'confirmed');
 });

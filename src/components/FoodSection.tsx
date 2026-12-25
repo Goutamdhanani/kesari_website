@@ -2,11 +2,9 @@ import React, { useState, useId, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  UtensilsCrossed,
   Coffee,
   Plus,
   Minus,
-  Check,
   CheckCircle2,
   Lock,
   Trash2,
@@ -16,12 +14,10 @@ import {
   Calendar,
   Clock,
   Ticket,
-  User,
-  Phone,
-  MapPin,
   X,
 } from 'lucide-react';
 import { StudioEvent } from '../utils/studioLogic';
+import { useVisibleViewport } from '../utils/useVisibleViewport';
 import {
   createRazorpayOrder,
   loadRazorpayScript,
@@ -110,7 +106,6 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>('ASAP');
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [customEventName, setCustomEventName] = useState('');
-  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
   const [specialNote, setSpecialNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [isPaying, setIsPaying] = useState(false);
@@ -127,6 +122,7 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
     items: Array<{ id: string; name: string; qty: number; itemTotal: number }>;
   } | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const { viewportStyle, maxSheetHeightStyle } = useVisibleViewport();
   const isLocalhost =
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
@@ -734,7 +730,8 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
                   aria-modal="true"
                   aria-label="Your Cafe Order"
                   data-lenis-prevent
-                  className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto"
+                  style={viewportStyle}
+                  className="fixed inset-x-0 top-0 z-[120] bg-black/85 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6 overflow-y-auto overscroll-contain"
                   onClick={() => {
                     setCheckoutOpen(false);
                     if (totalItemsCount === 0) setPaidReceipt(null);
@@ -745,8 +742,9 @@ export const FoodSection: React.FC<FoodSectionProps> = ({
               initial={{ opacity: 0, y: 24, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.98 }}
+              style={maxSheetHeightStyle}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-[520px] max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-[#0B0C10] border border-white/15 p-5 sm:p-6 shadow-2xl space-y-4"
+              className="w-full sm:max-w-[520px] overflow-y-auto overscroll-contain rounded-t-[28px] sm:rounded-[28px] bg-[#0B0C10] border border-white/15 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 shadow-2xl space-y-4"
             >
               {/* Header with items count, Clear, and Close */}
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
