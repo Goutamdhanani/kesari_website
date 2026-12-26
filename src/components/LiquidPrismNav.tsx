@@ -11,6 +11,11 @@ export type NavTab =
   | 'gifts'
   | 'menu'
   | 'checkin'
+  | 'venue-rental'
+  | 'jam-room'
+  | 'veg-venue'
+  | 'open-mic'
+  | 'blog'
   | 'about'
   | 'connect'
   | 'help';

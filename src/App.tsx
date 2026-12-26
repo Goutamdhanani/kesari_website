@@ -40,6 +40,7 @@ import {
 } from './utils/ticketAnalytics';
 import type { MainSectionKey } from './components/StudioPagesView';
 import type { StudioArtist } from './components/ArtistsPage';
+import type { BlogPost } from './utils/blogUtils';
 import { updatePageSeo } from './utils/seo';
 import { prefetchChunk, preloadImages, runWhenIdle } from './utils/prefetch';
 import {
@@ -67,6 +68,10 @@ const loadGiftsPage = () =>
   import('./components/GiftsHampersPage').then((m) => ({ default: m.GiftsHampersPage }));
 const loadArtistsPage = () =>
   import('./components/ArtistsPage').then((m) => ({ default: m.ArtistsPage }));
+const loadSeoLandingPage = () =>
+  import('./components/SeoLandingPage').then((m) => ({ default: m.SeoLandingPage }));
+const loadBlogPage = () =>
+  import('./components/BlogPage').then((m) => ({ default: m.BlogPage }));
 const loadCheckInPage = () =>
   import('./components/CheckInPage').then((m) => ({ default: m.CheckInPage }));
 const loadStudioPages = () =>
@@ -82,6 +87,8 @@ const EventDetailPage = lazy(loadEventDetail);
 const EventExtrasPage = lazy(loadEventExtras);
 const GiftsHampersPage = lazy(loadGiftsPage);
 const ArtistsPage = lazy(loadArtistsPage);
+const SeoLandingPage = lazy(loadSeoLandingPage);
+const BlogPage = lazy(loadBlogPage);
 const CheckInPage = lazy(loadCheckInPage);
 const StudioPagesView = lazy(loadStudioPages);
 const ScheduleView = lazy(loadScheduleView);
@@ -102,7 +109,7 @@ function loadStoredArray<T>(key: string, fallback: T[]): T[] {
   }
 }
 
-function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string; eventId?: string } {
+function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string; eventId?: string; blogSlug?: string } {
   const rawTrimmed = pathname.replace(/^\/+|\/+$/g, '');
   const clean = rawTrimmed.toLowerCase();
   if (!clean || clean === 'explore' || clean === 'home') return { tab: 'explore' };
@@ -127,6 +134,36 @@ function parsePathToNav(pathname: string): { tab: NavTab; subPage?: string; even
   if (clean === 'qr/artists') return { tab: 'artists' };
   if (clean === 'checkin' || clean === 'check-in' || clean === 'qr/checkin') {
     return { tab: 'checkin' };
+  }
+  if (clean === 'venue-rental-bangalore' || clean === 'venue-rental' || clean === 'rent-venue') {
+    return { tab: 'venue-rental' };
+  }
+  if (clean === 'jam-room-bangalore' || clean === 'jam-room' || clean === 'jamming') {
+    return { tab: 'jam-room' };
+  }
+  if (
+    clean === 'alcohol-free-veg-venue-bangalore' ||
+    clean === 'veg-venue' ||
+    clean === 'non-alcoholic-venue'
+  ) {
+    return { tab: 'veg-venue' };
+  }
+  if (clean === 'open-mic-bangalore' || clean === 'open-mic') {
+    return { tab: 'open-mic' };
+  }
+  if (clean === 'blog') {
+    return { tab: 'blog' };
+  }
+  if (clean.startsWith('blog/')) {
+    const rawParts = rawTrimmed.split('/');
+    if (rawParts[1]) {
+      try {
+        return { tab: 'blog', blogSlug: decodeURIComponent(rawParts[1]) };
+      } catch {
+        return { tab: 'blog', blogSlug: rawParts[1] };
+      }
+    }
+    return { tab: 'blog' };
   }
   if (clean === 'artists' || clean.startsWith('artists/')) {
     const parts = clean.split('/');
@@ -204,6 +241,9 @@ export default function App() {
   const [notifications, setNotifications] = useState<StudioNotification[]>([]);
   const [cafeMenu, setCafeMenu] = useState<MenuItem[] | undefined>(undefined);
   const [isContentLoading, setIsContentLoading] = useState<boolean>(true);
+  const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
+  const [blogLoading, setBlogLoading] = useState<boolean>(true);
+  const [activeBlogSlug, setActiveBlogSlug] = useState<string | null>(initialNav.blogSlug || null);
 
   useEffect(() => {
     let cancelled = false;
@@ -234,6 +274,17 @@ export default function App() {
     };
 
     void loadContent(0);
+    fetch('/api/blog')
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data?.ok && Array.isArray(data.posts)) {
+          setBlogPosts(data.posts);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setBlogLoading(false);
+      });
     return () => {
       cancelled = true;
       if (retryTimer) window.clearTimeout(retryTimer);
@@ -358,6 +409,16 @@ export default function App() {
       url = `/${activeTab}/${activeStudioSubPage}`;
     } else if (activeTab === 'menu') {
       url = '/cafe';
+    } else if (activeTab === 'venue-rental') {
+      url = '/venue-rental-bangalore';
+    } else if (activeTab === 'jam-room') {
+      url = '/jam-room-bangalore';
+    } else if (activeTab === 'veg-venue') {
+      url = '/alcohol-free-veg-venue-bangalore';
+    } else if (activeTab === 'open-mic') {
+      url = '/open-mic-bangalore';
+    } else if (activeTab === 'blog') {
+      url = activeBlogSlug ? `/blog/${encodeURIComponent(activeBlogSlug)}` : '/blog';
     } else if (activeTab !== 'explore') {
       url = `/${activeTab}`;
     }
@@ -366,20 +427,25 @@ export default function App() {
       const search = activeTab === 'menu' && !selectedEventId ? window.location.search : '';
       window.history.pushState(null, '', `${url}${search}`);
     }
+    const activeEvt = selectedEventId ? events.find((e) => e.id === selectedEventId) : undefined;
+    const activeBlog = activeTab === 'blog' && activeBlogSlug ? blogPosts.find((p) => p.slug === activeBlogSlug) : undefined;
     updatePageSeo({
       section: activeTab,
       subPage:
         activeTab === 'about' || activeTab === 'connect' || activeTab === 'help'
           ? activeStudioSubPage
           : undefined,
+      event: activeEvt,
+      blogPost: activeBlog,
     });
-  }, [activeTab, activeStudioSubPage, selectedEventId]);
+  }, [activeTab, activeStudioSubPage, selectedEventId, events, activeBlogSlug, blogPosts]);
 
   // Support Browser Native Back & Forward Buttons (and mobile swipe back)
   useEffect(() => {
     const handlePopState = () => {
       const parsed = parsePathToNav(window.location.pathname);
       setSelectedEventId(parsed.eventId || null);
+      setActiveBlogSlug(parsed.blogSlug || null);
       setActiveTab(parsed.tab);
       if (parsed.subPage) {
         setActiveStudioSubPage(parsed.subPage);
@@ -459,12 +525,35 @@ export default function App() {
     if (selectedEventId) {
       setSelectedEventId(null);
     }
-    if (newTab === activeTab) return;
+    if (newTab !== 'blog' && activeBlogSlug) {
+      setActiveBlogSlug(null);
+    }
+    if (newTab === activeTab) {
+      if (newTab === 'blog' && activeBlogSlug) {
+        setActiveBlogSlug(null);
+        resetScrollPosition();
+      }
+      return;
+    }
     setIsTabLoading(true);
     setActiveTab(newTab);
     setTimeout(() => {
       setIsTabLoading(false);
     }, 220);
+  };
+
+  const handleNavigatePath = (rawPath: string) => {
+    const parsed = parsePathToNav(rawPath);
+    if (parsed.eventId) {
+      setSelectedEventId(parsed.eventId);
+      resetScrollPosition();
+      return;
+    }
+    setSelectedEventId(null);
+    setActiveBlogSlug(parsed.blogSlug || null);
+    if (parsed.subPage) setActiveStudioSubPage(parsed.subPage);
+    setActiveTab(parsed.tab);
+    resetScrollPosition();
   };
 
   const handleOpenEvent = (evt: StudioEvent) => {
@@ -607,6 +696,11 @@ export default function App() {
     gifts: 'Customised Gifts & Hampers',
     menu: 'Café Menu & Order',
     checkin: 'Guest Check-In',
+    'venue-rental': 'Venue Rental Bangalore',
+    'jam-room': 'Jam Room Bangalore',
+    'veg-venue': 'Veg & Alcohol-Free Venue',
+    'open-mic': 'Open Mic Bangalore',
+    blog: 'Kesari Blog & Guides',
     about: 'About Kesari',
     connect: 'Connect With Us',
     help: 'Help & Information',
@@ -1092,6 +1186,35 @@ export default function App() {
               />
             )}
 
+            {(activeTab === 'venue-rental' ||
+              activeTab === 'jam-room' ||
+              activeTab === 'veg-venue' ||
+              activeTab === 'open-mic') && (
+              <SeoLandingPage
+                slug={activeTab}
+                onEnquireSpace={(concept) => openSpaceBookingModal(concept)}
+                onNavigateTab={handleSelectTab}
+              />
+            )}
+
+            {activeTab === 'blog' && (
+              <BlogPage
+                posts={blogPosts}
+                loading={blogLoading}
+                activeSlug={activeBlogSlug || undefined}
+                onSelectPost={(slug) => {
+                  setActiveBlogSlug(slug);
+                  resetScrollPosition();
+                }}
+                onBackToList={() => {
+                  setActiveBlogSlug(null);
+                  resetScrollPosition();
+                }}
+                onNavigatePath={handleNavigatePath}
+                onEnquireSpace={(concept) => openSpaceBookingModal(concept)}
+              />
+            )}
+
             {(activeTab === 'about' || activeTab === 'connect' || activeTab === 'help') && (
               <StudioPagesView
                 section={activeTab}
@@ -1108,7 +1231,41 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          <footer className="mt-8 pb-6 text-center">
+          <footer className="mt-10 pb-6 border-t border-white/[0.06] pt-6 space-y-4 text-center">
+            <nav
+              aria-label="Explore Kesari Bengaluru"
+              className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] text-white/45"
+            >
+              {[
+                { href: '/venue-rental-bangalore', label: 'Venue Rental', tab: 'venue-rental' as NavTab },
+                { href: '/jam-room-bangalore', label: 'Jam Room', tab: 'jam-room' as NavTab },
+                { href: '/alcohol-free-veg-venue-bangalore', label: 'Veg & Alcohol-Free Venue', tab: 'veg-venue' as NavTab },
+                { href: '/open-mic-bangalore', label: 'Open Mic', tab: 'open-mic' as NavTab },
+                { href: '/blog', label: 'Blog & Guides', tab: 'blog' as NavTab },
+                { href: '/schedule', label: 'Live Events', tab: 'schedule' as NavTab },
+                { href: '/artists', label: 'Book Artists', tab: 'artists' as NavTab },
+                { href: '/cafe', label: 'Veg Café Menu', tab: 'menu' as NavTab },
+                { href: '/gifts', label: 'Gift Hampers', tab: 'gifts' as NavTab },
+                { href: '/connect/corporate', label: 'Corporate Events', tab: 'connect' as NavTab, subPage: 'corporate' },
+                { href: '/help/faq', label: 'FAQ', tab: 'help' as NavTab, subPage: 'faq' },
+              ].map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (link.subPage) {
+                      handleNavigateStudio(link.tab as MainSectionKey, link.subPage);
+                    } else {
+                      handleSelectTab(link.tab);
+                    }
+                  }}
+                  className="hover:text-white/80 transition-colors whitespace-nowrap"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </nav>
             <p className="text-[11px] tracking-wide text-white/25">
               managed by{' '}
               <a

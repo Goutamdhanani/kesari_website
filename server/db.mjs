@@ -5,6 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { MongoClient } from 'mongodb';
 import dotenv from 'dotenv';
 import { DEFAULT_CAFE_MENU } from './cafeMenuData.mjs';
+import {
+  DEFAULT_BLOG_POSTS,
+  estimateReadingTimeMinutes,
+  slugifyBlog,
+} from './blogData.mjs';
 
 dotenv.config();
 
@@ -26,7 +31,7 @@ export const DEFAULT_SETTINGS = {
   payeeName: 'Kesari Memory Studio',
   email: 'Kesari.memory@gmail.com',
   phone: '+917760539955',
-  address: 'Kesari - The Memory Studio, 80 Feet Rd, 4th Block, Koramangala, Bangalore, Karnataka 560034',
+  address: 'Kesari – The Memory Studio, #33, 60 Feet Road, KHB Colony, 5th Block, Koramangala, Bengaluru, Karnataka 560095',
   whatsappUrl: 'https://wa.me/917760539955',
   checkinWebhookUrl: process.env.GOOGLE_SHEET_WEBHOOK_URL || '',
   qrTargets: {
@@ -335,6 +340,7 @@ class DatabaseService {
       cafeOrders: [],
       bookings: [],
       enquiries: [],
+      blogPosts: DEFAULT_BLOG_POSTS,
       cafeMenu: DEFAULT_CAFE_MENU,
       settings: DEFAULT_SETTINGS,
     };
@@ -351,6 +357,10 @@ class DatabaseService {
 
   async init() {
     this.localData = this.loadLocalFile();
+    if (!Array.isArray(this.localData.blogPosts)) {
+      this.localData.blogPosts = DEFAULT_BLOG_POSTS.map((p) => ({ ...p }));
+      this.saveLocalFile();
+    }
     const uri = process.env.MONGODB_URI;
     this.lastMongoError = null;
 
@@ -375,6 +385,18 @@ class DatabaseService {
         const cafeCount = await this.mongoDb.collection('cafe_menu').countDocuments();
         if (cafeCount === 0) {
           await this.mongoDb.collection('cafe_menu').insertMany(DEFAULT_CAFE_MENU);
+        }
+        const blogCount = await this.mongoDb.collection('blog_posts').countDocuments();
+        const seededDoc = await this.mongoDb.collection('settings').findOne({ _id: 'blog_seeded' });
+        if (blogCount === 0 && !seededDoc) {
+          await this.mongoDb.collection('blog_posts').insertMany(
+            DEFAULT_BLOG_POSTS.map((p) => ({ ...p }))
+          );
+          await this.mongoDb.collection('settings').updateOne(
+            { _id: 'blog_seeded' },
+            { $set: { seededAt: new Date().toISOString() } },
+            { upsert: true }
+          );
         }
       } catch (err) {
         this.lastMongoError = String(err.message || 'Unknown MongoDB connection error');
@@ -2546,6 +2568,210 @@ class DatabaseService {
     this.localData.cafeOrders = (this.localData.cafeOrders || []).filter((o) => o.id !== cleanId);
     this.saveLocalFile();
     return { ok: true };
+  }
+
+  // --- SEO BLOG POSTS & MEDIA ---
+  async getBlogPosts({ includeDrafts = false } = {}) {
+    await this.ensureReady();
+    let list = [];
+    if (this.isUsingMongo) {
+      const query = includeDrafts ? {} : { status: 'published' };
+      const docs = await this.mongoDb
+        .collection('blog_posts')
+        .find(query)
+        .sort({ publishedAt: -1, updatedAt: -1 })
+        .toArray();
+      list = docs.map(({ _id, ...rest }) => rest);
+    } else {
+      const all = Array.isArray(this.localData.blogPosts) ? this.localData.blogPosts : [];
+      list = includeDrafts ? [...all] : all.filter((p) => p.status === 'published');
+      list.sort((a, b) =>
+        String(b.publishedAt || b.updatedAt || '').localeCompare(
+          String(a.publishedAt || a.updatedAt || '')
+        )
+      );
+    }
+    return list;
+  }
+
+  async getBlogPostBySlug(slug, { includeDrafts = false } = {}) {
+    await this.ensureReady();
+    const cleanSlug = slugifyBlog(slug, '');
+    if (!cleanSlug) return null;
+    if (this.isUsingMongo) {
+      const filter = includeDrafts ? { slug: cleanSlug } : { slug: cleanSlug, status: 'published' };
+      const doc = await this.mongoDb.collection('blog_posts').findOne(filter);
+      if (!doc) return null;
+      const { _id, ...rest } = doc;
+      return rest;
+    }
+    const all = Array.isArray(this.localData.blogPosts) ? this.localData.blogPosts : [];
+    const found = all.find(
+      (p) => p.slug === cleanSlug && (includeDrafts || p.status === 'published')
+    );
+    return found || null;
+  }
+
+  async saveBlogPost(data = {}, postId = null) {
+    await this.ensureReady();
+    const now = new Date().toISOString();
+    const allExisting = await this.getBlogPosts({ includeDrafts: true });
+    const existing = postId
+      ? allExisting.find((p) => p.id === String(postId).trim())
+      : null;
+
+    const id = existing?.id || String(postId || `blog-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`).trim();
+    const title = String(data.title || existing?.title || '').trim().slice(0, 140);
+    if (!title) {
+      throw new Error('Blog title is required.');
+    }
+
+    const baseSlug = slugifyBlog(data.slug || existing?.slug || title, id);
+    let slug = baseSlug;
+    let suffix = 2;
+    while (allExisting.some((p) => p.slug === slug && p.id !== id)) {
+      slug = `${baseSlug.slice(0, 74)}-${suffix++}`;
+    }
+
+    const content = String(data.content ?? existing?.content ?? '').trim().slice(0, 60000);
+    const plainSnippet = content
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[#*_`>-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
+    const excerpt = String(data.excerpt ?? existing?.excerpt ?? plainSnippet).trim().slice(0, 280) || plainSnippet;
+    const seoTitle = String(data.seoTitle ?? existing?.seoTitle ?? `${title} | Kesari – The Memory Studio`).trim().slice(0, 110);
+    const metaDescription = String(data.metaDescription ?? existing?.metaDescription ?? excerpt).trim().slice(0, 200);
+    const focusKeyword = String(data.focusKeyword ?? existing?.focusKeyword ?? '').trim().slice(0, 90);
+    const category = String(data.category ?? existing?.category ?? 'Venue Guide').trim().slice(0, 50) || 'Venue Guide';
+    const author = String(data.author ?? existing?.author ?? 'Kesari Editorial Team').trim().slice(0, 70) || 'Kesari Editorial Team';
+    const tags = (Array.isArray(data.tags) ? data.tags : String(data.tags || '').split(','))
+      .map((t) => String(t || '').trim().slice(0, 45))
+      .filter(Boolean)
+      .slice(0, 12);
+
+    const rawCover = String(data.coverImage ?? existing?.coverImage ?? '/assets/venue/kesari_venue_16.jpg').trim();
+    const isSafeCover =
+      rawCover &&
+      !/landing-surreal|fluid_art/i.test(rawCover) &&
+      ((rawCover.startsWith('/') && !rawCover.startsWith('//')) || isValidHttpUrl(rawCover)) &&
+      !rawCover.startsWith('data:');
+    const coverImage = isSafeCover ? rawCover : '/assets/venue/kesari_venue_16.jpg';
+    const coverAlt = String(data.coverAlt ?? existing?.coverAlt ?? `${title} — Kesari Studio Koramangala Bengaluru`).trim().slice(0, 180);
+
+    const faqs = (Array.isArray(data.faqs) ? data.faqs : existing?.faqs || [])
+      .map((f) => ({
+        question: String(f?.question || '').trim().slice(0, 180),
+        answer: String(f?.answer || '').trim().slice(0, 600),
+      }))
+      .filter((f) => f.question && f.answer)
+      .slice(0, 12);
+
+    const status = data.status === 'published' ? 'published' : 'draft';
+    const readingTimeMin = estimateReadingTimeMinutes(content);
+    const publishedAt =
+      status === 'published'
+        ? existing?.publishedAt || data.publishedAt || now
+        : existing?.publishedAt || null;
+
+    const record = {
+      id,
+      slug,
+      title,
+      seoTitle,
+      metaDescription,
+      excerpt,
+      focusKeyword,
+      tags,
+      category,
+      author,
+      coverImage,
+      coverAlt,
+      content,
+      faqs,
+      status,
+      readingTimeMin,
+      publishedAt,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+
+    if (this.isUsingMongo) {
+      await this.mongoDb.collection('blog_posts').updateOne(
+        { id },
+        { $set: record },
+        { upsert: true }
+      );
+      return record;
+    }
+
+    if (!Array.isArray(this.localData.blogPosts)) {
+      this.localData.blogPosts = [];
+    }
+    const idx = this.localData.blogPosts.findIndex((p) => p.id === id);
+    if (idx >= 0) {
+      this.localData.blogPosts[idx] = record;
+    } else {
+      this.localData.blogPosts.unshift(record);
+    }
+    this.saveLocalFile();
+    return record;
+  }
+
+  async deleteBlogPost(postId) {
+    await this.ensureReady();
+    const cleanId = String(postId || '').trim();
+    if (!cleanId) return { ok: false };
+    if (this.isUsingMongo) {
+      const existing = await this.mongoDb.collection('blog_posts').findOne({ id: cleanId });
+      await this.mongoDb.collection('blog_posts').deleteOne({ id: cleanId });
+      return { ok: true, deleted: existing ? { id: existing.id, slug: existing.slug } : null };
+    }
+    const existing = (this.localData.blogPosts || []).find((p) => p.id === cleanId);
+    this.localData.blogPosts = (this.localData.blogPosts || []).filter((p) => p.id !== cleanId);
+    this.saveLocalFile();
+    return { ok: true, deleted: existing ? { id: existing.id, slug: existing.slug } : null };
+  }
+
+  async saveBlogMedia(buffer, mimeType) {
+    await this.ensureReady();
+    const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+    const ext = extMap[mimeType];
+    if (!ext) throw new Error('Only JPG, PNG, or WebP images are supported.');
+    const mediaId = `blogimg-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const filename = `${mediaId}.${ext}`;
+
+    if (this.isUsingMongo) {
+      await this.mongoDb.collection('blog_media').insertOne({
+        filename,
+        mimeType,
+        data: buffer.toString('base64'),
+        createdAt: new Date().toISOString(),
+      });
+    } else {
+      const mediaDir = path.join(DATA_DIR, 'blog-media');
+      fs.mkdirSync(mediaDir, { recursive: true });
+      fs.writeFileSync(path.join(mediaDir, filename), buffer);
+    }
+    return { filename, url: `/api/blog/media/${filename}`, mimeType };
+  }
+
+  async getBlogMedia(filename) {
+    await this.ensureReady();
+    const clean = path.basename(String(filename || ''));
+    if (!/^blogimg-\d+-[a-f0-9]+\.(jpg|png|webp)$/i.test(clean)) return null;
+    const ext = clean.split('.').pop().toLowerCase();
+    const mimeType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+
+    if (this.isUsingMongo) {
+      const doc = await this.mongoDb.collection('blog_media').findOne({ filename: clean });
+      if (!doc || !doc.data) return null;
+      return { buffer: Buffer.from(doc.data, 'base64'), mimeType: doc.mimeType || mimeType };
+    }
+    const filePath = path.join(DATA_DIR, 'blog-media', clean);
+    if (!fs.existsSync(filePath)) return null;
+    return { buffer: fs.readFileSync(filePath), mimeType };
   }
 }
 

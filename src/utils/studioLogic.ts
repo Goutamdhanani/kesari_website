@@ -158,7 +158,7 @@ export const KESARI_CONTACT = {
   name: 'Kesari - The Memory Studio',
   tagline: 'MUSIC | EVENTS | MEETUPS | MEMORIES',
   location: 'Koramangala, Bangalore',
-  fullAddress: 'Kesari - The Memory Studio, 80 Feet Rd, 4th Block, Koramangala, Bangalore, Karnataka 560034',
+  fullAddress: 'Kesari – The Memory Studio, #33, 60 Feet Road, KHB Colony, 5th Block, Koramangala, Bengaluru, Karnataka 560095',
   phone: '+917760539955',
   whatsappNumber: '917760539955',
   upiId: 'kesari.memory@okhdfcbank',

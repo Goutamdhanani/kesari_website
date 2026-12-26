@@ -16,17 +16,79 @@ export interface SeoConfig {
 export const SEO_METADATA: Record<string, { title: string; description: string; keywords: string[] }> = {
   // Main
   explore: {
-    title: 'Kesari – The Memory Studio | Music, Events & Meetups in Koramangala Bengaluru',
+    title: 'Kesari – The Memory Studio | Veg, Alcohol-Free Event Venue & Jam Room in Koramangala Bengaluru',
     description:
-      'Kesari – The Memory Studio in Koramangala, Bengaluru (#33, 60 Feet Road, 5th Block). Acoustic gigs, open mics, live events & recording. Call: 77605 39955.',
+      'Rent an intimate acoustic live music venue, jam room, event hall & vegetarian café in Koramangala 5th Block, Bengaluru (#33, 60 Feet Road). Alcohol-free, 20–150 guests, sound gear included. Call: 77605 39955.',
     keywords: [
       'Kesari studio',
-      'The Memory Studio',
-      'Koramangala live music venue',
-      'Bangalore acoustic gigs',
-      'open mic Bangalore',
+      'venue to rent in Bangalore',
+      'event venue Koramangala',
+      'best jamming venue Bangalore',
       'jam room Koramangala',
+      'alcohol-free venue Bangalore',
+      'non-alcoholic event space Bengaluru',
+      'veg party venue Koramangala',
+      'open mic Bangalore',
       'studio booking Bengaluru',
+    ],
+  },
+  'venue-rental': {
+    title: 'Event Venue & Hall to Rent in Bangalore | Kesari Studio Koramangala',
+    description:
+      'Rent Grove Hall (120 pax, from ₹1,000/hr), Joy Hall (35 pax, from ₹1,500/hr), or Full Studio buyout (150 pax, from ₹5,000/hr) in Koramangala 5th Block, Bengaluru. Alcohol-free, vegetarian café & pro sound included.',
+    keywords: [
+      'venue to rent in Bangalore',
+      'event hall rental Koramangala',
+      'private party venue Bengaluru',
+      'sound stage rental Bangalore',
+      'workshop venue Koramangala',
+    ],
+  },
+  'jam-room': {
+    title: 'Best Jamming Venue & Jam Room in Bangalore | Kesari Koramangala',
+    description:
+      'Acoustic-treated jam room & live music stage in Koramangala 5th Block, Bengaluru. Allen & Heath mixer, Shure mics, guitars & keyboard in a sober, alcohol-free space with veg café. From ₹1,000/hr.',
+    keywords: [
+      'best jamming venue Bangalore',
+      'jam room Koramangala',
+      'acoustic jam session Bengaluru',
+      'band rehearsal room Koramangala',
+      'music jamming studio Bangalore',
+    ],
+  },
+  'veg-venue': {
+    title: 'Veg & Alcohol-Free Event Venue in Bangalore | Kesari Koramangala',
+    description:
+      'Non-alcoholic, family-friendly event venue with an in-house vegetarian café in Koramangala 5th Block, Bengaluru. Ideal for birthdays, jamming nights, college events, meetups & corporate offsites (20–150 guests).',
+    keywords: [
+      'non-alcoholic venue Bangalore',
+      'alcohol-free event space Bengaluru',
+      'sober venue Bangalore',
+      'veg party venue Koramangala',
+      'pure veg event hall Bangalore',
+    ],
+  },
+  'open-mic': {
+    title: 'Open Mic & Live Showcase Venue in Bangalore | Kesari Koramangala',
+    description:
+      'Attend or host music, stand-up comedy, poetry & storytelling open mics at Kesari Studio, Koramangala 5th Block, Bengaluru. Attentive listening room, pro sound & online ticketing.',
+    keywords: [
+      'open mic Bangalore',
+      'open mic Koramangala',
+      'poetry open mic Bengaluru',
+      'comedy open mic Koramangala',
+      'acoustic showcase Bangalore',
+    ],
+  },
+  blog: {
+    title: 'Blog & Event Guides | Kesari – The Memory Studio Bengaluru',
+    description:
+      'Guides on renting event venues in Bangalore, acoustic jamming rooms, alcohol-free celebrations, vegetarian cafés, open mics, and indie music culture in Koramangala.',
+    keywords: [
+      'event venue blog bangalore',
+      'jamming room guide bangalore',
+      'alcohol-free venue koramangala',
+      'kesari studio blog',
     ],
   },
   schedule: {
@@ -39,6 +101,36 @@ export const SEO_METADATA: Record<string, { title: string; description: string; 
     title: 'Search Live Shows & Sound Stages | Kesari – The Memory Studio',
     description: 'Search curated music gigs, poetry slams, workshops, and acoustic showcases in Koramangala, Bengaluru.',
     keywords: ['search events Bangalore', 'Koramangala music shows', 'find gigs'],
+  },
+  artists: {
+    title: 'Book Live Artists & Join Roster | Kesari – The Memory Studio Bengaluru',
+    description:
+      'Discover and book verified singers, live bands, DJs, stand-up comedians, instrumentalists, and poets through Kesari Studio in Bengaluru. Apply to join as an artist.',
+    keywords: ['book artist Bangalore', 'hire live band Koramangala', 'singers for house party Bangalore', 'artist registration Kesari'],
+  },
+  extras: {
+    title: 'Event Extras, Activities & Audio Gear Rentals | Kesari Studio',
+    description:
+      'Rent speakers, mixers, wireless microphones, and book curated event activities and games for parties, offsites, and shows in Bengaluru.',
+    keywords: ['audio gear rental Bangalore', 'sound system rent Koramangala', 'event activities Bangalore'],
+  },
+  gifts: {
+    title: 'Customised Gifts & Corporate Hampers | Kesari – The Memory Studio',
+    description:
+      'Curated celebration boxes and custom corporate gift hampers from Kesari Studio Bengaluru. Enquire online for bulk and personalised orders.',
+    keywords: ['custom gift hampers Bangalore', 'corporate gifting Koramangala', 'personalised hampers Bengaluru'],
+  },
+  menu: {
+    title: 'Vegetarian Café Menu & Order | Kesari – The Memory Studio Koramangala',
+    description:
+      'Explore Kesari’s vegetarian café menu in Koramangala 5th Block: coffees, teas, mocktails, pasta, fries, Maggi & snacks served daily 10 AM – 11:30 PM in an alcohol-free space.',
+    keywords: ['Kesari cafe menu', 'veg cafe Koramangala 5th Block', 'alcohol-free cafe Bangalore', 'coworking cafe Bengaluru'],
+  },
+  cafe: {
+    title: 'Vegetarian Café Menu & Order | Kesari – The Memory Studio Koramangala',
+    description:
+      'Explore Kesari’s vegetarian café menu in Koramangala 5th Block: coffees, teas, mocktails, pasta, fries, Maggi & snacks served daily 10 AM – 11:30 PM in an alcohol-free space.',
+    keywords: ['Kesari cafe menu', 'veg cafe Koramangala 5th Block', 'alcohol-free cafe Bangalore', 'coworking cafe Bengaluru'],
   },
 
   // Page 1: ABOUT KESARI
@@ -148,19 +240,96 @@ export const SEO_METADATA: Record<string, { title: string; description: string; 
 /**
  * Update head elements dynamically for SEO
  */
-export function updatePageSeo(target: { section: string; subPage?: string }) {
+export interface SeoEventPayload {
+  id: string;
+  title: string;
+  description?: string;
+  dateLabel?: string;
+  timeLabel?: string;
+  venue?: string;
+  basePrice?: number;
+  imageUrl?: string;
+}
+
+export interface SeoBlogPayload {
+  slug: string;
+  title: string;
+  seoTitle?: string;
+  metaDescription?: string;
+  excerpt?: string;
+  focusKeyword?: string;
+  tags?: string[];
+  author?: string;
+  coverImage?: string;
+  publishedAt?: string | null;
+  updatedAt?: string;
+  faqs?: { question: string; answer: string }[];
+}
+
+export function updatePageSeo(target: {
+  section: string;
+  subPage?: string;
+  event?: SeoEventPayload;
+  blogPost?: SeoBlogPayload;
+}) {
   if (typeof document === 'undefined') return;
 
+  const baseUrl = 'https://thekesari.com';
+  const defaultPreviewImage = `${baseUrl}/assets/og-kesari-venue.jpg?v=20261226`;
   const key = target.subPage || target.section || 'explore';
-  const meta = SEO_METADATA[key] || SEO_METADATA.explore;
-  const baseUrl = 'https://www.thekesari.com';
-  const currentPath = target.subPage
-    ? `/${target.section}/${target.subPage}`
-    : target.section === 'explore'
-      ? '/'
-      : `/${target.section}`;
+  const baseMeta = SEO_METADATA[key] || SEO_METADATA.explore;
+  const evt = target.event;
+  const post = target.blogPost;
+  const meta = evt
+    ? {
+        title: `${evt.title} | Kesari – The Memory Studio`,
+        description:
+          (evt.description || '').trim().slice(0, 180) ||
+          `${evt.dateLabel || ''} ${evt.timeLabel || ''} · ${evt.venue || 'Kesari Studio, Koramangala Bengaluru'}`.trim(),
+        keywords: [evt.title, 'Kesari events', 'Koramangala live show', 'Bengaluru'],
+      }
+    : post
+      ? {
+          title: post.seoTitle || `${post.title} | Kesari – The Memory Studio`,
+          description: post.metaDescription || post.excerpt || baseMeta.description,
+          keywords: [post.focusKeyword || '', ...(post.tags || [])].filter(Boolean),
+        }
+      : baseMeta;
+
+  const sectionPathMap: Record<string, string> = {
+    menu: '/cafe',
+    explore: '/',
+    'venue-rental': '/venue-rental-bangalore',
+    'jam-room': '/jam-room-bangalore',
+    'veg-venue': '/alcohol-free-veg-venue-bangalore',
+    'open-mic': '/open-mic-bangalore',
+    blog: '/blog',
+  };
+  const currentPath = evt
+    ? `/event/${encodeURIComponent(evt.id)}`
+    : post
+      ? `/blog/${encodeURIComponent(post.slug)}`
+      : target.subPage
+        ? `/${target.section}/${target.subPage}`
+        : sectionPathMap[target.section] || `/${target.section}`;
   const canonicalUrl = `${baseUrl}${currentPath}`;
-  const previewImage = `${baseUrl}/assets/venue/kesari_venue_16.jpg`;
+  const safeEvtImg =
+    evt?.imageUrl &&
+    !/landing-surreal|fluid_art/i.test(evt.imageUrl) &&
+    !evt.imageUrl.startsWith('data:')
+      ? evt.imageUrl.startsWith('/')
+        ? `${baseUrl}${evt.imageUrl}`
+        : evt.imageUrl
+      : defaultPreviewImage;
+  const safeBlogImg =
+    post?.coverImage &&
+    !/landing-surreal|fluid_art/i.test(post.coverImage) &&
+    !post.coverImage.startsWith('data:')
+      ? post.coverImage.startsWith('/')
+        ? `${baseUrl}${post.coverImage}`
+        : post.coverImage
+      : defaultPreviewImage;
+  const previewImage = evt ? safeEvtImg : post ? safeBlogImg : defaultPreviewImage;
 
   // 1. Update Title
   document.title = meta.title;
@@ -190,14 +359,14 @@ export function updatePageSeo(target: { section: string; subPage?: string }) {
   setMeta('og:title', meta.title, 'property');
   setMeta('og:description', meta.description, 'property');
   setMeta('og:url', canonicalUrl, 'property');
-  setMeta('og:type', target.subPage ? 'article' : 'website', 'property');
+  setMeta('og:type', target.subPage || post ? 'article' : 'website', 'property');
   setMeta('og:site_name', 'Kesari – The Memory Studio', 'property');
   setMeta('og:locale', 'en_IN', 'property');
   setMeta('og:image', previewImage, 'property');
   setMeta('og:image:secure_url', previewImage, 'property');
   setMeta('og:image:type', 'image/jpeg', 'property');
-  setMeta('og:image:width', '1280', 'property');
-  setMeta('og:image:height', '720', 'property');
+  setMeta('og:image:width', '1200', 'property');
+  setMeta('og:image:height', '630', 'property');
   setMeta('og:image:alt', meta.title, 'property');
 
   // 5. Twitter Card
@@ -224,19 +393,34 @@ export function updatePageSeo(target: { section: string; subPage?: string }) {
     document.head.appendChild(jsonLdScript);
   }
 
-  // Base LocalBusiness Schema
+  // Base LocalBusiness / MusicVenue / EventVenue / Cafe Schema
   const businessSchema = {
-    '@type': ['LocalBusiness', 'EntertainmentBusiness'],
+    '@type': [
+      'LocalBusiness',
+      'EntertainmentBusiness',
+      'MusicVenue',
+      'EventVenue',
+      'PerformingArtsTheater',
+      'CafeOrCoffeeShop',
+    ],
     '@id': `${baseUrl}/#organization`,
     name: 'Kesari – The Memory Studio',
     alternateName: 'Kesari Studio Koramangala',
     description:
-      'Intimate acoustic live performance room, sound stage, and creator sanctuary in Koramangala 5th Block, Bengaluru.',
-    url: baseUrl,
+      'Alcohol-free, vegetarian-friendly acoustic live music venue, jam room, event space rental, artist booking desk, and café in Koramangala 5th Block, Bengaluru. Host jams, open mics, birthdays, workshops & private events (20–150 guests).',
+    url: `${baseUrl}/`,
+    hasMap: 'https://share.google/1gcic7zhVrOJJYs4O',
     telephone: '+917760539955',
     email: 'Kesari.memory@gmail.com',
     priceRange: '₹₹',
-    image: previewImage,
+    servesCuisine: 'Vegetarian',
+    acceptsReservations: true,
+    areaServed: {
+      '@type': 'City',
+      name: 'Bengaluru',
+    },
+    maximumAttendeeCapacity: 150,
+    image: defaultPreviewImage,
     logo: `${baseUrl}/assets/kesari-logo-colour-long.png`,
     address: {
       '@type': 'PostalAddress',
@@ -259,6 +443,47 @@ export function updatePageSeo(target: { section: string; subPage?: string }) {
         closes: '23:30',
       },
     ],
+    amenityFeature: [
+      { '@type': 'LocationFeatureSpecification', name: 'Non-Alcoholic / Alcohol-Free Venue', value: true },
+      { '@type': 'LocationFeatureSpecification', name: 'Vegetarian In-House Café', value: true },
+      { '@type': 'LocationFeatureSpecification', name: 'Acoustic Jamming Stage & Sound System', value: true },
+      { '@type': 'LocationFeatureSpecification', name: 'Open Mic & Live Performance Ready', value: true },
+      { '@type': 'LocationFeatureSpecification', name: 'Private Venue Buyout Available', value: true },
+      { '@type': 'LocationFeatureSpecification', name: 'Elevator / Lift Access', value: true },
+      { '@type': 'LocationFeatureSpecification', name: 'Green Room & Changing Room', value: true },
+      { '@type': 'LocationFeatureSpecification', name: 'Street Parking Nearby', value: true },
+      { '@type': 'LocationFeatureSpecification', name: 'High-Speed WiFi', value: true },
+    ],
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: 'Venue Rental & Jamming Spaces',
+      itemListElement: [
+        {
+          '@type': 'Offer',
+          name: 'Grove Hall Rental (120 seating / 30 dance)',
+          price: '1000',
+          priceCurrency: 'INR',
+          url: `${baseUrl}/venue-rental-bangalore`,
+          description: 'Starting hourly rate for Grove Hall live stage, acoustic jam room & sound system.',
+        },
+        {
+          '@type': 'Offer',
+          name: 'Joy Hall Rental (35 seating)',
+          price: '1500',
+          priceCurrency: 'INR',
+          url: `${baseUrl}/jam-room-bangalore`,
+          description: 'Starting hourly rate for intimate lounge, acoustic jam circles & workshops.',
+        },
+        {
+          '@type': 'Offer',
+          name: 'Full Kesari Studio Private Buyout (up to 150 guests)',
+          price: '5000',
+          priceCurrency: 'INR',
+          url: `${baseUrl}/alcohol-free-veg-venue-bangalore`,
+          description: 'Starting hourly rate for exclusive alcohol-free full-studio buyout.',
+        },
+      ],
+    },
     sameAs: [
       'https://www.instagram.com/kesari_thememorystudio/',
       'https://www.youtube.com/@kesarithememorystudio',
@@ -300,28 +525,123 @@ export function updatePageSeo(target: { section: string; subPage?: string }) {
     ],
   };
 
-  // Combine schemas under @graph
-  const schemas: any[] = [businessSchema, breadcrumbSchema];
+  // WebSite SearchAction Schema
+  const websiteSchema = {
+    '@type': 'WebSite',
+    '@id': `${baseUrl}/#website`,
+    url: `${baseUrl}/`,
+    name: 'Kesari – The Memory Studio',
+    publisher: { '@id': `${baseUrl}/#organization` },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${baseUrl}/search?q={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  };
 
-  // Specific FAQ schema for FAQ subpage
-  if (target.subPage === 'faq') {
+  // Combine schemas under @graph
+  const schemas: any[] = [businessSchema, websiteSchema, breadcrumbSchema];
+
+  if (evt) {
+    schemas.push({
+      '@type': 'Event',
+      name: evt.title,
+      description: meta.description,
+      url: canonicalUrl,
+      image: [previewImage],
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      eventStatus: 'https://schema.org/EventScheduled',
+      location: {
+        '@type': 'Place',
+        name: evt.venue || 'Kesari – The Memory Studio, Koramangala',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: '#33, 60 Feet Road, KHB Colony, 5th Block, Koramangala',
+          addressLocality: 'Bengaluru',
+          addressRegion: 'Karnataka',
+          postalCode: '560095',
+          addressCountry: 'IN',
+        },
+      },
+      organizer: {
+        '@type': 'Organization',
+        name: 'Kesari – The Memory Studio',
+        url: `${baseUrl}/`,
+      },
+      ...(Number.isFinite(Number(evt.basePrice)) && Number(evt.basePrice) > 0
+        ? {
+            offers: {
+              '@type': 'Offer',
+              price: String(evt.basePrice),
+              priceCurrency: 'INR',
+              url: canonicalUrl,
+              availability: 'https://schema.org/InStock',
+            },
+          }
+        : {}),
+    });
+  }
+
+  if (post) {
+    schemas.push({
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description: meta.description,
+      image: [previewImage],
+      datePublished: post.publishedAt || post.updatedAt,
+      dateModified: post.updatedAt || post.publishedAt,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
+      author: { '@type': 'Organization', name: post.author || 'Kesari – The Memory Studio' },
+      publisher: {
+        '@type': 'Organization',
+        name: 'Kesari – The Memory Studio',
+        url: `${baseUrl}/`,
+      },
+    });
+    if (Array.isArray(post.faqs) && post.faqs.length > 0) {
+      schemas.push({
+        '@type': 'FAQPage',
+        mainEntity: post.faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.question,
+          acceptedAnswer: { '@type': 'Answer', text: f.answer },
+        })),
+      });
+    }
+  }
+
+  // Specific FAQ schema for home, FAQ & SEO intent landing pages
+  if (
+    !post &&
+    (target.subPage === 'faq' ||
+      (!evt &&
+        ['explore', 'venue-rental', 'jam-room', 'veg-venue', 'open-mic'].includes(target.section)))
+  ) {
     schemas.push({
       '@type': 'FAQPage',
       mainEntity: [
         {
           '@type': 'Question',
-          name: 'What is the guest capacity at Kesari Studio?',
+          name: 'How much does it cost to rent Kesari Studio in Bangalore?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Kesari comfortably seats 60–80 guests theater-style, and accommodates up to 100–120 in informal standing or networking formats.',
+            text: 'Starting rates are ₹1,000/hr for Grove Hall (up to 120 seating / 30 dance), ₹1,500/hr for Joy Hall (up to 35 seating), and ₹5,000/hr for a Full Kesari Studio private buyout (up to 150 guests).',
           },
         },
         {
           '@type': 'Question',
-          name: 'What audio gear is included with venue booking?',
+          name: 'Is Kesari a non-alcoholic and vegetarian venue in Bangalore?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Allen & Heath digital mixer, Shure wireless and vocal microphones, stage monitors, DIs, acoustic guitars, and keyboard.',
+            text: 'Yes. Kesari – The Memory Studio is an alcohol-free, non-alcoholic venue with an in-house vegetarian café serving coffee, teas, mocktails, pasta, fries, Maggi, and snacks daily from 10:00 AM to 11:30 PM.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'Can we book Kesari for jamming sessions or band rehearsals?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Yes. Grove Hall and Joy Hall are available for acoustic jamming, band practice, open mics, and music circles with an Allen & Heath digital mixer, Shure mics, stage monitors, guitars, and keyboard.',
           },
         },
         {
@@ -334,18 +654,10 @@ export function updatePageSeo(target: { section: string; subPage?: string }) {
         },
         {
           '@type': 'Question',
-          name: 'Is parking available at Kesari Studio Koramangala?',
+          name: 'Are parking, elevator, and changing room facilities available?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Ample street parking is available along 60 Feet Road and in adjacent KHB Colony parking bays.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'Are elevator and changing room facilities available at Kesari?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Yes, our building features elevator/lift access, dedicated changing rooms, and separate clean washrooms.',
+            text: 'Yes. Street parking is available along 60 Feet Road and KHB Colony, and the building features elevator/lift access, dedicated changing rooms, and separate clean washrooms.',
           },
         },
       ],

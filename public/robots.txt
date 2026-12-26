@@ -1,5 +1,137 @@
+# Robots.txt for Kesari – The Memory Studio (https://thekesari.com)
+# Explicitly welcomes traditional search engines and AI search/discovery crawlers.
+
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
 
-Sitemap: https://kesaristudio.com/sitemap.xml
+# OpenAI / ChatGPT
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+# Anthropic / Claude
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Claude-Web
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+# Google / Gemini
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: GoogleOther
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Google-InspectionTool
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+# Perplexity
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+# Microsoft / Bing / Copilot
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+# Apple Intelligence
+User-agent: Applebot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+# Meta AI
+User-agent: meta-externalagent
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: meta-externalfetcher
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: FacebookBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+# Other AI Assistants & Search Engines
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: cohere-ai
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: Amazonbot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: MistralAI-User
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+User-agent: YouBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://thekesari.com/sitemap.xml

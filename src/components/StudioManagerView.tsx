@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
+  BookOpen,
   Check,
   Coffee,
   Database,
@@ -41,8 +42,9 @@ import { QrStudioTab } from './QrStudioTab';
 import { CafeAdminTab } from './CafeAdminTab';
 import { CafeOrderRecord, FoodOrdersAdminTab } from './FoodOrdersAdminTab';
 import { TicketAnalyticsAdminTab } from './TicketAnalyticsAdminTab';
+import { BlogAdminTab } from './BlogAdminTab';
 
-type AdminTab = 'events' | 'cafe' | 'food_orders' | 'artists' | 'orders' | 'ticket_analytics' | 'enquiries' | 'qr' | 'settings';
+type AdminTab = 'events' | 'cafe' | 'food_orders' | 'artists' | 'orders' | 'ticket_analytics' | 'enquiries' | 'blog' | 'qr' | 'settings';
 
 interface StudioManagerViewProps {
   events: StudioEvent[];
@@ -654,6 +656,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
                 highlight: pendingArtistsCount > 0,
                 Icon: UserPlus,
               },
+              { id: 'blog', label: 'Blog (SEO)', Icon: BookOpen },
               { id: 'qr', label: 'QR Links', Icon: QrCode },
               { id: 'settings', label: 'Settings', Icon: Settings },
             ],
@@ -1460,6 +1463,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
         />
       )}
 
+      {activeTab === 'blog' && <BlogAdminTab />}
       {activeTab === 'qr' && <QrStudioTab />}
 
       {activeTab === 'ticket_analytics' && <TicketAnalyticsAdminTab events={events} />}

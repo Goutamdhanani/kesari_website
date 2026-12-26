@@ -10,6 +10,7 @@ import dotenv from 'dotenv';
 import Razorpay from 'razorpay';
 import { dbService, SERVICE_CATALOG, TIER_MULTIPLIERS, isValidHttpUrl, isGoogleDriveUrl } from './db.mjs';
 import { MENU_CATEGORIES } from './cafeMenuData.mjs';
+import { renderBlogContentToSafeHtml } from './blogData.mjs';
 import {
   sendTicketConfirmationEmail,
   sendEnquiryEmails,
@@ -79,6 +80,7 @@ app.use(
 // Mount raw body parser for Razorpay webhook BEFORE express.json() so HMAC verifies raw bytes
 app.use('/api/payments/razorpay/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
 app.use('/api/artists/register', express.json({ limit: '1mb' }));
+app.use('/api/admin/blog/upload', express.json({ limit: '2mb' }));
 app.use(express.json({ limit: '256kb' }));
 
 // In-memory rate limiter factory
@@ -1348,6 +1350,46 @@ app.post('/api/enquiries', publicPostRateLimiter, async (req, res) => {
   }
 });
 
+// Public SEO Blog APIs & Uploaded Cover Media
+app.get('/api/blog', async (_req, res) => {
+  try {
+    const posts = await dbService.getBlogPosts({ includeDrafts: false });
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.json({ ok: true, posts });
+  } catch (err) {
+    console.error('[GET /api/blog]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.get('/api/blog/media/:filename', async (req, res) => {
+  try {
+    const media = await dbService.getBlogMedia(req.params.filename);
+    if (!media) return res.status(404).type('text/plain').send('Not found');
+    res.set({
+      'Content-Type': media.mimeType,
+      'Cache-Control': 'public, max-age=2592000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.send(media.buffer);
+  } catch (err) {
+    console.error('[GET /api/blog/media/:filename]', err);
+    res.status(500).type('text/plain').send('Error loading image');
+  }
+});
+
+app.get('/api/blog/:slug', async (req, res) => {
+  try {
+    const post = await dbService.getBlogPostBySlug(req.params.slug, { includeDrafts: false });
+    if (!post) return res.status(404).json({ ok: false, error: 'Blog post not found.' });
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.json({ ok: true, post });
+  } catch (err) {
+    console.error('[GET /api/blog/:slug]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
 // Public Artists Directory & Registration
 app.get('/api/artists', async (req, res) => {
   try {
@@ -1762,6 +1804,10 @@ app.put('/api/admin/events/:id', async (req, res) => {
   try {
     const saved = await dbService.saveEvent(req.body, req.params.id);
     invalidateContentCache();
+    void pingIndexNow([
+      `${PUBLIC_SITE_ORIGIN}/schedule`,
+      `${PUBLIC_SITE_ORIGIN}/event/${encodeURIComponent(String(saved?.id || req.params.id))}`,
+    ]);
     res.json({ ok: true, event: saved });
   } catch (err) {
     console.error('[PUT /api/admin/events/:id]', err);
@@ -1773,10 +1819,137 @@ app.delete('/api/admin/events/:id', async (req, res) => {
   try {
     await dbService.deleteEvent(req.params.id);
     invalidateContentCache();
+    void pingIndexNow([
+      `${PUBLIC_SITE_ORIGIN}/schedule`,
+      `${PUBLIC_SITE_ORIGIN}/event/${encodeURIComponent(String(req.params.id))}`,
+    ]);
     res.json({ ok: true });
   } catch (err) {
     console.error('[DELETE /api/admin/events/:id]', err);
     res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/seo/indexnow', async (req, res) => {
+  try {
+    const rawUrls = Array.isArray(req.body?.urls) ? req.body.urls : null;
+    const defaultUrls = [
+      `${PUBLIC_SITE_ORIGIN}/`,
+      `${PUBLIC_SITE_ORIGIN}/blog`,
+      `${PUBLIC_SITE_ORIGIN}/venue-rental-bangalore`,
+      `${PUBLIC_SITE_ORIGIN}/jam-room-bangalore`,
+      `${PUBLIC_SITE_ORIGIN}/alcohol-free-veg-venue-bangalore`,
+      `${PUBLIC_SITE_ORIGIN}/open-mic-bangalore`,
+      `${PUBLIC_SITE_ORIGIN}/schedule`,
+      `${PUBLIC_SITE_ORIGIN}/artists`,
+      `${PUBLIC_SITE_ORIGIN}/cafe`,
+      `${PUBLIC_SITE_ORIGIN}/gifts`,
+      `${PUBLIC_SITE_ORIGIN}/extras`,
+      `${PUBLIC_SITE_ORIGIN}/connect/corporate`,
+      `${PUBLIC_SITE_ORIGIN}/help/faq`,
+    ];
+    const urlList = (rawUrls && rawUrls.length > 0 ? rawUrls : defaultUrls)
+      .map((u) => String(u || '').trim())
+      .filter((u) => u.startsWith(`${PUBLIC_SITE_ORIGIN}/`))
+      .slice(0, 100);
+    const result = await pingIndexNow(urlList, { force: req.body?.force === true });
+    res.json({ ok: true, ...result, submitted: urlList.length });
+  } catch (err) {
+    console.error('[POST /api/admin/seo/indexnow]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+// Admin SEO Blog CRUD & Image Upload
+app.get('/api/admin/blog', async (_req, res) => {
+  try {
+    const posts = await dbService.getBlogPosts({ includeDrafts: true });
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, posts });
+  } catch (err) {
+    console.error('[GET /api/admin/blog]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/blog', async (req, res) => {
+  try {
+    const post = await dbService.saveBlogPost(req.body || {});
+    if (post.status === 'published') {
+      void pingIndexNow([
+        `${PUBLIC_SITE_ORIGIN}/blog`,
+        `${PUBLIC_SITE_ORIGIN}/blog/${encodeURIComponent(post.slug)}`,
+      ]);
+    }
+    res.json({ ok: true, post });
+  } catch (err) {
+    console.error('[POST /api/admin/blog]', err);
+    res.status(400).json({ ok: false, error: err?.message || 'Could not save blog post.' });
+  }
+});
+
+app.put('/api/admin/blog/:id', async (req, res) => {
+  try {
+    const post = await dbService.saveBlogPost(req.body || {}, req.params.id);
+    if (post.status === 'published') {
+      void pingIndexNow([
+        `${PUBLIC_SITE_ORIGIN}/blog`,
+        `${PUBLIC_SITE_ORIGIN}/blog/${encodeURIComponent(post.slug)}`,
+      ]);
+    }
+    res.json({ ok: true, post });
+  } catch (err) {
+    console.error('[PUT /api/admin/blog/:id]', err);
+    res.status(400).json({ ok: false, error: err?.message || 'Could not update blog post.' });
+  }
+});
+
+app.delete('/api/admin/blog/:id', async (req, res) => {
+  try {
+    const out = await dbService.deleteBlogPost(req.params.id);
+    if (out?.deleted?.slug) {
+      void pingIndexNow([
+        `${PUBLIC_SITE_ORIGIN}/blog`,
+        `${PUBLIC_SITE_ORIGIN}/blog/${encodeURIComponent(out.deleted.slug)}`,
+      ]);
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[DELETE /api/admin/blog/:id]', err);
+    res.status(500).json({ ok: false, error: 'Internal server error.' });
+  }
+});
+
+app.post('/api/admin/blog/upload', async (req, res) => {
+  try {
+    const dataUrl = String(req.body?.dataUrl || '').trim();
+    const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      return res.status(400).json({ ok: false, error: 'Upload a JPG, PNG, or WebP image.' });
+    }
+    const mimeType = match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+    if (buffer.length < 16 || buffer.length > 1_200_000) {
+      return res.status(400).json({ ok: false, error: 'Image must be under 1.2 MB.' });
+    }
+    const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    const isPng =
+      buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+    const isWebp =
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+    if (
+      (mimeType === 'image/jpeg' && !isJpeg) ||
+      (mimeType === 'image/png' && !isPng) ||
+      (mimeType === 'image/webp' && !isWebp)
+    ) {
+      return res.status(400).json({ ok: false, error: 'Image file content does not match its format.' });
+    }
+    const saved = await dbService.saveBlogMedia(buffer, mimeType);
+    res.json({ ok: true, ...saved });
+  } catch (err) {
+    console.error('[POST /api/admin/blog/upload]', err);
+    res.status(500).json({ ok: false, error: 'Could not upload image.' });
   }
 });
 
@@ -2694,8 +2867,10 @@ const publicPath = path.join(__dirname, '..', 'public');
 const staticRoot = fs.existsSync(distPath) ? distPath : publicPath;
 
 // Transparently serve compressed .webp siblings for .jpg/.jpeg/.png when browser supports WebP
+// Never rewrite dedicated OpenGraph share images (/assets/og-*) so social scrapers always get real JPEG bytes.
 app.use('/assets', (req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (/^\/og-/i.test(req.path)) return next();
   const acceptsWebp = String(req.headers.accept || '').includes('image/webp');
   if (!acceptsWebp || !/\.(jpe?g|png)$/i.test(req.path)) return next();
 
@@ -2716,12 +2891,382 @@ app.use('/assets', (req, res, next) => {
   next();
 });
 
+const PUBLIC_SITE_ORIGIN = 'https://thekesari.com';
+const INDEXNOW_KEY = (process.env.INDEXNOW_KEY || 'b7c9e2418a3f5062d4e18b739c2f0a5e').trim();
+const DEFAULT_OG_IMAGE = `${PUBLIC_SITE_ORIGIN}/assets/og-kesari-venue.jpg?v=20261226`;
+const BLOCKED_OG_PATTERNS = /landing-surreal|fluid_art/i;
+
+async function pingIndexNow(urlList, options = {}) {
+  const uniqueUrls = [...new Set((Array.isArray(urlList) ? urlList : []).filter(Boolean))];
+  if (uniqueUrls.length === 0 || !INDEXNOW_KEY) {
+    return { skipped: true, reason: 'empty_or_no_key' };
+  }
+  const canSend =
+    options.force === true ||
+    process.env.INDEXNOW_ENABLED === '1' ||
+    (process.env.NODE_ENV === 'production' && process.env.KESARI_NO_LISTEN !== '1');
+  if (!canSend || process.env.KESARI_NO_LISTEN === '1') {
+    return { skipped: true, reason: 'disabled_in_local_env' };
+  }
+  try {
+    const res = await fetch('https://api.indexnow.org/indexnow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        host: 'thekesari.com',
+        key: INDEXNOW_KEY,
+        keyLocation: `${PUBLIC_SITE_ORIGIN}/${INDEXNOW_KEY}.txt`,
+        urlList: uniqueUrls,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    return { skipped: false, status: res.status };
+  } catch (err) {
+    console.warn('[IndexNow] Ping failed:', err?.message || err);
+    return { skipped: false, error: err?.message || 'network_error' };
+  }
+}
+
+function escapeHtmlAttr(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function replaceMetaTag(html, attrName, attrVal, content) {
+  const safeContent = escapeHtmlAttr(content);
+  const re = new RegExp(`(<meta[^>]*${attrName}=["']${attrVal}["'][^>]*content=["'])[^"']*(["'][^>]*>)`, 'i');
+  if (re.test(html)) return html.replace(re, `$1${safeContent}$2`);
+  return html;
+}
+
+function resolveSafeEventOgImage(evt) {
+  const raw = String(evt?.imageUrl || '').trim();
+  if (!raw || BLOCKED_OG_PATTERNS.test(raw)) return DEFAULT_OG_IMAGE;
+  if (raw.startsWith('/api/events/')) return `${PUBLIC_SITE_ORIGIN}${raw}`;
+  if (raw.startsWith('/') && !raw.startsWith('//')) {
+    return `${PUBLIC_SITE_ORIGIN}${raw}`;
+  }
+  if (isValidHttpUrl(raw) && !raw.startsWith('data:')) {
+    return raw;
+  }
+  return DEFAULT_OG_IMAGE;
+}
+
+function escapeXml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+const ROUTE_SEO_MAP = {
+  '/venue-rental-bangalore': {
+    canonicalPath: '/venue-rental-bangalore',
+    title: 'Event Venue & Hall to Rent in Bangalore | Kesari Studio Koramangala',
+    description:
+      'Rent Grove Hall (120 pax, from ₹1,000/hr), Joy Hall (35 pax, from ₹1,500/hr), or Full Studio buyout (150 pax, from ₹5,000/hr) in Koramangala 5th Block, Bengaluru. Alcohol-free, vegetarian café & pro sound included.',
+    h1: 'Event Venue & Hall to Rent in Bangalore (Koramangala 5th Block)',
+    summary:
+      'Kesari – The Memory Studio offers acoustic-treated, non-alcoholic, vegetarian-friendly event spaces to rent in Koramangala 5th Block, Bengaluru for 20 to 150 guests.',
+    bullets: [
+      'Grove Hall: 120 seating / 30 dance capacity, live stage & sound system — starting at ₹1,000/hr.',
+      'Joy Hall: 35 seating capacity for intimate workshops, meetings & jam circles — starting at ₹1,500/hr.',
+      'Full Kesari Studio Private Buyout: Up to 150 guests with exclusive venue access — starting at ₹5,000/hr.',
+      'Included gear & amenities: Allen & Heath mixer, Shure mics, stage monitors, green room, elevator/lift access, separate washrooms, street parking, and in-house vegetarian café.',
+    ],
+    faqs: [
+      {
+        question: 'How much does it cost to rent Kesari Studio in Bangalore?',
+        answer: 'Starting rates are ₹1,000/hr for Grove Hall (120 seating / 30 dance), ₹1,500/hr for Joy Hall (35 seating), and ₹5,000/hr for a Full Kesari Studio private buyout (up to 150 guests).',
+      },
+      {
+        question: 'Is Kesari a non-alcoholic and vegetarian venue?',
+        answer: 'Yes. Kesari is a non-alcoholic, alcohol-free venue with an in-house vegetarian café. Contact +91 77605 39955 for outside catering or private-buyout policies.',
+      },
+    ],
+  },
+  '/jam-room-bangalore': {
+    canonicalPath: '/jam-room-bangalore',
+    title: 'Best Jamming Venue & Jam Room in Bangalore | Kesari Koramangala',
+    description:
+      'Acoustic-treated jam room & live music stage in Koramangala 5th Block, Bengaluru. Allen & Heath mixer, Shure mics, guitars & keyboard in a sober, alcohol-free space with veg café. From ₹1,000/hr.',
+    h1: 'Best Jamming Venue & Jam Room in Bangalore',
+    summary:
+      'Rehearse, host an acoustic circle, or throw a public jam night at Kesari – The Memory Studio in Koramangala 5th Block. Pro sound rig, treated room, zero alcohol, and vegetarian café on site.',
+    bullets: [
+      'Audio rig: Allen & Heath digital mixer, Shure wired & wireless microphones, stage monitors, DIs, acoustic guitars & keyboard.',
+      'Flexible rooms: Joy Hall for cozy sofa jam circles (up to 35 pax) and Grove Hall for bands & showcases (up to 120 seated).',
+      'Sober-friendly, pure music atmosphere with coffee, chai, mocktails & vegetarian snacks daily 10 AM – 11:30 PM.',
+    ],
+    faqs: [
+      {
+        question: 'Can we book Kesari for private group jamming or band practice in Bangalore?',
+        answer: 'Yes. Both Joy Hall and Grove Hall can be booked hourly starting at ₹1,000/hr.',
+      },
+      {
+        question: 'What audio gear is available for jamming?',
+        answer: 'Allen & Heath digital mixer, Shure microphones, stage monitors, DIs, acoustic guitars, keyboard, plus optional sound engineer and PA rentals.',
+      },
+    ],
+  },
+  '/alcohol-free-veg-venue-bangalore': {
+    canonicalPath: '/alcohol-free-veg-venue-bangalore',
+    title: 'Veg & Alcohol-Free Event Venue in Bangalore | Kesari Koramangala',
+    description:
+      'Non-alcoholic, family-friendly event venue with an in-house vegetarian café in Koramangala 5th Block, Bengaluru. Ideal for birthdays, jamming nights, college events, meetups & corporate offsites (20–150 guests).',
+    h1: 'Veg & Alcohol-Free Event Venue in Bangalore',
+    summary:
+      'A clean, non-alcoholic, sober-friendly event venue and vegetarian café in Koramangala 5th Block, Bengaluru — built for families, musicians, college clubs, community meetups, and corporate teams.',
+    bullets: [
+      'Non-alcoholic atmosphere safe for all age groups without pub noise or bar crowds.',
+      'In-house vegetarian café serving coffees, teas, chilled mocktails, pasta, fries, Maggi, and snacks.',
+      'Stage, sound system, mics, elevator access, clean separate washrooms & street parking along 60 Feet Road.',
+    ],
+    faqs: [
+      {
+        question: 'Is alcohol allowed at Kesari – The Memory Studio?',
+        answer: 'No. Kesari is a non-alcoholic, alcohol-free venue. Confirm private-buyout house rules with our team before booking.',
+      },
+      {
+        question: 'Does Kesari Café serve vegetarian food?',
+        answer: 'Yes. Kesari Café serves vegetarian snacks, pasta, fries, Maggi, coffees, teas, and non-alcoholic beverages daily from 10:00 AM to 11:30 PM.',
+      },
+    ],
+  },
+  '/open-mic-bangalore': {
+    canonicalPath: '/open-mic-bangalore',
+    title: 'Open Mic & Live Showcase Venue in Bangalore | Kesari Koramangala',
+    description:
+      'Attend or host music, stand-up comedy, poetry & storytelling open mics at Kesari Studio, Koramangala 5th Block, Bengaluru. Attentive listening room, pro sound & online ticketing.',
+    h1: 'Open Mic & Live Showcase Venue in Bangalore',
+    summary:
+      'Perform or host stand-up comedy, poetry, storytelling, and acoustic music open mics at Kesari Studio in Koramangala with real sound engineering and online Razorpay ticketing.',
+    bullets: [
+      'Listening-room acoustics for 35 to 120 seated guests with zero bar chatter.',
+      'Online Razorpay ticket checkout, green room / changing room, lift access & Shure vocal mics.',
+      'Register on https://thekesari.com/artists to be booked for open mics, showcases, and gigs.',
+    ],
+    faqs: [
+      {
+        question: 'How do I perform at or host an open mic at Kesari Koramangala?',
+        answer: 'Register in the Artist Directory at https://thekesari.com/artists or rent Joy Hall (from ₹1,500/hr) / Grove Hall (from ₹1,000/hr) to run your own open mic.',
+      },
+    ],
+  },
+  '/blog': {
+    canonicalPath: '/blog',
+    title: 'Blog & Event Guides | Kesari – The Memory Studio Bengaluru',
+    description:
+      'Guides on renting event venues in Bangalore, acoustic jamming rooms, alcohol-free celebrations, vegetarian cafés, open mics, and indie music culture in Koramangala.',
+    h1: 'Kesari Blog — Venue, Jamming & Event Guides for Bengaluru',
+    summary:
+      'Tips, cost breakdowns, and guides from Kesari – The Memory Studio in Koramangala 5th Block on venue rental, jamming rooms, alcohol-free veg celebrations, and live shows.',
+  },
+  '/schedule': {
+    title: 'Live Event Schedule & Tickets | Kesari – The Memory Studio Bengaluru',
+    description:
+      'Upcoming live shows, acoustic sessions, stand-up comedy, and creative workshops at Kesari Studio, Koramangala 5th Block, Bengaluru.',
+  },
+  '/search': {
+    title: 'Search Live Shows & Sound Stages | Kesari – The Memory Studio',
+    description:
+      'Search curated music gigs, poetry slams, workshops, artists, and acoustic showcases at Kesari Studio, Koramangala.',
+  },
+  '/artists': {
+    title: 'Book Live Artists & Join Roster | Kesari – The Memory Studio Bengaluru',
+    description:
+      'Discover and book singers, live bands, DJs, stand-up comedians, instrumentalists, and poets through Kesari Studio in Bengaluru.',
+  },
+  '/cafe': {
+    title: 'Vegetarian Café Menu & Order | Kesari – The Memory Studio Koramangala',
+    description:
+      'Explore Kesari’s vegetarian café menu in Koramangala 5th Block: coffees, teas, mocktails, pasta, fries, Maggi & snacks served daily 10 AM – 11:30 PM in an alcohol-free space.',
+  },
+  '/menu': {
+    canonicalPath: '/cafe',
+    title: 'Vegetarian Café Menu & Order | Kesari – The Memory Studio Koramangala',
+    description:
+      'Explore Kesari’s vegetarian café menu in Koramangala 5th Block: coffees, teas, mocktails, pasta, fries, Maggi & snacks served daily 10 AM – 11:30 PM in an alcohol-free space.',
+  },
+  '/gifts': {
+    title: 'Customised Gifts & Corporate Hampers | Kesari – The Memory Studio',
+    description:
+      'Curated celebration boxes and custom corporate gift hampers from Kesari Studio Bengaluru. Enquire online for bulk and personalised orders.',
+  },
+  '/extras': {
+    title: 'Event Extras, Activities & Audio Gear Rentals | Kesari Studio',
+    description:
+      'Rent speakers, mixers, wireless microphones, and book curated event activities and games for parties and offsites in Bengaluru.',
+  },
+  '/about/our-story': {
+    title: 'Our Story — Kesari The Memory Studio | Koramangala, Bangalore',
+    description:
+      'The story behind Kesari – The Memory Studio in Koramangala, Bengaluru: built for acoustic honesty, live music, and lasting memories.',
+  },
+  '/about/why-kesari': {
+    title: 'Why Kesari? — Bengaluru’s Intimate Stage & Acoustic Room',
+    description:
+      'Purpose-built acoustics, Allen & Heath mixer, Shure mics, boutique capacity up to 150, green room, café, and elevator in Koramangala.',
+  },
+  '/connect/contact-us': {
+    title: 'Contact Kesari The Memory Studio | Koramangala Bangalore',
+    description:
+      '#33, 60 Feet Road, KHB Colony, 5th Block, Koramangala, Bengaluru – 560095. Open daily 10 AM – 11:30 PM. Call / WhatsApp: +91 77605 39955.',
+  },
+  '/connect/corporate': {
+    title: 'Corporate Enquiries & Private Buyouts — Kesari Studio Koramangala',
+    description:
+      'Host company offsites, team celebrations, town halls, and private milestone parties at Kesari Studio Koramangala.',
+  },
+  '/help/faq': {
+    title: 'Frequently Asked Questions (FAQ) — Kesari The Memory Studio',
+    description:
+      'Answers on capacity (up to 150), sound gear, parking on 60 Feet Road, elevator access, catering, and booking slots.',
+  },
+  '/help/booking-payment': {
+    title: 'Booking & Payment Information — Kesari Studio',
+    description:
+      'Transparent booking terms: slot timings, deposit policy, Razorpay UPI/card payment, and GST invoices.',
+  },
+  '/help/cancellation-refund': {
+    title: 'Cancellation & Refund Policy — Kesari The Memory Studio',
+    description:
+      '100% refund 7+ days prior, 50% refund or full reschedule credit 3–6 days prior at Kesari Studio Bengaluru.',
+  },
+  '/help/terms': {
+    title: 'Terms & Conditions — Kesari The Memory Studio',
+    description:
+      'Kesari Studio venue guidelines, safe space policy, equipment care, and sound compliance.',
+  },
+  '/help/privacy': {
+    title: 'Privacy Policy — DPDP Act Compliance | Kesari The Memory Studio',
+    description:
+      'How Kesari protects patron contact details and ticket orders under India’s DPDP Act. Zero third-party ad sharing.',
+  },
+};
+
+function servePlainTextSeoFile(res, fileName) {
+  const candidates = [path.join(distPath, fileName), path.join(publicPath, fileName)];
+  const found = candidates.find((p) => fs.existsSync(p));
+  if (!found) return res.status(404).type('text/plain').send('Not found');
+  res.set('Cache-Control', 'public, max-age=3600');
+  return res.type('text/plain; charset=utf-8').sendFile(found);
+}
+
+app.get('/robots.txt', (_req, res) => servePlainTextSeoFile(res, 'robots.txt'));
+app.get('/llms.txt', async (_req, res) => {
+  try {
+    const candidates = [path.join(distPath, 'llms.txt'), path.join(publicPath, 'llms.txt')];
+    const baseFile = candidates.find((p) => fs.existsSync(p));
+    let txt = baseFile ? fs.readFileSync(baseFile, 'utf8') : '# Kesari – The Memory Studio\n';
+    const posts = await dbService.getBlogPosts({ includeDrafts: false }).catch(() => []);
+    if (posts.length > 0) {
+      const blogSection = posts
+        .slice(0, 30)
+        .map((p) => `- [${p.title}](${PUBLIC_SITE_ORIGIN}/blog/${encodeURIComponent(p.slug)}): ${p.excerpt || p.metaDescription || ''}`)
+        .join('\n');
+      txt = `${txt.trimEnd()}\n\n## Blog Guides\n${blogSection}\n`;
+    }
+    res.set('Cache-Control', 'public, max-age=1800');
+    return res.type('text/plain; charset=utf-8').send(txt);
+  } catch {
+    return servePlainTextSeoFile(res, 'llms.txt');
+  }
+});
+app.get('/llms-full.txt', async (_req, res) => {
+  try {
+    const candidates = [path.join(distPath, 'llms-full.txt'), path.join(publicPath, 'llms-full.txt')];
+    const baseFile = candidates.find((p) => fs.existsSync(p));
+    let txt = baseFile ? fs.readFileSync(baseFile, 'utf8') : '# Kesari – The Memory Studio\n';
+    const posts = await dbService.getBlogPosts({ includeDrafts: false }).catch(() => []);
+    if (posts.length > 0) {
+      const blogSection = posts
+        .slice(0, 30)
+        .map((p) => `### ${p.title}\nURL: ${PUBLIC_SITE_ORIGIN}/blog/${encodeURIComponent(p.slug)}\nSummary: ${p.excerpt || p.metaDescription || ''}\n`)
+        .join('\n');
+      txt = `${txt.trimEnd()}\n\n## Published Blog Guides\n${blogSection}`;
+    }
+    res.set('Cache-Control', 'public, max-age=1800');
+    return res.type('text/plain; charset=utf-8').send(txt);
+  } catch {
+    return servePlainTextSeoFile(res, 'llms-full.txt');
+  }
+});
+app.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.type('text/plain; charset=utf-8').send(`${INDEXNOW_KEY}\n`);
+});
+
+app.get('/sitemap.xml', async (_req, res) => {
+  try {
+    const candidates = [path.join(distPath, 'sitemap.xml'), path.join(publicPath, 'sitemap.xml')];
+    const baseFile = candidates.find((p) => fs.existsSync(p));
+    let xml = baseFile
+      ? fs.readFileSync(baseFile, 'utf8')
+      : '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>';
+
+    const [events, blogPosts] = await Promise.all([
+      dbService.getEvents().catch(() => []),
+      dbService.getBlogPosts({ includeDrafts: false }).catch(() => []),
+    ]);
+    const liveEventUrls = (Array.isArray(events) ? events : [])
+      .filter((e) => e && e.id && e.isLive !== false)
+      .map((e) => {
+        const loc = `${PUBLIC_SITE_ORIGIN}/event/${encodeURIComponent(String(e.id))}`;
+        const rawDate = String(e.updatedAt || e.createdAt || '').slice(0, 10);
+        const lastmod = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '2026-12-26';
+        return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`;
+      });
+
+    const blogUrls = (Array.isArray(blogPosts) ? blogPosts : []).map((p) => {
+      const loc = `${PUBLIC_SITE_ORIGIN}/blog/${encodeURIComponent(String(p.slug))}`;
+      const rawDate = String(p.updatedAt || p.publishedAt || '').slice(0, 10);
+      const lastmod = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '2026-12-26';
+      return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>`;
+    });
+
+    const combinedUrls = [...blogUrls, ...liveEventUrls].join('\n');
+    if (combinedUrls && xml.includes('</urlset>')) {
+      xml = xml.replace('</urlset>', `${combinedUrls}\n</urlset>`);
+    }
+
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.type('application/xml; charset=utf-8').send(xml);
+  } catch (err) {
+    console.error('[GET /sitemap.xml]', err);
+    res.status(500).type('text/plain').send('Error generating sitemap');
+  }
+});
+
+let cachedIndexHtml = null;
+let cachedIndexMtimeMs = 0;
+
+function readDistIndexHtml() {
+  const indexFile = path.join(distPath, 'index.html');
+  const stat = fs.statSync(indexFile);
+  if (!cachedIndexHtml || stat.mtimeMs !== cachedIndexMtimeMs) {
+    cachedIndexHtml = fs.readFileSync(indexFile, 'utf8');
+    cachedIndexMtimeMs = stat.mtimeMs;
+  }
+  return cachedIndexHtml;
+}
+
 if (fs.existsSync(distPath)) {
   app.use(
     express.static(distPath, {
+      index: false,
       setHeaders: (res, filePath) => {
         if (/-[a-zA-Z0-9_-]{8,}\.(js|css)$/.test(filePath)) {
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (/[\\/]og-/i.test(filePath)) {
+          res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
+        } else if (/\.html$/i.test(filePath)) {
+          res.setHeader('Cache-Control', 'no-cache, must-revalidate');
         } else if (/\.(webp|jpe?g|png|gif|svg|woff2?)$/i.test(filePath)) {
           res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000');
         } else {
@@ -2730,9 +3275,282 @@ if (fs.existsSync(distPath)) {
       },
     }),
   );
-  app.get('*', (req, res, next) => {
+  app.get('*', async (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
-    res.sendFile(path.join(distPath, 'index.html'));
+    try {
+      let html = readDistIndexHtml();
+      const reqPath = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
+      const lowerPath = reqPath.toLowerCase();
+      const aliasMap = {
+        '/venue-rental': '/venue-rental-bangalore',
+        '/rent-venue': '/venue-rental-bangalore',
+        '/jam-room': '/jam-room-bangalore',
+        '/jamming': '/jam-room-bangalore',
+        '/veg-venue': '/alcohol-free-veg-venue-bangalore',
+        '/non-alcoholic-venue': '/alcohol-free-veg-venue-bangalore',
+        '/open-mic': '/open-mic-bangalore',
+      };
+      const resolvedSeoPath = aliasMap[lowerPath] || lowerPath;
+      const routeSeo = ROUTE_SEO_MAP[resolvedSeoPath];
+      const canonicalUrl = `${PUBLIC_SITE_ORIGIN}${routeSeo?.canonicalPath || reqPath}`;
+      let title =
+        routeSeo?.title ||
+        'Kesari - The Memory Studio | Veg, Alcohol-Free Event Venue & Jam Room Koramangala Bengaluru';
+      let description =
+        routeSeo?.description ||
+        'Rent an alcohol-free, vegetarian-friendly live music venue, jam room & event hall in Koramangala 5th Block, Bengaluru. 20–150 guests, sound gear included, from ₹1,000/hr. Call/WhatsApp: 77605 39955.';
+      let ogImage = DEFAULT_OG_IMAGE;
+      let eventSchema = null;
+      let blogSchema = null;
+
+      if (lowerPath === '/admin' || lowerPath.startsWith('/admin/')) {
+        html = replaceMetaTag(html, 'name', 'robots', 'noindex, nofollow');
+      }
+
+      const blogMatch = reqPath.match(/^\/blog\/([^/]+)$/i);
+      if (blogMatch?.[1]) {
+        let slug = blogMatch[1];
+        try {
+          slug = decodeURIComponent(slug);
+        } catch {}
+        try {
+          const post = await dbService.getBlogPostBySlug(slug, { includeDrafts: false });
+          if (post) {
+            title = post.seoTitle || `${post.title} | Kesari – The Memory Studio`;
+            description = post.metaDescription || post.excerpt || description;
+            const rawImg = String(post.coverImage || '').trim();
+            ogImage =
+              rawImg && !BLOCKED_OG_PATTERNS.test(rawImg) && !rawImg.startsWith('data:')
+                ? rawImg.startsWith('/') && !rawImg.startsWith('//')
+                  ? `${PUBLIC_SITE_ORIGIN}${rawImg}`
+                  : rawImg
+                : DEFAULT_OG_IMAGE;
+            html = replaceMetaTag(html, 'property', 'og:type', 'article');
+            if (post.focusKeyword || (Array.isArray(post.tags) && post.tags.length > 0)) {
+              const kw = [post.focusKeyword, ...(post.tags || [])].filter(Boolean).join(', ');
+              html = replaceMetaTag(html, 'name', 'keywords', kw);
+            }
+            const blogPosting = {
+              '@type': 'BlogPosting',
+              headline: post.title,
+              description,
+              image: [ogImage],
+              datePublished: post.publishedAt || post.createdAt,
+              dateModified: post.updatedAt || post.publishedAt || post.createdAt,
+              mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
+              author: { '@type': 'Organization', name: post.author || 'Kesari – The Memory Studio' },
+              publisher: {
+                '@type': 'Organization',
+                name: 'Kesari – The Memory Studio',
+                url: `${PUBLIC_SITE_ORIGIN}/`,
+                logo: { '@type': 'ImageObject', url: `${PUBLIC_SITE_ORIGIN}/assets/kesari-logo-colour-long.png` },
+              },
+              ...(post.focusKeyword ? { keywords: [post.focusKeyword, ...(post.tags || [])].filter(Boolean).join(', ') } : {}),
+            };
+            const blogGraph = [blogPosting];
+            if (Array.isArray(post.faqs) && post.faqs.length > 0) {
+              blogGraph.push({
+                '@type': 'FAQPage',
+                mainEntity: post.faqs.map((f) => ({
+                  '@type': 'Question',
+                  name: f.question,
+                  acceptedAnswer: { '@type': 'Answer', text: f.answer },
+                })),
+              });
+            }
+            blogSchema = { '@context': 'https://schema.org', '@graph': blogGraph };
+            const safeBodyHtml = renderBlogContentToSafeHtml(post.content);
+            const faqNoScript =
+              Array.isArray(post.faqs) && post.faqs.length > 0
+                ? post.faqs
+                    .map((f) => `<section><h2>${escapeHtmlAttr(f.question)}</h2><p>${escapeHtmlAttr(f.answer)}</p></section>`)
+                    .join('')
+                : '';
+            const blogNoScript = `<noscript><article><h1>${escapeHtmlAttr(post.title)}</h1><p>${escapeHtmlAttr(post.excerpt || description)}</p>${safeBodyHtml}${faqNoScript}<nav><a href="/blog">All Guides</a> | <a href="/venue-rental-bangalore">Venue Rental</a> | <a href="/jam-room-bangalore">Jam Room</a> | <a href="/alcohol-free-veg-venue-bangalore">Veg &amp; Alcohol-Free Venue</a> | <a href="/">Kesari Home</a></nav></article></noscript>`;
+            html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, blogNoScript);
+          } else {
+            html = replaceMetaTag(html, 'name', 'robots', 'noindex, nofollow');
+          }
+        } catch {}
+      } else if (lowerPath === '/blog') {
+        try {
+          const posts = await dbService.getBlogPosts({ includeDrafts: false });
+          const listHtml = posts
+            .map(
+              (p) =>
+                `<li><a href="/blog/${encodeURIComponent(p.slug)}">${escapeHtmlAttr(p.title)}</a> — ${escapeHtmlAttr(p.excerpt || '')}</li>`,
+            )
+            .join('');
+          html = html.replace(
+            /<noscript>[\s\S]*?<\/noscript>/i,
+            `<noscript><main><h1>Kesari Blog — Venue, Jamming &amp; Event Guides for Bengaluru</h1><ul>${listHtml}</ul><nav><a href="/">Home</a> | <a href="/venue-rental-bangalore">Venue Rental Bangalore</a> | <a href="/jam-room-bangalore">Jam Room Bangalore</a> | <a href="/alcohol-free-veg-venue-bangalore">Veg &amp; Alcohol-Free Venue</a></nav></main></noscript>`,
+          );
+        } catch {}
+      }
+
+      const evtMatch = reqPath.match(/^\/events?\/([^/]+)$/i);
+      if (evtMatch?.[1]) {
+        let evtId = evtMatch[1];
+        try {
+          evtId = decodeURIComponent(evtId);
+        } catch {}
+        try {
+          const allEvents = await dbService.getEvents();
+          const evt = allEvents.find((e) => String(e.id) === evtId);
+          if (evt) {
+            title = `${evt.title || 'Live Event'} | Kesari – The Memory Studio`;
+            description =
+              String(evt.description || '').trim().slice(0, 180) ||
+              `${evt.dateLabel || ''} ${evt.timeLabel || ''} · ${evt.venue || 'Kesari Studio, Koramangala Bengaluru'}`.trim();
+            ogImage = resolveSafeEventOgImage(evt);
+            eventSchema = {
+              '@context': 'https://schema.org',
+              '@type': 'Event',
+              name: String(evt.title || 'Live Event'),
+              description,
+              url: canonicalUrl,
+              image: [ogImage],
+              eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+              eventStatus: 'https://schema.org/EventScheduled',
+              location: {
+                '@type': 'Place',
+                name: String(evt.venue || 'Kesari – The Memory Studio, Koramangala'),
+                address: {
+                  '@type': 'PostalAddress',
+                  streetAddress: '#33, 60 Feet Road, KHB Colony, 5th Block, Koramangala',
+                  addressLocality: 'Bengaluru',
+                  addressRegion: 'Karnataka',
+                  postalCode: '560095',
+                  addressCountry: 'IN',
+                },
+              },
+              organizer: {
+                '@type': 'Organization',
+                name: 'Kesari – The Memory Studio',
+                url: `${PUBLIC_SITE_ORIGIN}/`,
+              },
+              ...(Number.isFinite(Number(evt.basePrice)) && Number(evt.basePrice) > 0
+                ? {
+                    offers: {
+                      '@type': 'Offer',
+                      price: String(evt.basePrice),
+                      priceCurrency: 'INR',
+                      url: canonicalUrl,
+                      availability:
+                        Number(evt.capacity || 0) > 0 && Number(evt.sold || 0) >= Number(evt.capacity || 0)
+                          ? 'https://schema.org/SoldOut'
+                          : 'https://schema.org/InStock',
+                    },
+                  }
+                : {}),
+            };
+          }
+        } catch {}
+      }
+
+      const isDefaultJpg = ogImage === DEFAULT_OG_IMAGE;
+      html = html.replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtmlAttr(title)}</title>`);
+      html = html.replace(
+        /(<link[^>]*rel=["']canonical["'][^>]*href=["'])[^"']*(["'][^>]*>)/i,
+        `$1${escapeHtmlAttr(canonicalUrl)}$2`,
+      );
+      html = html.replace(
+        /(<link[^>]*rel=["']image_src["'][^>]*href=["'])[^"']*(["'][^>]*>)/i,
+        `$1${escapeHtmlAttr(ogImage)}$2`,
+      );
+      html = replaceMetaTag(html, 'name', 'description', description);
+      html = replaceMetaTag(html, 'property', 'og:url', canonicalUrl);
+      html = replaceMetaTag(html, 'property', 'og:title', title);
+      html = replaceMetaTag(html, 'property', 'og:description', description);
+      html = replaceMetaTag(html, 'property', 'og:image', ogImage);
+      html = replaceMetaTag(html, 'property', 'og:image:secure_url', ogImage);
+      html = replaceMetaTag(html, 'property', 'og:image:alt', title);
+      html = replaceMetaTag(html, 'name', 'twitter:title', title);
+      html = replaceMetaTag(html, 'name', 'twitter:description', description);
+      html = replaceMetaTag(html, 'name', 'twitter:image', ogImage);
+      if (!isDefaultJpg) {
+        html = html.replace(/<meta[^>]*property=["']og:image:width["'][^>]*>\s*/i, '');
+        html = html.replace(/<meta[^>]*property=["']og:image:height["'][^>]*>\s*/i, '');
+        html = html.replace(/<meta[^>]*property=["']og:image:type["'][^>]*>\s*/i, '');
+      }
+      if (routeSeo?.h1 && lowerPath !== '/blog' && !blogMatch) {
+        const bulletsHtml = Array.isArray(routeSeo.bullets)
+          ? `<ul>${routeSeo.bullets.map((b) => `<li>${escapeHtmlAttr(b)}</li>`).join('')}</ul>`
+          : '';
+        const faqsHtml = Array.isArray(routeSeo.faqs)
+          ? routeSeo.faqs
+              .map(
+                (f) =>
+                  `<section><h2>${escapeHtmlAttr(f.question)}</h2><p>${escapeHtmlAttr(f.answer)}</p></section>`,
+              )
+              .join('')
+          : '';
+        const routeNoScript = `<noscript><main><h1>${escapeHtmlAttr(routeSeo.h1)}</h1><p>${escapeHtmlAttr(routeSeo.summary || description)}</p>${bulletsHtml}${faqsHtml}<p>Address: #33, 60 Feet Road, KHB Colony, 5th Block, Koramangala, Bengaluru – 560095. Open daily 10:00 AM – 11:30 PM. Phone / WhatsApp: +91 77605 39955.</p><nav aria-label="Studio Links"><a href="/">Home</a> | <a href="/venue-rental-bangalore">Venue Rental Bangalore</a> | <a href="/jam-room-bangalore">Jam Room Bangalore</a> | <a href="/alcohol-free-veg-venue-bangalore">Veg &amp; Alcohol-Free Venue</a> | <a href="/open-mic-bangalore">Open Mic Bangalore</a> | <a href="/schedule">Live Events</a> | <a href="/artists">Book Artists</a> | <a href="/cafe">Vegetarian Café</a></nav></main></noscript>`;
+        html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, routeNoScript);
+      }
+      if (Array.isArray(routeSeo?.faqs) && routeSeo.faqs.length > 0 && !eventSchema) {
+        html = html.replace(
+          /<script id="kesari-jsonld-schema" type="application\/ld\+json">([\s\S]*?)<\/script>/i,
+          (match, rawJson) => {
+            try {
+              const parsed = JSON.parse(rawJson);
+              if (Array.isArray(parsed['@graph'])) {
+                parsed['@graph'] = parsed['@graph'].filter((item) => item?.['@type'] !== 'FAQPage');
+                return `<script id="kesari-jsonld-schema" type="application/ld+json">${JSON.stringify(parsed).replace(/</g, '\\u003c')}</script>`;
+              }
+            } catch {}
+            return match;
+          },
+        );
+        const faqJsonLd = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: routeSeo.faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.question,
+            acceptedAnswer: { '@type': 'Answer', text: f.answer },
+          })),
+        }).replace(/</g, '\\u003c');
+        html = html.replace(
+          '</head>',
+          `  <script id="kesari-route-faq-jsonld" type="application/ld+json">${faqJsonLd}</script>\n  </head>`,
+        );
+      }
+      if (blogSchema) {
+        html = html.replace(
+          /<script id="kesari-jsonld-schema" type="application\/ld\+json">([\s\S]*?)<\/script>/i,
+          (match, rawJson) => {
+            try {
+              const parsed = JSON.parse(rawJson);
+              if (Array.isArray(parsed['@graph'])) {
+                parsed['@graph'] = parsed['@graph'].filter((item) => item?.['@type'] !== 'FAQPage');
+                return `<script id="kesari-jsonld-schema" type="application/ld+json">${JSON.stringify(parsed).replace(/</g, '\\u003c')}</script>`;
+              }
+            } catch {}
+            return match;
+          },
+        );
+        const blogJsonLd = JSON.stringify(blogSchema).replace(/</g, '\\u003c');
+        html = html.replace(
+          '</head>',
+          `  <script id="kesari-blog-jsonld" type="application/ld+json">${blogJsonLd}</script>\n  </head>`,
+        );
+      }
+      if (eventSchema) {
+        const jsonLd = JSON.stringify(eventSchema).replace(/</g, '\\u003c');
+        html = html.replace(
+          '</head>',
+          `  <script id="kesari-event-jsonld" type="application/ld+json">${jsonLd}</script>\n  </head>`,
+        );
+      }
+
+      res.set('Cache-Control', 'no-cache, must-revalidate');
+      res.type('html').send(html);
+    } catch (err) {
+      console.error('[SPA HTML]', err);
+      res.set('Cache-Control', 'no-cache, must-revalidate');
+      res.sendFile(path.join(distPath, 'index.html'));
+    }
   });
 } else if (fs.existsSync(publicPath)) {
   app.use(express.static(publicPath, { maxAge: '7d' }));
