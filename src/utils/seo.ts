@@ -160,7 +160,7 @@ export function updatePageSeo(target: { section: string; subPage?: string }) {
       ? '/'
       : `/${target.section}`;
   const canonicalUrl = `${baseUrl}${currentPath}`;
-  const previewImage = `${baseUrl}/assets/landing-surreal.jpg`;
+  const previewImage = `${baseUrl}/assets/venue/kesari_venue_16.jpg`;
 
   // 1. Update Title
   document.title = meta.title;
@@ -195,8 +195,9 @@ export function updatePageSeo(target: { section: string; subPage?: string }) {
   setMeta('og:locale', 'en_IN', 'property');
   setMeta('og:image', previewImage, 'property');
   setMeta('og:image:secure_url', previewImage, 'property');
-  setMeta('og:image:width', '1200', 'property');
-  setMeta('og:image:height', '630', 'property');
+  setMeta('og:image:type', 'image/jpeg', 'property');
+  setMeta('og:image:width', '1280', 'property');
+  setMeta('og:image:height', '720', 'property');
   setMeta('og:image:alt', meta.title, 'property');
 
   // 5. Twitter Card
