@@ -250,15 +250,11 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
                 {formatCurrencyINR(event.basePrice)}
               </div>
             </div>
-            <span
-              className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
-                remaining > 0
-                  ? 'bg-white/[0.05] text-white/75 border-white/10'
-                  : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-              }`}
-            >
-              {remaining > 0 ? `${remaining} ${remaining === 1 ? 'seat' : 'seats'} left` : 'Sold out'}
-            </span>
+            {remaining <= 0 && (
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/30">
+                Sold out
+              </span>
+            )}
           </div>
 
           <button
